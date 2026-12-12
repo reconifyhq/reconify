@@ -3,6 +3,24 @@ title: Changelog
 description: Current notable Reconify changes, separated from planned upcoming behavior.
 ---
 
+## 0.8.0 - 2026-12-12
+
+The 0.8.0 release ships the Agent Protocol work: `reconify mcp`, a stdio MCP server (`reconify-engine`);
+`reconify verify` and the `reconify.engine.verification.v1` schema; structured `CONFIG_INVALID`
+details; positional `config infer LEFT RIGHT`; a default `--pair` when the config has one pair; and
+`RECONIFY_TRACE_FILE`. Event order is now stable across formats and index backends, so repeated runs
+over the same files produce identical bytes, and `--deterministic` now takes effect with
+`--format json`.
+
+**Breaking for scripts:** usage errors (unknown commands or flags, wrong argument counts, invalid flag
+values) now exit `2` with `USAGE_ERROR` instead of `1`.
+
+Input files can now be bounded with an optional `limits` block (file size, rows, columns, cell and row
+size, and XLSX decompression and sheet count); a breach fails with `INPUT_LIMIT_EXCEEDED`, and `--agent`
+applies conservative defaults. Each release publishes a non-root, multi-arch container image,
+`ghcr.io/reconifyhq/reconify`, that runs with `--network none --read-only`, and release binaries now
+include `linux/arm64`. The minimum Go version for building from source is 1.26.0.
+
 ## 0.7.0 - 2026-08-30
 
 The 0.7.0 release adds optional financial-effects and settlement reconciliation. Configure

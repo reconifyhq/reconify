@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+### Breaking
+
+- **Usage errors exit `2`, not `1`.** Unknown commands and flags, wrong argument counts, and invalid flag values (`--top abc`) now exit `2` with diagnostic code `USAGE_ERROR` (category `usage`, legacy code `config_error`) instead of exiting `1` as `INTERNAL_ERROR`. Scripts that matched exit code `1` for these cases must match `2`. See *Changed* below for details.
+
 ### Added
 
 - **`reconify verify`** — checks the agent workflow deliverables and prints a `reconify.engine.verification.v1` checklist: `config_valid`, `source_check:<name>` (each `file_pattern` resolved relative to the config file, then the same checks as `config check-source`), `result_present`, `result_reproducible` (a fresh run must reproduce the recorded summary counters, for any result format or mode), `explanation_present`, and `explanation_consistent` (equals `reconify explain`). Exits `0` when every check passes or is skipped and `2` when any check fails: `CONFIG_INVALID` for an invalid config, `VERIFICATION_FAILED` otherwise. It reuses the Agent Protocol exit codes rather than adding one. Published as `reconify schema verification`.
@@ -21,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The published diagnostic schema allows the `usage` and `verification` categories, and `capabilities` lists `verify`, `schema verification`, and the `USAGE_ERROR` and `VERIFICATION_FAILED` codes.
 - **Container image** — each release publishes `ghcr.io/reconifyhq/reconify:<version>` and `:<major>.<minor>` (plus `latest` for stable releases) for `linux/amd64` and `linux/arm64`, with an SBOM and signed build provenance. The image is distroless and static, runs as non-root user `65532` in `/work`, and works with `--network none --read-only` ([#139](https://github.com/reconifyhq/reconify/issues/139)).
 - **Linux arm64 release binary** — `reconify-linux-arm64` is published alongside the existing platforms.
-- **No network access at runtime** is now a documented guarantee, enforced by a test that rejects HTTP, TLS, RPC, and SMTP client packages in the CLI and by a CI job that reconciles inside the image with networking disabled.
+- **No network access at runtime** is now a documented guarantee, enforced by a test that rejects any CLI package importing HTTP, TLS, RPC, or SMTP packages (except audited dependencies that make no network calls) and by a CI job that reconciles inside the image with networking disabled.
 
 ### Changed
 
