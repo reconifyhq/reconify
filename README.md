@@ -160,7 +160,7 @@ reconify schema verification
 
 Reconify reads local files. Your config controls input paths through `file_pattern`, `--left-file`, and `--right-file`. When using the disk index backend, Reconify writes temporary SQLite-backed index files to `index.spill_dir` or the system temporary directory.
 
-**No network access at runtime.** Reconify makes no network calls: there is no telemetry upload, update check, or license call, and progress and trace output (`--progress-out`, `RECONIFY_TRACE_FILE`) go to local files. `reconify mcp` talks over stdio. This is why the container image works with `--network none`. CI keeps it true: a test fails if the CLI links an HTTP, TLS, RPC, or SMTP client package, and the container job runs a real reconciliation with networking disabled.
+**No network access at runtime.** Reconify makes no network calls: there is no telemetry upload, update check, or license call, and progress and trace output (`--progress-out`, `RECONIFY_TRACE_FILE`) go to local files. `reconify mcp` talks over stdio. This is why the container image works with `--network none`. CI keeps it true: a test fails if any package in the CLI imports an HTTP, TLS, RPC, or SMTP package, except audited dependencies that make no network calls (excelize uses `net/http` only to detect picture content types), and the container job runs a real reconciliation with networking disabled.
 
 
 ## Quickstart
