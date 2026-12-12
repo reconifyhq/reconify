@@ -115,7 +115,7 @@ docker run --rm --network none --read-only \
   ghcr.io/reconifyhq/reconify:0.8 reconcile --agent --out result.json
 ~~~
 
-- The container user must be able to write to the mounted directory. On Linux, add `--user "$(id -u):$(id -g)"` to write files as your own user.
+- The container user must be able to write to the mounted directory. On Linux, files it writes are owned by uid `65532` with mode `0600`; add `--user "$(id -u):$(id -g)"` to write them as your own user instead.
 - Commands that need a temporary directory also need `--tmpfs /tmp` under `--read-only`: the disk and partitioned index backends (unless `index.spill_dir` points into `/work`), `verify`, and `--audit` written to stdout.
 - `reconify --version` and `reconify capabilities` report the image's release version.
 

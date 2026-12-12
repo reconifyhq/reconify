@@ -52,14 +52,19 @@ run_sandboxed -v "$work:/work" "$image" reconcile --agent --out result.json ||
 	fail "reconcile exited with status $?"
 
 [[ -s "$work/result.json" ]] || fail "reconcile did not write /work/result.json"
-grep -q '"type":"unmatched_left"' "$work/result.json" ||
-	fail "result.json is missing the expected unmatched_left event"
 
 # On Linux, bind-mounted files keep the writer's uid; prove it was not root.
+# The file is mode 0600 and owned by the container user, so the host user
+# may not be able to read it; the content check below uses stdout instead.
 if [[ "$(uname -s)" == "Linux" ]]; then
 	owner="$(stat -c %u "$work/result.json")"
 	[[ "$owner" != "0" ]] || fail "result.json was written by uid 0"
 	echo "result.json owner uid: $owner"
 fi
+
+result="$(run_sandboxed -v "$work:/work" "$image" reconcile --agent)" ||
+	fail "reconcile to stdout exited with status $?"
+grep -q '"type":"unmatched_left"' <<<"$result" ||
+	fail "reconcile output is missing the expected unmatched_left event"
 
 echo "container smoke: OK ($image)"
