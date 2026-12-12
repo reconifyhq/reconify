@@ -24,6 +24,23 @@ type Capabilities struct {
 	// Limits lists the input safety limits, keyed by limit name (the key under
 	// the reconify.yaml `limits` block, e.g. "max_rows" or "xlsx.max_sheets").
 	Limits map[string]LimitCapability `json:"limits,omitempty"`
+	// Parser describes source parser options beyond the column mapping keys
+	// listed by `reconify config schema`.
+	Parser *ParserCapabilities `json:"parser,omitempty"`
+}
+
+// ParserCapabilities describes source parser behaviors an agent can select.
+type ParserCapabilities struct {
+	// AmountModes lists the supported ways to map a transaction amount.
+	AmountModes []AmountModeCapability `json:"amount_modes"`
+}
+
+// AmountModeCapability describes one amount mapping mode and its config keys.
+type AmountModeCapability struct {
+	Mode        string   `json:"mode"`
+	ConfigKeys  []string `json:"config_keys"`
+	Signs       []string `json:"signs,omitempty"`
+	Description string   `json:"description"`
 }
 
 // EngineCapabilities identifies the executable and the protocol it serves.

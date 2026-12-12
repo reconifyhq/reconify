@@ -99,15 +99,9 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		date = t
 	}
 
-	amtStr := getMapCol(values, n.cfg.AmountCol)
-	if amtStr == "" {
-		return Transaction{}, fmt.Errorf("%s: row %d: source %q: amount column %q is empty",
-			n.filePath, fileRowNum, n.sourceName, n.cfg.AmountCol)
-	}
-	amount, err := parseAmount(amtStr, n.decimal, n.cfg.Thousands, n.multiplier)
+	amount, err := n.amount(values)
 	if err != nil {
-		return Transaction{}, fmt.Errorf("%s: row %d: source %q: parse amount %q: %w",
-			n.filePath, fileRowNum, n.sourceName, amtStr, err)
+		return Transaction{}, fmt.Errorf("%s: row %d: source %q: %w", n.filePath, fileRowNum, n.sourceName, err)
 	}
 	var financials map[string]int64
 	if n.cfg.Financials != nil {
@@ -228,6 +222,29 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		FinancialChecks: financialChecks,
 	}, nil
 }
+
+// amount reads the row's signed amount from either the single amount column
+// or the configured debit/credit pair.
+func (n *rowNormalizer) amount(values map[string]string) (int64, error) {
+	if n.cfg.SplitAmount() {
+		amount, err := ParseSplitAmount(getMapCol(values, n.cfg.DebitCol), getMapCol(values, n.cfg.CreditCol),
+			n.cfg.ResolvedSign(), n.decimal, n.cfg.Thousands, n.multiplier)
+		if err != nil {
+			return 0, fmt.Errorf("split amount (debit_col %q, credit_col %q): %w", n.cfg.DebitCol, n.cfg.CreditCol, err)
+		}
+		return amount, nil
+	}
+	amtStr := getMapCol(values, n.cfg.AmountCol)
+	if amtStr == "" {
+		return 0, fmt.Errorf("amount column %q is empty", n.cfg.AmountCol)
+	}
+	amount, err := parseAmount(amtStr, n.decimal, n.cfg.Thousands, n.multiplier)
+	if err != nil {
+		return 0, fmt.Errorf("parse amount %q: %w", amtStr, err)
+	}
+	return amount, nil
+}
+
 func getMapCol(values map[string]string, colName string) string {
 	if colName == "" {
 		return ""

@@ -565,3 +565,62 @@ func setRows(t *testing.T, f *excelize.File, sheet string, rows [][]string) {
 		}
 	}
 }
+
+func TestParseSplitDebitCreditColumnsAcrossFormats(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.ParserCfg{DateCol: "Date", DateLayout: "2006-01-02", DebitCol: "Débit", CreditCol: "Crédit", Decimal: ",", Multiplier: 100, RefCol: "Pièce"}
+	csvPath := filepath.Join(dir, "ledger.csv")
+	csvData := "Date,Pièce,Débit,Crédit\n2024-01-15,P1,\"1234,56\",\n2024-01-16,P2,,\"99,10\"\n2024-01-17,P3,\"0,00\",5\n"
+	if err := os.WriteFile(csvPath, []byte(csvData), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	jsonPath := filepath.Join(dir, "ledger.json")
+	jsonData := `[{"Date":"2024-01-15","Pièce":"P1","Débit":"1234,56","Crédit":""},{"Date":"2024-01-16","Pièce":"P2","Débit":"","Crédit":"99,10"},{"Date":"2024-01-17","Pièce":"P3","Débit":"0,00","Crédit":"5"}]`
+	if err := os.WriteFile(jsonPath, []byte(jsonData), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	xlsxPath := filepath.Join(dir, "ledger.xlsx")
+	f := excelize.NewFile()
+	rows := [][]any{{"Date", "Pièce", "Débit", "Crédit"}, {"2024-01-15", "P1", "1234,56", ""}, {"2024-01-16", "P2", "", "99,10"}, {"2024-01-17", "P3", "0,00", "5"}}
+	for i, row := range rows {
+		cell, err := excelize.CoordinatesToCellName(1, i+1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.SetSheetRow("Sheet1", cell, &row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.SaveAs(xlsxPath); err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{123456, -9910, -500}
+	for _, path := range []string{csvPath, jsonPath, xlsxPath} {
+		t.Run(filepath.Ext(path), func(t *testing.T) {
+			got, err := Parse("ledger", path, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != len(want) {
+				t.Fatalf("len = %d, want %d", len(got), len(want))
+			}
+			for i, tx := range got {
+				if tx.Amount != want[i] {
+					t.Errorf("row %d amount = %d, want %d", i, tx.Amount, want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestParseSplitAmountRejectsTwoSidedRow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger.csv")
+	if err := os.WriteFile(path, []byte("date,debit,credit\n2024-01-15,10.00,2.00\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParserCfg{DateCol: "date", DateLayout: "2006-01-02", DebitCol: "debit", CreditCol: "credit", Multiplier: 100}
+	_, err := Parse("ledger", path, cfg)
+	if err == nil || !strings.Contains(err.Error(), "both non-zero") || !strings.Contains(err.Error(), "row 2") {
+		t.Fatalf("err = %v, want a row-2 two-sided error", err)
+	}
+}

@@ -829,3 +829,69 @@ func TestValidationErrorsKeepsForeignErrorsPathless(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestSplitAmountValidation(t *testing.T) {
+	split := func(mutate func(*ParserCfg)) Config {
+		cfg := baseValidConfig()
+		source := cfg.Sources["left"]
+		source.Parser.AmountCol = ""
+		source.Parser.DebitCol, source.Parser.CreditCol = "Debit", "Credit"
+		mutate(&source.Parser)
+		cfg.Sources["left"] = source
+		return cfg
+	}
+	tests := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"valid", split(func(*ParserCfg) {}), ""},
+		{"valid credit_positive", split(func(p *ParserCfg) { p.Sign = AmountSignCreditPositive }), ""},
+		{"amount and split", split(func(p *ParserCfg) { p.AmountCol = "amount" }), "mutually exclusive"},
+		{"debit only", split(func(p *ParserCfg) { p.CreditCol = "" }), "credit_col: required when debit_col is set"},
+		{"credit only", split(func(p *ParserCfg) { p.DebitCol = "" }), "debit_col: required when credit_col is set"},
+		{"same column", split(func(p *ParserCfg) { p.CreditCol = "debit" }), "must be different columns"},
+		{"bad sign", split(func(p *ParserCfg) { p.Sign = "positive" }), "sign: must be one of"},
+		{"sign without split", func() Config {
+			cfg := baseValidConfig()
+			source := cfg.Sources["left"]
+			source.Parser.Sign = AmountSignCreditPositive
+			cfg.Sources["left"] = source
+			return cfg
+		}(), "sign: only applies with debit_col and credit_col"},
+		{"no amount", split(func(p *ParserCfg) { p.DebitCol, p.CreditCol = "", "" }), "amount_col: required field is missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var messages []string
+			for _, err := range tt.cfg.Validate() {
+				messages = append(messages, err.Error())
+			}
+			joined := strings.Join(messages, "\n")
+			if tt.want == "" && joined != "" {
+				t.Fatalf("unexpected errors: %s", joined)
+			}
+			if tt.want != "" && !strings.Contains(joined, tt.want) {
+				t.Fatalf("errors %q do not contain %q", joined, tt.want)
+			}
+		})
+	}
+}
+
+func TestSplitAmountConfigRoundTripOmitsAmountCol(t *testing.T) {
+	parser := ParserCfg{Type: "csv", DateCol: "Date", DateLayout: "02/01/2006", DebitCol: "Débit", CreditCol: "Crédit", Multiplier: 100}
+	data, err := yaml.Marshal(parser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "amount_col") {
+		t.Fatalf("split config should not emit amount_col:\n%s", data)
+	}
+	var back ParserCfg
+	if err := yaml.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.DebitCol != "Débit" || back.CreditCol != "Crédit" || !back.SplitAmount() || back.ResolvedSign() != AmountSignDebitPositive {
+		t.Fatalf("round trip lost split mapping: %+v", back)
+	}
+}

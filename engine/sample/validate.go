@@ -52,6 +52,14 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("invalid date %q with layout %q", date, cfg.DateLayout)})
 			return nil
 		}
+		if cfg.SplitAmount() {
+			if _, err := parser.ParseSplitAmount(value(row, cfg.DebitCol), value(row, cfg.CreditCol), cfg.ResolvedSign(), decimal, cfg.Thousands, cfg.Multiplier); err != nil {
+				result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("invalid split amount: %v", err)})
+				return nil
+			}
+			result.SuccessfulRows++
+			return nil
+		}
 		amount := strings.TrimSpace(value(row, cfg.AmountCol))
 		if amount == "" {
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("amount column %q is empty", cfg.AmountCol)})

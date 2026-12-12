@@ -80,6 +80,9 @@ func (s *columnStats) observeValue(v string) {
 
 	stripped := stripCurrencySymbol(trimmed)
 	for i, combo := range amountCombos {
+		if !plausibleGrouping(stripped, combo) {
+			continue
+		}
 		if _, err := parser.ParseAmount(stripped, combo.decimal, combo.thousands, 1); err == nil {
 			s.amountMatches[i]++
 		}
@@ -181,6 +184,39 @@ func bestAmountFormat(s *columnStats) (float64, *schemas.AmountFormat) {
 		CurrencySymbol:        s.currencySymbol,
 		ParenthesizedNegative: s.sawParenNegative,
 	}
+}
+
+// plausibleGrouping reports whether v uses combo's thousands separator the
+// way a formatted number does: only in the integer part, splitting it into a
+// leading group of 1-3 digits followed by groups of exactly 3. ParseAmount
+// itself strips the separator wherever it appears, so without this check the
+// French "1234,56" would also match {decimal ".", thousands ","} and be read
+// as 123456.
+func plausibleGrouping(v string, combo amountFormatCombo) bool {
+	if combo.thousands == "" {
+		return true
+	}
+	v = strings.TrimSuffix(strings.TrimLeft(v, "-+("), ")")
+	intPart, fracPart := v, ""
+	if i := strings.Index(v, combo.decimal); i >= 0 {
+		intPart, fracPart = v[:i], v[i+len(combo.decimal):]
+	}
+	if strings.Contains(fracPart, combo.thousands) {
+		return false
+	}
+	groups := strings.Split(intPart, combo.thousands)
+	if len(groups) == 1 {
+		return true
+	}
+	if len(groups[0]) < 1 || len(groups[0]) > 3 {
+		return false
+	}
+	for _, group := range groups[1:] {
+		if len(group) != 3 {
+			return false
+		}
+	}
+	return true
 }
 
 // stripCurrencySymbol removes a leading or trailing currency symbol before an

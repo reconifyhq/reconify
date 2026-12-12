@@ -242,6 +242,59 @@
             ],
             "additionalProperties": false
           }
+        },
+        "parser": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "amount_modes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  },
+                  "config_keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "signs": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "config_keys",
+                  "description"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "amount_modes"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

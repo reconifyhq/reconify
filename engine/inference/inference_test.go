@@ -128,3 +128,176 @@ func TestInferSupportsJSONAndXLSX(t *testing.T) {
 		t.Fatalf("XLSX inference = %+v, %v", proposal, err)
 	}
 }
+
+// ledgerCSV writes a split debit/credit ledger. Even rows are debits (money
+// into the bank account), odd rows credits. french selects French headers,
+// dd/mm/yyyy dates, and decimal commas.
+func ledgerCSV(t *testing.T, french bool) string {
+	t.Helper()
+	var data strings.Builder
+	if french {
+		data.WriteString("Date,Journal,Pièce,Compte,Libellé,Débit,Crédit\n")
+	} else {
+		data.WriteString("Date,Journal,Reference,Account,Description,Debit,Credit\n")
+	}
+	for i := 0; i < 120; i++ {
+		major, minor := 1000+i*7, i%100
+		amount := fmt.Sprintf("%d.%02d", major, minor)
+		date := fmt.Sprintf("2024-01-%02d", (i%28)+1)
+		if french {
+			amount = fmt.Sprintf("\"%d,%02d\"", major, minor)
+			date = fmt.Sprintf("%02d/01/2024", (i%28)+1)
+		}
+		debit, credit := amount, ""
+		if i%2 == 1 {
+			debit, credit = "", amount
+		}
+		fmt.Fprintf(&data, "%s,BQ,REF-%03d,512000,Line %d,%s,%s\n", date, i, i, debit, credit)
+	}
+	path := filepath.Join(t.TempDir(), "ledger.csv")
+	if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// bankCSV writes the bank side of ledgerCSV. signed emits one signed amount
+// column (money in positive); otherwise it emits bank-style Debit/Credit
+// columns where Credit is money in.
+func bankCSV(t *testing.T, signed bool) string {
+	t.Helper()
+	var data strings.Builder
+	if signed {
+		data.WriteString("date,amount,reference\n")
+	} else {
+		data.WriteString("date,debit,credit,reference\n")
+	}
+	for i := 0; i < 120; i++ {
+		amount := fmt.Sprintf("%d.%02d", 1000+i*7, i%100)
+		date := fmt.Sprintf("2024-01-%02d", (i%28)+1)
+		moneyIn := i%2 == 0
+		switch {
+		case signed && moneyIn:
+			fmt.Fprintf(&data, "%s,%s,REF-%03d\n", date, amount, i)
+		case signed:
+			fmt.Fprintf(&data, "%s,-%s,REF-%03d\n", date, amount, i)
+		case moneyIn:
+			fmt.Fprintf(&data, "%s,,%s,REF-%03d\n", date, amount, i)
+		default:
+			fmt.Fprintf(&data, "%s,%s,,REF-%03d\n", date, amount, i)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "bank.csv")
+	if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestInferSplitDebitCreditLedger(t *testing.T) {
+	tests := []struct {
+		name                       string
+		french                     bool
+		debit, credit, ref, layout string
+		decimal                    string
+	}{
+		{"english", false, "Debit", "Credit", "Reference", "2006-01-02", "."},
+		{"french", true, "Débit", "Crédit", "Pièce", "02/01/2006", ","},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, cfg, err := InferWithConfig(context.Background(), ledgerCSV(t, tt.french), bankCSV(t, true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			left := cfg.Sources["left"].Parser
+			if left.DebitCol != tt.debit || left.CreditCol != tt.credit || left.AmountCol != "" {
+				t.Fatalf("left amount mapping = amount %q debit %q credit %q, want split %q/%q", left.AmountCol, left.DebitCol, left.CreditCol, tt.debit, tt.credit)
+			}
+			if left.ResolvedSign() != "debit_positive" {
+				t.Fatalf("ledger sign = %q, want debit_positive (ledger debits are bank money in)", left.Sign)
+			}
+			if left.DateLayout != tt.layout || left.Decimal != tt.decimal {
+				t.Fatalf("layout/decimal = %q/%q, want %q/%q", left.DateLayout, left.Decimal, tt.layout, tt.decimal)
+			}
+			if tt.french && left.RefCol != tt.ref {
+				t.Fatalf("ref_col = %q, want %q", left.RefCol, tt.ref)
+			}
+			if got.Status != "ready" {
+				t.Fatalf("status = %q, reasons %v", got.Status, got.Reasons)
+			}
+			roles := []string{}
+			for _, mapping := range got.Sources[0].Mappings {
+				roles = append(roles, mapping.Role)
+				if mapping.Column == "Compte" || mapping.Column == "Account" {
+					t.Fatalf("account-number column mapped as %s", mapping.Role)
+				}
+			}
+			if strings.Join(roles, ",") != "date,debit,credit,reference" {
+				t.Fatalf("roles = %v", roles)
+			}
+			if !strings.Contains(got.ProposedYAML, "debit_col: "+tt.debit) || strings.Contains(got.ProposedYAML, "amount_col: \"\"") {
+				t.Fatalf("proposal YAML missing split mapping:\n%s", got.ProposedYAML)
+			}
+		})
+	}
+}
+
+func TestInferSplitBankStatementOrientsSign(t *testing.T) {
+	_, cfg, err := InferWithConfig(context.Background(), ledgerCSV(t, false), bankCSV(t, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Sources["left"].Parser.ResolvedSign(); got != "debit_positive" {
+		t.Fatalf("left sign = %q, want debit_positive", got)
+	}
+	right := cfg.Sources["right"].Parser
+	if !right.SplitAmount() || right.ResolvedSign() != "credit_positive" {
+		t.Fatalf("right = %+v, want split with credit_positive (bank credits are money in)", right)
+	}
+
+	// The bank on the left and the ledger on the right orients the ledger.
+	_, cfg, err = InferWithConfig(context.Background(), bankCSV(t, true), ledgerCSV(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Sources["right"].Parser.ResolvedSign(); got != "debit_positive" {
+		t.Fatalf("ledger sign = %q, want debit_positive", got)
+	}
+}
+
+func TestInferNeverPicksAccountNumberAsAmount(t *testing.T) {
+	var data strings.Builder
+	data.WriteString("Date,Compte,Montant,Pièce\n")
+	for i := 0; i < 120; i++ {
+		fmt.Fprintf(&data, "2024-01-%02d,512000,%d.50,P-%03d\n", (i%28)+1, i+1, i)
+	}
+	path := filepath.Join(t.TempDir(), "ledger.csv")
+	if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, cfg, err := InferWithConfig(context.Background(), path, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if amount := cfg.Sources["left"].Parser.AmountCol; amount != "Montant" {
+		t.Fatalf("amount_col = %q, want Montant", amount)
+	}
+	if got.Status != "ready" {
+		t.Fatalf("status = %q, reasons %v", got.Status, got.Reasons)
+	}
+}
+
+func TestNormalizeHeader(t *testing.T) {
+	for in, want := range map[string]string{
+		"N° Pièce":       "n piece",
+		"Libellé":        "libelle",
+		"transaction_id": "transaction id",
+		"  Crédit  ":     "credit",
+		"Date.Ecriture":  "date ecriture",
+	} {
+		if got := normalizeHeader(in); got != want {
+			t.Errorf("normalizeHeader(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
