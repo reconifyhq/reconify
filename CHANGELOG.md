@@ -19,11 +19,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Skill drift lint** — `make check` fails when a skill documents a `reconify` command or flag that does not exist.
 - **Input limits for untrusted files** — an optional `limits` block (`max_input_bytes`, `max_rows`, `max_columns`, `max_cell_bytes`, `max_row_bytes`, `xlsx.max_unzip_bytes`, `xlsx.max_xml_bytes`, `xlsx.max_sheets`) with matching flags on `inspect`, `parse`, `config infer`, `config check-source`, `reconcile`, and `verify`. CSV and JSON limits are enforced on the byte stream before a record is buffered; XLSX archives are checked from the zip directory before anything is inflated, closing the zip-bomb path through excelize's 16 GB default. A breach exits `2` with the new `INPUT_LIMIT_EXCEEDED` diagnostic (`details.limit`, `value`, `max`, `source`, `file`, `row`). Limits are listed in `capabilities`, `config schema`, and the diagnostic schema. Without `--agent` nothing changes unless limits are configured; under `--agent` conservative defaults apply to columns, cell and row size, XLSX unzip size, and sheet count, and an explicit `0` disables any of them.
 - The published diagnostic schema allows the `usage` and `verification` categories, and `capabilities` lists `verify`, `schema verification`, and the `USAGE_ERROR` and `VERIFICATION_FAILED` codes.
+- **Container image** — each release publishes `ghcr.io/reconifyhq/reconify:<version>` and `:<major>.<minor>` (plus `latest` for stable releases) for `linux/amd64` and `linux/arm64`, with an SBOM and signed build provenance. The image is distroless and static, runs as non-root user `65532` in `/work`, and works with `--network none --read-only` ([#139](https://github.com/reconifyhq/reconify/issues/139)).
+- **Linux arm64 release binary** — `reconify-linux-arm64` is published alongside the existing platforms.
+- **No network access at runtime** is now a documented guarantee, enforced by a test that rejects HTTP, TLS, RPC, and SMTP client packages in the CLI and by a CI job that reconciles inside the image with networking disabled.
 
 ### Changed
 
 - **Usage errors now exit `2` with `USAGE_ERROR`** instead of exiting `1` as `INTERNAL_ERROR`. This covers unknown commands and flags, wrong argument counts, and invalid flag values (`--top abc`). The diagnostic has category `usage`, legacy code `config_error`, `details.usage`, `details.did_you_mean` when a close command or flag exists, and a suggestion naming `reconify <command> --help`. Scripts that matched exit code `1` for these cases must now match `2`. Bare group commands (`reconify config`) still print help; an unknown subcommand under them is now a usage error rather than silently printing help.
 - Commands that accept no positional arguments now reject them as usage errors instead of ignoring them.
+- Release builds report the version without the tag's `v` (`reconify --version` and `capabilities` print `0.8.0`, not `v0.8.0`), are built with `CGO_ENABLED=0 -trimpath`, and take the release notes from this changelog.
+- The Go toolchain is pinned once, by the `toolchain go1.25.13` line in `go.mod`. CI, benchmarks, releases, and the container builder all use it; the `go 1.25.0` minimum is unchanged ([#93](https://github.com/reconifyhq/reconify/issues/93)).
 
 ### Security
 

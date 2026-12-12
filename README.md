@@ -14,7 +14,7 @@ It normalizes rows from different systems, matches transactions using explicit r
 
 ## Install
 
-Install Reconify from a release binary, with Go, or from source. Release binaries are published for macOS (Apple Silicon and Intel), Linux (amd64), and Windows (amd64).
+Install Reconify from a release binary, a container image, with Go, or from source. Release binaries are published for macOS (Apple Silicon and Intel), Linux (amd64 and arm64), and Windows (amd64). The container image is published for Linux (amd64 and arm64).
 
 Before installing, check whether Reconify is already available and identify a directory on `PATH` that is appropriate for this machine. Do not install a binary for a different operating system or CPU architecture.
 
@@ -44,6 +44,15 @@ reconify --version
 
 ~~~bash
 curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-linux-amd64
+chmod +x reconify
+sudo mv reconify /usr/local/bin/
+reconify --version
+~~~
+
+#### Linux (arm64)
+
+~~~bash
+curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-linux-arm64
 chmod +x reconify
 sudo mv reconify /usr/local/bin/
 reconify --version
@@ -88,6 +97,34 @@ make build
 
 The build uses linker flags for version and build time.
 
+### Container image
+
+Each release publishes `ghcr.io/reconifyhq/reconify` for `linux/amd64` and `linux/arm64`:
+
+| Tag | Points to |
+| --- | --- |
+| `0.8.0` | That exact release |
+| `0.8` | The latest `0.8.x` release |
+| `latest` | The latest stable release |
+
+Prereleases are published under their full version only. The image is a static, distroless image with no shell. It runs as the non-root user `65532`, uses `/work` as its working directory, and has `reconify` as its entrypoint. Mount your files at `/work` and run with networking off and a read-only root filesystem:
+
+~~~bash
+docker run --rm --network none --read-only \
+  -v "$PWD:/work" \
+  ghcr.io/reconifyhq/reconify:0.8 reconcile --agent --out result.json
+~~~
+
+- The container user must be able to write to the mounted directory. On Linux, add `--user "$(id -u):$(id -g)"` to write files as your own user.
+- Commands that need a temporary directory also need `--tmpfs /tmp` under `--read-only`: the disk and partitioned index backends (unless `index.spill_dir` points into `/work`), `verify`, and `--audit` written to stdout.
+- `reconify --version` and `reconify capabilities` report the image's release version.
+
+Images carry OCI labels, an SBOM, and signed SLSA build provenance. Verify an image with:
+
+~~~bash
+gh attestation verify oci://ghcr.io/reconifyhq/reconify:0.8.0 --owner reconifyhq
+~~~
+
 <details>
 <summary>Install the agent skills</summary>
 
@@ -122,6 +159,8 @@ reconify schema verification
 ### Where Reconify writes files
 
 Reconify reads local files. Your config controls input paths through `file_pattern`, `--left-file`, and `--right-file`. When using the disk index backend, Reconify writes temporary SQLite-backed index files to `index.spill_dir` or the system temporary directory.
+
+**No network access at runtime.** Reconify makes no network calls: there is no telemetry upload, update check, or license call, and progress and trace output (`--progress-out`, `RECONIFY_TRACE_FILE`) go to local files. `reconify mcp` talks over stdio. This is why the container image works with `--network none`. CI keeps it true: a test fails if the CLI links an HTTP, TLS, RPC, or SMTP client package, and the container job runs a real reconciliation with networking disabled.
 
 
 ## Quickstart
@@ -396,7 +435,7 @@ For large inputs, prefer the CLI streaming path or the engine streaming APIs doc
 
 ## Development
 
-Prerequisite: Go 1.26.0 or newer.
+Prerequisite: Go 1.26.0 or newer. CI, release binaries, and the container image are built with the toolchain pinned by the `toolchain` line in `go.mod` (currently go1.26.12); with the default `GOTOOLCHAIN=auto`, older Go 1.26 releases download it automatically. When bumping it, update the `golang` builder image in `Dockerfile.cli` too; CI fails when they differ.
 
 ~~~bash
 go mod download
