@@ -27,16 +27,18 @@ type groupedPartitionFiles struct {
 	count int
 }
 
-func partitionCSVWithSidecars(ctx context.Context, input, keyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, error) {
-	parts, _, err := partitionCSVWithDuplicateSpill(ctx, input, keyCol, "", prefix, n, progress)
+func partitionCSVWithSidecars(ctx context.Context, source, input string, filter *parser.RowFilter, keyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, error) {
+	parts, _, err := partitionCSVWithDuplicateSpill(ctx, source, input, filter, keyCol, "", prefix, n, progress)
 	return parts, err
 }
 
 // partitionCSVWithDuplicateSpill stages the matching partition files and,
 // when duplicateKeyCol is non-empty, a second set of files hashed by the
 // duplicate grouping key in the same input pass. Both sets use row sidecars so
-// the staging phase does not retain original row mappings in memory.
-func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicateKeyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, groupedPartitionFiles, error) {
+// the staging phase does not retain original row mappings in memory. Rows the
+// source filter excludes are counted but not staged; staged rows keep their
+// original row number, so IDs match the other backends.
+func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, filter *parser.RowFilter, keyCol, duplicateKeyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, groupedPartitionFiles, error) {
 	if n < 2 {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("partition count must be at least 2 (got %d)", n)
 	}
@@ -51,6 +53,10 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicat
 	header, err := r.Read()
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
+	}
+	boundFilter, err := filter.BindHeaders(header)
+	if err != nil {
+		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("%s: %w", input, err)
 	}
 	keyIdx := csvColumnIndex(header, keyCol)
 	if keyIdx < 0 {
@@ -137,7 +143,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicat
 		}
 	}
 
-	rows := 0
+	rows, read := 0, 0
 	for rowNum := 2; ; rowNum++ {
 		if err := ctx.Err(); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
@@ -148,6 +154,10 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicat
 		}
 		if err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("row %d: %w", rowNum, err)
+		}
+		read++
+		if !boundFilter.Keep(record) {
+			continue
 		}
 		key := ""
 		if keyIdx < len(record) {
@@ -188,6 +198,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicat
 			progress(rows)
 		}
 	}
+	parser.RecordInputStats(ctx, source, input, read, rows)
 
 	for i := range writers {
 		writers[i].Flush()

@@ -1,6 +1,19 @@
 package profile
 
-import "github.com/reconifyhq/reconify/schemas"
+import (
+	"sort"
+	"strings"
+
+	"github.com/reconifyhq/reconify/schemas"
+)
+
+const (
+	// maxTrackedDistinct bounds per-column value counting; a column with more
+	// distinct values is high-cardinality and reports no value counts.
+	maxTrackedDistinct = 1000
+	// maxListedValues caps the value_counts list.
+	maxListedValues = 50
+)
 
 // columnCollector accumulates per-column type-candidate match counts while
 // streaming rows, so a --full scan of an arbitrarily large file costs O(1)
@@ -27,6 +40,10 @@ type columnStats struct {
 
 	sampleValues []string
 	sampleSeen   map[string]struct{}
+
+	// valueCounts counts trimmed values until more than maxTrackedDistinct
+	// are seen, then is dropped (nil) for the rest of the scan.
+	valueCounts map[string]int
 }
 
 func newColumnStats() *columnStats {
@@ -34,6 +51,7 @@ func newColumnStats() *columnStats {
 		dateMatches:   make([]int, len(dateLayouts)),
 		amountMatches: make([]int, len(amountCombos)),
 		sampleSeen:    make(map[string]struct{}),
+		valueCounts:   make(map[string]int),
 	}
 }
 
@@ -57,6 +75,7 @@ func (c *columnCollector) observeRow(row map[string]string) {
 		}
 		s.nonEmpty++
 		s.observeValue(v)
+		s.countValue(v)
 		if c.sampleValues > 0 && len(s.sampleValues) < c.sampleValues {
 			if _, seen := s.sampleSeen[v]; !seen {
 				s.sampleSeen[v] = struct{}{}
@@ -64,6 +83,46 @@ func (c *columnCollector) observeRow(row map[string]string) {
 			}
 		}
 	}
+}
+
+func (s *columnStats) countValue(v string) {
+	if s.valueCounts == nil {
+		return
+	}
+	v = strings.TrimSpace(v)
+	if _, ok := s.valueCounts[v]; !ok && len(s.valueCounts) >= maxTrackedDistinct {
+		s.valueCounts = nil
+		return
+	}
+	s.valueCounts[v]++
+}
+
+// lowCardinalityValues returns the most frequent values of a categorical
+// column: at most 20 distinct values with at least one repeat, or values
+// repeating four times on average. Identifier columns (document numbers,
+// descriptions) fail both tests.
+func (s *columnStats) lowCardinalityValues() (int, []schemas.ValueCount) {
+	distinct := len(s.valueCounts)
+	if s.valueCounts == nil || distinct == 0 || distinct >= s.nonEmpty {
+		return 0, nil
+	}
+	if distinct > 20 && distinct*4 > s.nonEmpty {
+		return 0, nil
+	}
+	counts := make([]schemas.ValueCount, 0, distinct)
+	for value, count := range s.valueCounts {
+		counts = append(counts, schemas.ValueCount{Value: value, Count: count})
+	}
+	sort.Slice(counts, func(i, j int) bool {
+		if counts[i].Count != counts[j].Count {
+			return counts[i].Count > counts[j].Count
+		}
+		return counts[i].Value < counts[j].Value
+	})
+	if len(counts) > maxListedValues {
+		counts = counts[:maxListedValues]
+	}
+	return distinct, counts
 }
 
 func (c *columnCollector) buildColumnProfile(name string) schemas.ColumnProfile {
@@ -92,6 +151,9 @@ func (c *columnCollector) buildColumnProfile(name string) schemas.ColumnProfile 
 	col.AmountFormat = classification.amountFormat
 	if c.sampleValues > 0 {
 		col.SampleValues = s.sampleValues
+	}
+	if col.InferredType != typeDate {
+		col.DistinctCount, col.ValueCounts = s.lowCardinalityValues()
 	}
 
 	return col

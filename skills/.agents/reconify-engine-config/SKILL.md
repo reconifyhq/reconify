@@ -44,6 +44,9 @@ Apply these rules together with the schema:
   `credit_col` instead of `amount_col`; the `split` entry under `parser.amount_modes` in
   `capabilities` lists the keys. Set `sign` so money in has the same sign in both sources: a
   ledger's debit on the bank account is the bank statement's credit.
+- When a source holds rows that do not belong to the reconciliation (every account of a general
+  ledger), add a `parser.filter` instead of rewriting the file. `inspect` lists `value_counts` for
+  categorical columns; the run's `summary.inputs` shows how many rows were kept.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.

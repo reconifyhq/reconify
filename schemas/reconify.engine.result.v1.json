@@ -330,6 +330,36 @@
             },
             "total_discrepancy": {
               "type": "integer"
+            },
+            "inputs": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "rows_read": {
+                    "type": "integer"
+                  },
+                  "rows_kept": {
+                    "type": "integer"
+                  },
+                  "rows_filtered": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "source",
+                  "rows_read",
+                  "rows_kept",
+                  "rows_filtered"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -4014,6 +4044,36 @@
               },
               "total_discrepancy": {
                 "type": "integer"
+              },
+              "inputs": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "rows_read": {
+                      "type": "integer"
+                    },
+                    "rows_kept": {
+                      "type": "integer"
+                    },
+                    "rows_filtered": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "rows_read",
+                    "rows_kept",
+                    "rows_filtered"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -6934,6 +6994,36 @@
                     },
                     "total_discrepancy": {
                       "type": "integer"
+                    },
+                    "inputs": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "rows_read": {
+                            "type": "integer"
+                          },
+                          "rows_kept": {
+                            "type": "integer"
+                          },
+                          "rows_filtered": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "rows_read",
+                          "rows_kept",
+                          "rows_filtered"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -7092,6 +7182,36 @@
                 },
                 "total_discrepancy": {
                   "type": "integer"
+                },
+                "inputs": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string"
+                      },
+                      "rows_read": {
+                        "type": "integer"
+                      },
+                      "rows_kept": {
+                        "type": "integer"
+                      },
+                      "rows_filtered": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "rows_read",
+                      "rows_kept",
+                      "rows_filtered"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [

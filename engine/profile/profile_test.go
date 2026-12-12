@@ -349,3 +349,47 @@ func TestInspectDecimalCommaWithoutThousands(t *testing.T) {
 		})
 	}
 }
+
+func TestInspectValueCountsForCategoricalColumns(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("date,account,ref,journal\n")
+	for i := 0; i < 120; i++ {
+		account := []string{"512000", "411000", "401000", "512000"}[i%4]
+		fmt.Fprintf(&b, "2024-01-%02d, %s ,REF-%03d,BQ\n", i%28+1, account, i)
+	}
+	path := writeFile(t, t.TempDir(), "ledger.csv", b.String())
+	p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := columnByName(t, p, "account")
+	if account.DistinctCount != 3 || len(account.ValueCounts) != 3 ||
+		account.ValueCounts[0] != (schemas.ValueCount{Value: "512000", Count: 60}) ||
+		account.ValueCounts[1] != (schemas.ValueCount{Value: "401000", Count: 30}) {
+		t.Fatalf("account value counts = %d %+v (want trimmed, most frequent first, ties by value)", account.DistinctCount, account.ValueCounts)
+	}
+	for _, name := range []string{"date", "ref"} {
+		if col := columnByName(t, p, name); col.ValueCounts != nil {
+			t.Fatalf("%s should not report value counts: %+v", name, col.ValueCounts)
+		}
+	}
+	if journal := columnByName(t, p, "journal"); journal.DistinctCount != 1 {
+		t.Fatalf("journal distinct = %d", journal.DistinctCount)
+	}
+}
+
+func TestInspectValueCountsStopAtTrackingLimit(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("code\n")
+	for i := 0; i < maxTrackedDistinct+1; i++ {
+		fmt.Fprintf(&b, "C%d\nC%d\nC%d\nC%d\nC%d\n", i, i, i, i, i)
+	}
+	path := writeFile(t, t.TempDir(), "codes.csv", b.String())
+	p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{Full: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if col := columnByName(t, p, "code"); col.DistinctCount != 0 || col.ValueCounts != nil {
+		t.Fatalf("high-cardinality column reported %d distinct", col.DistinctCount)
+	}
+}

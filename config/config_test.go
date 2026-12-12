@@ -895,3 +895,52 @@ func TestSplitAmountConfigRoundTripOmitsAmountCol(t *testing.T) {
 		t.Fatalf("round trip lost split mapping: %+v", back)
 	}
 }
+
+func TestRowFilterValidation(t *testing.T) {
+	str := func(s string) *string { return &s }
+	tests := []struct {
+		name   string
+		filter []RowFilterCfg
+		want   string
+	}{
+		{"equals", []RowFilterCfg{{Column: "Compte", Equals: str("512000")}}, ""},
+		{"in", []RowFilterCfg{{Column: "Compte", In: []string{"512000", "512100"}}}, ""},
+		{"prefix and equals", []RowFilterCfg{{Column: "Compte", Prefix: str("512")}, {Column: "Journal", Equals: str("BQ")}}, ""},
+		{"equals empty string", []RowFilterCfg{{Column: "Lettrage", Equals: str("")}}, ""},
+		{"missing column", []RowFilterCfg{{Equals: str("x")}}, "filter[0].column: required"},
+		{"no operator", []RowFilterCfg{{Column: "Compte"}}, "exactly one of equals, in, or prefix"},
+		{"two operators", []RowFilterCfg{{Column: "Compte", Equals: str("1"), Prefix: str("1")}}, "exactly one of equals, in, or prefix"},
+		{"empty in", []RowFilterCfg{{Column: "Compte", In: []string{}}}, "in: must list at least one value"},
+		{"empty prefix", []RowFilterCfg{{Column: "Compte", Prefix: str(" ")}}, "prefix: must not be empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := baseValidConfig()
+			source := cfg.Sources["left"]
+			source.Parser.Filter = tt.filter
+			cfg.Sources["left"] = source
+			var messages []string
+			for _, err := range cfg.Validate() {
+				messages = append(messages, err.Error())
+			}
+			joined := strings.Join(messages, "\n")
+			if tt.want == "" && joined != "" {
+				t.Fatalf("unexpected errors: %s", joined)
+			}
+			if tt.want != "" && !strings.Contains(joined, tt.want) {
+				t.Fatalf("errors %q do not contain %q", joined, tt.want)
+			}
+		})
+	}
+}
+
+func TestRowFilterYAMLAcceptsUnquotedNumbers(t *testing.T) {
+	var parser ParserCfg
+	data := "filter:\n  - column: Compte\n    equals: 512000\n  - column: Journal\n    in: [BQ, 12]\n  - column: Compte\n    prefix: \"512\"\n"
+	if err := yaml.Unmarshal([]byte(data), &parser); err != nil {
+		t.Fatal(err)
+	}
+	if len(parser.Filter) != 3 || *parser.Filter[0].Equals != "512000" || parser.Filter[1].In[1] != "12" || *parser.Filter[2].Prefix != "512" {
+		t.Fatalf("decoded filter = %+v", parser.Filter)
+	}
+}

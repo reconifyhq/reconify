@@ -125,6 +125,16 @@ or `empty` for an all-empty column) ranked by confidence (the fraction of non-em
 matched). `ambiguous` is `true` when the top two candidates are within a 0.10 confidence lead of each
 other — a fact about the column, not a decision; `inspect` never gates or proposes a mapping.
 
+Categorical columns also report `distinct_count` and `value_counts`, the 50 most frequent trimmed
+values with their counts (most frequent first). A column qualifies when it has at most 20 distinct
+values with at least one repeat, or values that repeat four times on average, with at most 1,000
+distinct values in the scan; date columns are excluded. Use these to propose a `parser.filter`, for
+example the bank account's number in a general-ledger `Compte` column:
+
+```json
+{"name": "Compte", "distinct_count": 3, "value_counts": [{"value": "512000", "count": 150}, {"value": "401000", "count": 100}, {"value": "411000", "count": 50}]}
+```
+
 The published Draft 2020-12 schema is
 [`schemas/reconify.engine.profile.v1.json`](https://github.com/reconifyhq/reconify/blob/main/schemas/reconify.engine.profile.v1.json).
 Installed binaries expose the same document with `reconify schema profile`.

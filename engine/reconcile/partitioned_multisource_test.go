@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -66,7 +67,7 @@ func TestReconcilePartitionedMultiSourceMatchesStreamingMultiSource(t *testing.T
 	if err := json.Unmarshal(partitioned.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Summary != want.Summary {
+	if !reflect.DeepEqual(got.Summary, want.Summary) {
 		t.Fatalf("summary mismatch: partitioned=%+v baseline=%+v", got.Summary, want.Summary)
 	}
 	if len(got.Matched) != 2 || len(got.UnmatchedRight) != 1 || len(got.UnmatchedLeft) != 0 {
@@ -243,11 +244,11 @@ func TestReconcilePartitionedCounterpartPassRemovesConsumedPartitions(t *testing
 	writePartitionedMultiCSV(t, left, "l1,2026-01-01,100,REF-1\nl2,2026-01-01,200,REF-2\n")
 	writePartitionedMultiCSV(t, right, "r1,2026-01-01,100,REF-1\n")
 	cfg := partitionedMultiCSVConfig()
-	leftParts, err := partitionCSVWithSidecars(context.Background(), left, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
+	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, nil, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rightParts, err := partitionCSVWithSidecars(context.Background(), right, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
+	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, nil, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,11 +282,11 @@ func TestReconcilePartitionedGroupedCounterpartPassRemovesSortOutputs(t *testing
 	writePartitionedMultiCSV(t, left, "l1,2026-01-01,300,G1\n")
 	writePartitionedMultiCSV(t, right, "r1,2026-01-01,100,G1\nr2,2026-01-01,200,G1\n")
 	cfg := partitionedMultiCSVConfig()
-	leftParts, err := partitionCSVWithSidecars(context.Background(), left, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
+	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, nil, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rightParts, err := partitionCSVWithSidecars(context.Background(), right, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
+	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, nil, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

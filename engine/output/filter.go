@@ -12,6 +12,7 @@ import (
 // to the inner writer only when the inner writer supports them.
 type filteredWriter struct {
 	inner          ResultWriter
+	inputs         func() []InputSummary
 	mode           config.ResultMode
 	runID          string
 	warnings       WarningObserver
@@ -88,7 +89,17 @@ func (f *filteredWriter) WriteSummary(s Summary) error {
 	if f.runID != "" {
 		s.RunID = f.runID
 	}
+	if f.inputs != nil {
+		s.Inputs = f.inputs()
+	}
 	return f.inner.WriteSummary(s)
+}
+
+// SetInputSummaries installs a provider for Summary.Inputs. It is called when
+// a summary is written, after every input has been read. A counterpart's
+// source summary receives the left entry and its own.
+func (f *filteredWriter) SetInputSummaries(provider func() []InputSummary) {
+	f.inputs = provider
 }
 
 func (f *filteredWriter) Flush() error { return f.inner.Flush() }
@@ -189,6 +200,14 @@ func (f *filteredWriter) SetIndexSelection(selection IndexSelection) error {
 // --- SourceBreakdownWriter (optional) ---
 
 func (f *filteredWriter) WriteSourceSummary(sourceName string, sum Summary) error {
+	if f.inputs != nil {
+		sum.Inputs = nil
+		for i, input := range f.inputs() {
+			if i == 0 || input.Source == sourceName {
+				sum.Inputs = append(sum.Inputs, input)
+			}
+		}
+	}
 	if sbw, ok := f.inner.(SourceBreakdownWriter); ok {
 		return sbw.WriteSourceSummary(sourceName, sum)
 	}

@@ -37,6 +37,12 @@ type RunInfoSetter interface {
 	SetRunInfo(info RunInfo) error
 }
 
+// InputSummarySetter is implemented by writers that can fill Summary.Inputs
+// from a provider evaluated when the summary is written.
+type InputSummarySetter interface {
+	SetInputSummaries(provider func() []InputSummary)
+}
+
 // IndexSelectionSetter is implemented by structured writers that can expose
 // the resource-aware backend decision in their output.
 type IndexSelectionSetter interface {

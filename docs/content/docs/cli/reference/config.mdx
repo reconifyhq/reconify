@@ -37,6 +37,7 @@ sources:
 | `amount_col` | yes, unless split | Column that contains the signed amount. |
 | `debit_col`, `credit_col` | no | Split debit and credit columns, used together instead of `amount_col`. See [Parsers](./parsers#split-debit-and-credit-columns). |
 | `sign` | no | `debit_positive` (default) or `credit_positive`; only with `debit_col`/`credit_col`. |
+| `filter` | no | Row conditions (`column` plus one of `equals`, `in`, `prefix`); only matching rows are kept. See [Parsers](./parsers#row-filters). |
 | `decimal` | no | Decimal separator. Defaults to `.`. |
 | `thousands` | no | Thousands separator. |
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |

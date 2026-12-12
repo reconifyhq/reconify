@@ -71,6 +71,20 @@ type ParserCfg struct {
 	// Financials optionally maps additional monetary columns and declares
 	// source-local expectations (fees, taxes, and settlement identities).
 	Financials *FinancialsCfg `yaml:"financials,omitempty"`
+	// Filter keeps only rows matching every condition, evaluated on raw cell
+	// values before normalization. Excluded rows are counted, not reported as
+	// parse errors, and do not appear in results.
+	Filter []RowFilterCfg `yaml:"filter,omitempty"`
+}
+
+// RowFilterCfg is one row filter condition on a raw input column. Exactly one
+// of Equals, In, or Prefix is set. Cell and condition values are compared
+// after trimming surrounding whitespace; comparisons are case-sensitive.
+type RowFilterCfg struct {
+	Column string   `yaml:"column"`
+	Equals *string  `yaml:"equals,omitempty"`
+	In     []string `yaml:"in,omitempty"`
+	Prefix *string  `yaml:"prefix,omitempty"`
 }
 
 // FinancialsCfg describes optional monetary fields beyond the transaction
@@ -548,6 +562,38 @@ func validateAmountColumns(name string, parser ParserCfg) []error {
 	return errs
 }
 
+// validateRowFilter requires a column and exactly one non-empty operator per
+// condition.
+func validateRowFilter(name string, filter []RowFilterCfg) []error {
+	var errs []error
+	for i, cond := range filter {
+		path := fmt.Sprintf("sources.%s.parser.filter[%d]", name, i)
+		if strings.TrimSpace(cond.Column) == "" {
+			errs = append(errs, fmt.Errorf("%s.column: required field is missing", path))
+		}
+		operators := 0
+		if cond.Equals != nil {
+			operators++
+		}
+		if cond.In != nil {
+			operators++
+			if len(cond.In) == 0 {
+				errs = append(errs, fmt.Errorf("%s.in: must list at least one value", path))
+			}
+		}
+		if cond.Prefix != nil {
+			operators++
+			if strings.TrimSpace(*cond.Prefix) == "" {
+				errs = append(errs, fmt.Errorf("%s.prefix: must not be empty", path))
+			}
+		}
+		if operators != 1 {
+			errs = append(errs, fmt.Errorf("%s: exactly one of equals, in, or prefix is required", path))
+		}
+	}
+	return errs
+}
+
 func validateSource(name string, source Source) []error {
 	var errs []error
 
@@ -571,6 +617,7 @@ func validateSource(name string, source Source) []error {
 	}
 
 	errs = append(errs, validateAmountColumns(name, parser)...)
+	errs = append(errs, validateRowFilter(name, parser.Filter)...)
 
 	if len(parser.Decimal) > 1 {
 		errs = append(errs, fmt.Errorf("sources.%s.parser.decimal: must be a single character or empty (got %q)", name, parser.Decimal))
