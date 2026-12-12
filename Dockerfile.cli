@@ -1,32 +1,49 @@
-FROM golang:1.25.13-alpine AS builder
+# Reconify CLI container image.
+#
+#   docker build -f Dockerfile.cli -t reconify .
+#   docker run --rm --network none --read-only -v "$PWD:/work" reconify --help
+#
+# Base images are pinned by digest. To bump them, resolve the new digests with
+# `crane digest <image>:<tag>` (or `docker buildx imagetools inspect`).
+#
+# The builder's Go version must equal the `toolchain` directive in go.mod. The
+# "Container image" CI job fails when they drift.
 
-WORKDIR /app
+# The builder always runs on the build host's platform and cross-compiles for
+# the target, so multi-platform builds need no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.25.13-alpine@sha256:1e0126852075c9c60731c8ba49088448b91f63e2aed97ca9d1a9791622a05946 AS builder
 
-# Copy go mod files
+WORKDIR /src
+
 COPY go.mod go.sum ./
-
-# Download dependencies
 RUN go mod download
 
-# Copy source code
 COPY . ./
 
-# Build binary
+ARG TARGETOS
+ARG TARGETARCH
 ARG VERSION=dev
-ARG BUILD_TIME
-RUN CGO_ENABLED=0 GOOS=linux go build \
+ARG BUILD_TIME=unknown
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-X main.Version=${VERSION} -X main.BuildTime=${BUILD_TIME}" \
-    -o reconify ./cmd/reconify
+    -o /out/reconify ./cmd/reconify
 
-FROM alpine:latest
+# Static, shell-less runtime with a non-root user (uid/gid 65532).
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
-RUN apk --no-cache add ca-certificates
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="reconify" \
+      org.opencontainers.image.description="Reconcile financial files across banks, PSPs, ledgers, and spreadsheets." \
+      org.opencontainers.image.source="https://github.com/reconifyhq/reconify" \
+      org.opencontainers.image.url="https://github.com/reconifyhq/reconify" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.licenses="MIT"
 
-WORKDIR /root/
+COPY --from=builder /out/reconify /usr/local/bin/reconify
 
-# Copy binary from builder
-COPY --from=builder /app/reconify /usr/local/bin/reconify
+USER 65532:65532
+WORKDIR /work
 
-RUN chmod +x /usr/local/bin/reconify
-
-ENTRYPOINT ["reconify"]
+ENTRYPOINT ["/usr/local/bin/reconify"]
