@@ -28,7 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Usage errors now exit `2` with `USAGE_ERROR`** instead of exiting `1` as `INTERNAL_ERROR`. This covers unknown commands and flags, wrong argument counts, and invalid flag values (`--top abc`). The diagnostic has category `usage`, legacy code `config_error`, `details.usage`, `details.did_you_mean` when a close command or flag exists, and a suggestion naming `reconify <command> --help`. Scripts that matched exit code `1` for these cases must now match `2`. Bare group commands (`reconify config`) still print help; an unknown subcommand under them is now a usage error rather than silently printing help.
 - Commands that accept no positional arguments now reject them as usage errors instead of ignoring them.
 - Release builds report the version without the tag's `v` (`reconify --version` and `capabilities` print `0.8.0`, not `v0.8.0`), are built with `CGO_ENABLED=0 -trimpath`, and take the release notes from this changelog.
-- The Go toolchain is pinned once, by the `toolchain go1.25.13` line in `go.mod`. CI, benchmarks, releases, and the container builder all use it; the `go 1.25.0` minimum is unchanged ([#93](https://github.com/reconifyhq/reconify/issues/93)).
+- The Go toolchain is pinned once, by the `toolchain go1.26.12` line in `go.mod`, and moves to the supported Go 1.26 line (Go 1.25 is out of support). CI, benchmarks, releases, and the container builder all use it ([#93](https://github.com/reconifyhq/reconify/issues/93)).
 
 ### Security
 

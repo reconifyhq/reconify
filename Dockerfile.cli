@@ -11,7 +11,7 @@
 
 # The builder always runs on the build host's platform and cross-compiles for
 # the target, so multi-platform builds need no emulation.
-FROM --platform=$BUILDPLATFORM golang:1.25.13-alpine@sha256:1e0126852075c9c60731c8ba49088448b91f63e2aed97ca9d1a9791622a05946 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS builder
 
 WORKDIR /src
 

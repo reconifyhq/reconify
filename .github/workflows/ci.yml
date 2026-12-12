@@ -74,9 +74,9 @@ jobs:
       with:
         go-version-file: go.mod
 
-    # setup-go pins GOTOOLCHAIN=local to the go.mod toolchain. The latest
-    # govulncheck may need a newer Go to build; it still scans with the
-    # pinned toolchain.
+    # setup-go exports GOTOOLCHAIN=local. Let the govulncheck install switch
+    # toolchains if its latest release needs a newer Go; the scan itself
+    # still runs with the go.mod toolchain.
     - name: Install govulncheck
       run: GOTOOLCHAIN=auto go install golang.org/x/vuln/cmd/govulncheck@latest
 
