@@ -13,10 +13,17 @@ import (
 
 func inferenceCSV(t *testing.T, headers string, refHeader string) string {
 	t.Helper()
+	return inferenceCSVWithRefs(t, headers, "REF-")
+}
+
+// inferenceCSVWithRefs prefixes reference values with refPrefix, so files with
+// different prefixes share no reference values.
+func inferenceCSVWithRefs(t *testing.T, headers, refPrefix string) string {
+	t.Helper()
 	var data strings.Builder
 	data.WriteString(headers + "\n")
 	for i := 0; i < 100; i++ {
-		fmt.Fprintf(&data, "2024-01-%02d,%d.00,REF-%03d\n", (i%28)+1, i+1, i)
+		fmt.Fprintf(&data, "2024-01-%02d,%d.00,%s%03d\n", (i%28)+1, i+1, refPrefix, i)
 	}
 	path := filepath.Join(t.TempDir(), "input.csv")
 	if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
@@ -49,13 +56,23 @@ func TestInferReadyProposal(t *testing.T) {
 
 func TestInferNeedsInputForUnknownReference(t *testing.T) {
 	left := inferenceCSV(t, "date,amount,external_key", "external_key")
-	right := inferenceCSV(t, "date,amount,external_key", "external_key")
+	// Disjoint values: neither the header nor the other file names a reference.
+	right := inferenceCSVWithRefs(t, "date,amount,external_key", "OTHER-")
 	got, err := Infer(context.Background(), left, right)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != "needs_input" {
 		t.Fatalf("status = %q, want needs_input", got.Status)
+	}
+
+	// The same unknown header is ready once its values recur in the other file.
+	got, err = Infer(context.Background(), left, left)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "ready" {
+		t.Fatalf("status = %q with full value overlap, reasons %v", got.Status, got.Reasons)
 	}
 }
 
@@ -299,5 +316,95 @@ func TestNormalizeHeader(t *testing.T) {
 		if got := normalizeHeader(in); got != want {
 			t.Errorf("normalizeHeader(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// referencePairCSVs writes the #152 shape: a 144-row bank statement keyed by
+// Reference and a 144-row ledger whose refHeader column holds the same values.
+func referencePairCSVs(t *testing.T, refHeader string) (bank, ledger string) {
+	t.Helper()
+	dir := t.TempDir()
+	var b, l strings.Builder
+	b.WriteString("Date,Description,Amount,Reference\n")
+	l.WriteString("Date," + refHeader + ",Libelle,Montant,Devise\n")
+	for i := 0; i < 144; i++ {
+		day := (i % 28) + 1
+		fmt.Fprintf(&b, "2024-01-%02d,Card payment,%d.25,VIR%06d\n", day, i+10, 4000+i)
+		// Ledger references differ in case and padding; they still count.
+		fmt.Fprintf(&l, "2024-01-%02d, vir%06d ,Paiement fournisseur %d,%d.25,EUR\n", day, 4000+i, i%5, i+10)
+	}
+	bank, ledger = filepath.Join(dir, "bank.csv"), filepath.Join(dir, "ledger.csv")
+	for path, data := range map[string]string{bank: b.String(), ledger: l.String()} {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return bank, ledger
+}
+
+func TestInferReferenceFromCrossSourceOverlap(t *testing.T) {
+	for _, header := range []string{"Piece", "Pièce", "N° pièce", "Référence", "Doc"} {
+		t.Run(header, func(t *testing.T) {
+			bank, ledger := referencePairCSVs(t, header)
+			got, cfg, err := InferWithConfig(context.Background(), bank, ledger)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ref := cfg.Sources["right"].Parser.RefCol; ref != header {
+				t.Fatalf("ledger ref_col = %q, want %q", ref, header)
+			}
+			if ref := cfg.Sources["left"].Parser.RefCol; ref != "Reference" {
+				t.Fatalf("bank ref_col = %q, want Reference", ref)
+			}
+			if got.Status != "ready" {
+				t.Fatalf("status = %q, reasons %v, mappings %+v", got.Status, got.Reasons, got.Sources[1].Mappings)
+			}
+		})
+	}
+}
+
+func TestReferenceOverlapIgnoresSharedLowCardinalityAndMoney(t *testing.T) {
+	bank, ledger := referencePairCSVs(t, "Doc")
+	leftDraft, err := draftSource(context.Background(), "left", bank)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rightDraft, err := draftSource(context.Background(), "right", ledger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, right := referenceOverlap(leftDraft, rightDraft)
+	if right["doc"] != 1 {
+		t.Fatalf("doc overlap = %v, want 1", right["doc"])
+	}
+	if right["devise"] != 0 {
+		t.Fatalf("devise overlap = %v, want 0 (no counterpart values)", right["devise"])
+	}
+	// Amounts and dates recur across files by design and must not compete.
+	if _, ok := right["montant"]; ok {
+		t.Fatalf("amount column scored as a reference: %v", right)
+	}
+	if _, ok := right["date"]; ok {
+		t.Fatalf("date column scored as a reference: %v", right)
+	}
+}
+
+func TestInferUnknownReferenceStaysUnreadyWithoutOverlap(t *testing.T) {
+	bank, _ := referencePairCSVs(t, "Doc")
+	var l strings.Builder
+	l.WriteString("Date,Doc,Montant\n")
+	for i := 0; i < 144; i++ {
+		fmt.Fprintf(&l, "2024-01-%02d,X%05d,%d.25\n", (i%28)+1, i, i+10)
+	}
+	ledger := filepath.Join(t.TempDir(), "ledger.csv")
+	if err := os.WriteFile(ledger, []byte(l.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Infer(context.Background(), bank, ledger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "needs_input" {
+		t.Fatalf("status = %q, want needs_input when no reference evidence exists", got.Status)
 	}
 }

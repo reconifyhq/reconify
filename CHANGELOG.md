@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`config infer` uses the other file to find the reference.** A column whose values recur in a column of the other file now counts as reference evidence as strong as a known header, so a ledger `Pièce`, `Doc`, or any unaliased column holding the bank's `Reference` values is proposed as `ref_col` and can be `ready`. The evidence is the column's distinct shared values divided by its non-empty rows, compared after trimming and case-folding. A column that trivially agrees (`Devise` = `EUR` in both files) scores near 0, and the date and amount columns are never candidates. Two columns with equally strong evidence still return `needs_input` ([#152](https://github.com/reconifyhq/reconify/issues/152)).
 - **Account numbers are no longer proposed as the amount.** `config infer` halves the amount confidence of identifier-like headers (`Compte`, `Account`, `N°`, `Code`, `ID`), so a numeric account column such as `512000` no longer ties with real amount columns.
 - **Decimal-comma amounts without a thousands separator** (`1234,56`) were profiled as decimal `.` and thousands `,`, so `config infer` proposed a format that read them 100 times too large. A thousands separator must now split the integer part into groups of three digits.
 
