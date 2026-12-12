@@ -330,7 +330,9 @@ func scanSortedDuplicateRows(ctx context.Context, source, dataPath, rowsPath str
 	defer func() { _ = rowsFile.Close() }()
 	scanner := bufio.NewScanner(rowsFile)
 	scanner.Buffer(make([]byte, 64<<10), 1<<20)
-	err = parser.ParseCSVEach(ctx, source, dataPath, cfg, func(tx Transaction, _ int) error {
+	// dataPath is a private spill file derived from an input that already
+	// passed the input limits; do not re-apply them to it.
+	err = parser.ParseCSVEach(parser.WithLimits(ctx, parser.InputLimits{}), source, dataPath, cfg, func(tx Transaction, _ int) error {
 		if !scanner.Scan() {
 			if scanErr := scanner.Err(); scanErr != nil {
 				return scanErr

@@ -32,12 +32,16 @@ Scans up to 1,000 rows by default. Use --full for an exact scan.`,
 				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("file %q not found", filePath), diagnosticCodeInputUnreadable)
 			}
 
-			result, err := profile.Inspect(cmd.Context(), filePath, config.ParserCfg{Sheet: sheet}, profile.Options{
+			ctx, err := withInputLimits(cmd, nil)
+			if err != nil {
+				return err
+			}
+			result, err := profile.Inspect(ctx, filePath, config.ParserCfg{Sheet: sheet}, profile.Options{
 				Full:         full,
 				SampleValues: sampleValues,
 			})
 			if err != nil {
-				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("inspect %q: %v", filePath, err), diagnosticCodeInputMismatch)
+				return inputErrFrom(err, fmt.Sprintf("inspect %q: %v", filePath, err), diagnosticCodeInputMismatch)
 			}
 
 			switch format {
@@ -55,6 +59,7 @@ Scans up to 1,000 rows by default. Use --full for an exact scan.`,
 	cmd.Flags().BoolVar(&full, "full", false, "Perform an exact full-file scan instead of the default 1,000-row bounded scan")
 	cmd.Flags().IntVar(&sampleValues, "sample-values", profile.DefaultSampleValues, "Representative raw sample values per column (0 disables)")
 	cmd.Flags().StringVar(&sheet, "sheet", "", "XLSX/XLSM sheet name (defaults to the first sheet)")
+	addInputLimitFlags(cmd)
 
 	return cmd
 }

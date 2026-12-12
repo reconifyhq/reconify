@@ -241,6 +241,55 @@ With `rights: [stripe, paypal]`, `many_to_many` runs against `stripe` first, car
 
 Omitting `passes` preserves the legacy behavior exactly. When `passes` is set, `name_mode: tokens` is rejected; add a `name_tokens_one_to_one` pass instead.
 
+## Input Limits
+
+The optional top-level `limits` block bounds the work one input file can cause.
+Use it when files come from untrusted users.
+
+```yaml
+limits:
+  max_input_bytes: 104857600   # on-disk size, checked before parsing
+  max_rows: 1000000            # data rows, excluding the header
+  max_columns: 512             # header, CSV record, JSON object keys, XLSX row
+  max_cell_bytes: 65536        # one CSV field, JSON string or scalar, XLSX cell
+  max_row_bytes: 1048576       # one CSV record, JSON row object, or XLSX row
+  xlsx:
+    max_unzip_bytes: 536870912 # total uncompressed size of the workbook archive
+    max_xml_bytes: 16777216    # largest worksheet or shared-strings part kept in memory
+    max_sheets: 32
+```
+
+| Key | Flag | Agent default |
+|---|---|---|
+| `max_input_bytes` | `--max-input-bytes` | none |
+| `max_rows` | `--max-rows` | none |
+| `max_columns` | `--max-columns` | `16384` |
+| `max_cell_bytes` | `--max-cell-bytes` | `1048576` |
+| `max_row_bytes` | `--max-row-bytes` | `16777216` |
+| `xlsx.max_unzip_bytes` | `--xlsx-max-unzip-bytes` | `2147483648` |
+| `xlsx.max_xml_bytes` | `--xlsx-max-xml-bytes` | none (excelize default, 16 MiB) |
+| `xlsx.max_sheets` | `--xlsx-max-sheets` | `1024` |
+
+Precedence is flag, then config, then the agent default (only under `--agent`).
+Values must be `0` or positive; an explicit `0` disables the limit, including
+an agent default. `xlsx.max_xml_bytes` must not exceed `xlsx.max_unzip_bytes`.
+Without `--agent` and without a `limits` block, inputs are unbounded as before.
+
+The limits apply to every reader of a source file: `inspect`, `parse`,
+`config infer`, `config check-source`, `reconcile` (including `--auto`, resource
+estimation, and partition staging), and `verify`. CSV and JSON limits are
+checked on the byte stream, so an oversized field or record stops reading before
+it is buffered. XLSX `max_unzip_bytes` and `max_sheets` are checked from the zip
+central directory before any part is inflated, then passed to excelize as well.
+`max_xml_bytes` does not reject a file: worksheets larger than it are extracted
+to a temporary file instead of memory.
+
+A breach fails with exit code `2` and diagnostic `INPUT_LIMIT_EXCEEDED`
+(category `input`). Its `details` hold `limit`, `value`, `max`, `source`,
+`file`, and, when the breach is tied to a row, the 1-based data `row`. Reading
+stops at the first breach, so for streaming limits `value` is the first value
+observed above `max`, not the file's total.
+
 ## Index Backend
 
 Reconify supports multiple right-side index backends:

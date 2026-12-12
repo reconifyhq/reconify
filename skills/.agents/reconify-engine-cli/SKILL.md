@@ -34,6 +34,7 @@ envelope and nothing else. Branch on `diagnostic.code`, then read `details`:
 |---|---|---|
 | `CONFIG_INVALID` | 2 | `details.errors` is a list of `{path, message}`; fix each `path` in `reconify.yaml`, then rerun `config validate`. `details.pairs` lists the pair names when several exist and `--pair` was omitted. |
 | `USAGE_ERROR` | 2 | The command line is wrong, not the config. Apply `details.did_you_mean` when present, otherwise run the command named in `suggestions` (`reconify COMMAND --help`); `details.usage` is the usage line. |
+| `INPUT_LIMIT_EXCEEDED` | 2 | The input breached a safety limit: `details.limit` (for example `max_rows` or `xlsx.max_unzip_bytes`), `details.value`, `details.max`, `details.source`. Report it; only the user may raise or disable a limit (`limits` in `reconify.yaml`, or `--max-rows`-style flags). `reconify capabilities` lists every limit and its `--agent` default. |
 | `VERIFICATION_FAILED` | 2 | Read the failing checks in the `verify` output on stdout. |
 
 A usage error is never an Engine fault: do not retry it unchanged or report it as a bug.

@@ -60,7 +60,73 @@
             "details",
             "suggestions"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "INPUT_LIMIT_EXCEEDED"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "category": {
+                    "const": "input"
+                  },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "description": "Input file path."
+                      },
+                      "limit": {
+                        "type": "string",
+                        "description": "Breached limit, as its key under the reconify.yaml limits block.",
+                        "enum": [
+                          "max_input_bytes",
+                          "max_rows",
+                          "max_columns",
+                          "max_cell_bytes",
+                          "max_row_bytes",
+                          "xlsx.max_unzip_bytes",
+                          "xlsx.max_xml_bytes",
+                          "xlsx.max_sheets"
+                        ]
+                      },
+                      "max": {
+                        "type": "integer",
+                        "description": "Configured maximum."
+                      },
+                      "row": {
+                        "type": "integer",
+                        "description": "1-based data row of the breach, when tied to a row."
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "Source name, or the file path when the file was read without a source mapping."
+                      },
+                      "value": {
+                        "type": "integer",
+                        "description": "Observed value; reading stops at the first breach, so streaming limits report the first value over max."
+                      }
+                    },
+                    "required": [
+                      "limit",
+                      "value",
+                      "max",
+                      "source"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "required": [

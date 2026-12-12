@@ -59,6 +59,7 @@ the legacy `error` and `code` fields and adds `ok`, `schema`, and nested diagnos
 
 - `CONFIG_INVALID` from validation carries `details.errors`: `[{"path": "sources.left.parser.date_col", "message": "required field is missing"}]`. With several pairs and no `--pair`, `details.pairs` lists them; a config with exactly one pair defaults `--pair` for `reconcile` and `verify`.
 - `USAGE_ERROR` (category `usage`, exit 2, legacy code `config_error`) covers unknown commands and flags, wrong argument counts, and invalid flag values. `details.usage` is the usage line and `details.did_you_mean` names the closest command or flag.
+- `INPUT_LIMIT_EXCEEDED` (category `input`, exit 2, legacy code `config_error`) means an input file breached a `limits` value (or its `--agent` default): `details.limit`, `details.value`, `details.max`, `details.source`, `details.file`, and `details.row` when tied to a row. Limits: `max_input_bytes`, `max_rows`, `max_columns`, `max_cell_bytes`, `max_row_bytes`, `xlsx.max_unzip_bytes`, `xlsx.max_xml_bytes`, `xlsx.max_sheets`, each with a matching flag; an explicit `0` disables one.
 - `VERIFICATION_FAILED` (category `verification`, exit 2, legacy code `config_error`) comes from `reconify verify` when a deliverable check fails.
 - `RECONIFY_TRACE_FILE=<path>` appends one JSON line per process: `{"argv":[...],"exit_code":2,"duration_ms":14,"diagnostic_code":"CONFIG_INVALID"}`.
 

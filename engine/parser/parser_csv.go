@@ -2,12 +2,9 @@
 package parser
 
 import (
-	"bufio"
 	"context"
-	"encoding/csv"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/reconifyhq/reconify/config"
 	. "github.com/reconifyhq/reconify/engine/domain"
@@ -53,19 +50,19 @@ func parseDelimitedEach(
 	cfg config.ParserCfg,
 	fn func(tx Transaction, rowNum int) error,
 ) error {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	in, err := OpenCSV(ctx, sourceName, filePath)
 	if err != nil {
-		return fmt.Errorf("open %q: %w", filePath, err)
+		return err
 	}
 	defer func() {
-		_ = f.Close()
+		_ = in.Close()
 	}()
 
-	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
-	r.TrimLeadingSpace = true
-
-	headers, err := r.Read()
+	headers, err := in.Read()
 	if err != nil {
+		if IsLimitError(err) {
+			return err
+		}
 		return fmt.Errorf("%s: read header: %w", filePath, err)
 	}
 
@@ -76,11 +73,14 @@ func parseDelimitedEach(
 			return ctx.Err()
 		}
 
-		record, err := r.Read()
+		record, err := in.Read()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			if IsLimitError(err) {
+				return err
+			}
 			return fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
 		}
 		rowNum++
@@ -96,18 +96,19 @@ func parseDelimitedEach(
 
 	return nil
 }
-func readCSVHeaders(filePath string) ([]string, error) {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+func readCSVHeaders(ctx context.Context, filePath string) ([]string, error) {
+	in, err := OpenCSV(ctx, "", filePath)
 	if err != nil {
-		return nil, fmt.Errorf("open %q: %w", filePath, err)
+		return nil, err
 	}
 	defer func() {
-		_ = f.Close()
+		_ = in.Close()
 	}()
-	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
-	r.TrimLeadingSpace = true
-	headers, err := r.Read()
+	headers, err := in.Read()
 	if err != nil {
+		if IsLimitError(err) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%s: read header: %w", filePath, err)
 	}
 	return headers, nil

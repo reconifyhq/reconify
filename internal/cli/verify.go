@@ -14,6 +14,7 @@ import (
 
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine/explain"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/reconifyhq/reconify/schemas"
 	"github.com/spf13/cobra"
 )
@@ -84,7 +85,18 @@ and whenever stdout is not a terminal) or as a concise text checklist
 				return usageErr(cmd, fmt.Sprintf("invalid --format %q for verify (valid: json, text)", format), "")
 			}
 
-			doc, runErr := runVerify(cmd.Context(), opts)
+			// The config may be invalid; config_valid reports that. Limits then
+			// come from flags and agent defaults alone.
+			var limitsCfg *config.Config
+			if loaded, loadErr := config.Load(opts.configPath); loadErr == nil && len(loaded.Validate()) == 0 {
+				limitsCfg = loaded
+			}
+			ctx, err := withInputLimits(cmd, limitsCfg)
+			if err != nil {
+				return err
+			}
+
+			doc, runErr := runVerify(ctx, opts)
 			if err := writeVerification(cmd.OutOrStdout(), doc, format); err != nil {
 				return fmt.Errorf("write verification: %w", err)
 			}
@@ -96,6 +108,7 @@ and whenever stdout is not a terminal) or as a concise text checklist
 	cmd.Flags().StringVar(&opts.resultPath, "result", verifyDefaultResult, "Reconciliation result to verify; fails when named but missing")
 	cmd.Flags().StringVar(&opts.explanationPath, "explanation", verifyDefaultExplanation, "Explanation to verify; fails when named but missing")
 	cmd.Flags().StringVar(&format, "format", "", "Checklist format: json or text (default: json under --agent or when stdout is not a terminal, else text)")
+	addInputLimitFlags(cmd)
 	return cmd
 }
 
@@ -388,10 +401,12 @@ func freshExplanation(ctx context.Context, configPath, pairName string) (schemas
 	root := newRootCmd(cliVersion, "verify")
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
-	root.SetArgs([]string{
+	// Pass verify's resolved input limits explicitly so the fresh run enforces
+	// exactly the same bounds as the source checks.
+	root.SetArgs(append([]string{
 		"--config", configPath, "reconcile", "--pair", pairName,
 		"--format", "json", "--result-mode", "summary_only", "--out", out,
-	})
+	}, inputLimitArgs(parser.LimitsFromContext(ctx))...))
 	if err := root.ExecuteContext(ctx); err != nil {
 		return schemas.Explanation{}, err
 	}

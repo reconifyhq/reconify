@@ -1,0 +1,223 @@
+package parser
+
+import (
+	"bufio"
+	"context"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+)
+
+// CSVInput reads records from a delimited source file with the context's
+// InputLimits applied. Callers outside the parser that read a source CSV
+// directly (partition staging, resource estimation) use it so they cannot
+// bypass the limits the parser enforces.
+type CSVInput struct {
+	reader *csv.Reader
+	file   *os.File
+	guard  *csvGuard
+}
+
+// OpenCSV opens filePath for record-by-record reading. sourceName may be empty
+// when the file is read without a source mapping. MaxInputBytes is checked
+// before the file is opened; row, column, cell, and record limits are enforced
+// while bytes are read, before encoding/csv buffers an oversized record.
+//
+// TrimLeadingSpace defaults to true, matching the parser.
+func OpenCSV(ctx context.Context, sourceName, filePath string) (*CSVInput, error) {
+	limits := LimitsFromContext(ctx)
+	if err := checkInputSize(limits, sourceName, filePath); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	if err != nil {
+		return nil, fmt.Errorf("open %q: %w", filePath, err)
+	}
+	in := &CSVInput{file: f}
+	var src io.Reader = f
+	if limits.streaming() {
+		in.guard = &csvGuard{r: f, limits: limits, source: sourceName, file: filePath}
+		src = in.guard
+	}
+	// encoding/csv uses a *bufio.Reader of at least 4 KiB as-is, so the guard
+	// sees each byte once, as the buffer is filled.
+	in.reader = csv.NewReader(bufio.NewReaderSize(src, 1<<20))
+	in.reader.TrimLeadingSpace = true
+	return in, nil
+}
+
+// SetTrimLeadingSpace overrides the reader's TrimLeadingSpace setting.
+func (in *CSVInput) SetTrimLeadingSpace(trim bool) { in.reader.TrimLeadingSpace = trim }
+
+// Read returns the next record. The first call returns the header. A limit
+// breach is returned as *LimitError even when encoding/csv would otherwise
+// report the truncated record as a parse error.
+func (in *CSVInput) Read() ([]string, error) {
+	record, err := in.reader.Read()
+	if err != nil {
+		if in.guard != nil && in.guard.err != nil {
+			return nil, in.guard.err
+		}
+		return nil, err
+	}
+	// The guard counts rows, fields, and decoded field bytes exactly, so no
+	// post-decode check is needed here.
+	return record, nil
+}
+
+// Close closes the underlying file.
+func (in *CSVInput) Close() error { return in.file.Close() }
+
+// IsLimitError reports whether err is, or wraps, a *LimitError.
+func IsLimitError(err error) bool {
+	var limitErr *LimitError
+	return errors.As(err, &limitErr)
+}
+
+const (
+	csvFieldStart = iota
+	csvUnquoted
+	csvQuoted
+	csvQuoteInQuoted
+)
+
+// csvGuard tracks RFC 4180 record structure on the raw byte stream so a limit
+// breach stops reading before encoding/csv accumulates the offending record
+// in memory. It counts decoded field bytes (an escaped "" counts once), fields
+// per record, raw record bytes, and records. Leading spaces before a field are
+// not counted because the parser trims them.
+type csvGuard struct {
+	r      io.Reader
+	limits InputLimits
+	source string
+	file   string
+
+	inRecord bool
+	state    int
+	records  int64
+	fields   int64
+	cell     int64
+	rowBytes int64
+	err      error
+}
+
+func (g *csvGuard) Read(p []byte) (int, error) {
+	if g.err != nil {
+		return 0, g.err
+	}
+	n, err := g.r.Read(p)
+	for i := 0; i < n; i++ {
+		// Fast path: an ordinary byte inside an unquoted field that stays
+		// within both byte limits. Everything else goes through step.
+		if b := p[i]; g.inRecord && g.state == csvUnquoted && b != ',' && b != '\n' && b != '\r' &&
+			(g.limits.MaxRowBytes == 0 || g.rowBytes < g.limits.MaxRowBytes) &&
+			(g.limits.MaxCellBytes == 0 || g.cell < g.limits.MaxCellBytes) {
+			g.rowBytes++
+			g.cell++
+			continue
+		}
+		if g.err = g.step(p[i]); g.err != nil {
+			return i, g.err
+		}
+	}
+	return n, err
+}
+
+func (g *csvGuard) row() int64 { return g.records - 1 }
+
+func (g *csvGuard) breach(limit string, value, maxValue int64) error {
+	return &LimitError{Limit: limit, Value: value, Max: maxValue, Source: g.source, File: g.file, Row: g.row()}
+}
+
+func (g *csvGuard) step(b byte) error {
+	if !g.inRecord {
+		if b == '\n' || b == '\r' {
+			return nil // encoding/csv skips empty lines
+		}
+		g.inRecord = true
+		g.records++
+		g.fields = 1
+		g.cell = 0
+		g.rowBytes = 0
+		g.state = csvFieldStart
+		if g.limits.MaxRows > 0 && g.row() > g.limits.MaxRows {
+			return g.breach(LimitMaxRows, g.row(), g.limits.MaxRows)
+		}
+	}
+
+	if b != '\n' || g.state == csvQuoted {
+		g.rowBytes++
+		if g.limits.MaxRowBytes > 0 && g.rowBytes > g.limits.MaxRowBytes {
+			return g.breach(LimitMaxRowBytes, g.rowBytes, g.limits.MaxRowBytes)
+		}
+	}
+
+	switch g.state {
+	case csvFieldStart:
+		switch b {
+		case '"':
+			g.state = csvQuoted
+		case ',':
+			return g.nextField()
+		case '\n':
+			g.inRecord = false
+		case ' ', '\t', '\r':
+		default:
+			g.state = csvUnquoted
+			return g.addCellByte()
+		}
+	case csvUnquoted:
+		switch b {
+		case ',':
+			return g.nextField()
+		case '\n':
+			g.inRecord = false
+		case '\r':
+		default:
+			return g.addCellByte()
+		}
+	case csvQuoted:
+		if b == '"' {
+			g.state = csvQuoteInQuoted
+			return nil
+		}
+		return g.addCellByte()
+	case csvQuoteInQuoted:
+		switch b {
+		case '"':
+			g.state = csvQuoted
+			return g.addCellByte()
+		case ',':
+			return g.nextField()
+		case '\n':
+			g.inRecord = false
+		case '\r':
+		default:
+			// Malformed; encoding/csv reports it. Keep counting so the field
+			// stays bounded until then.
+			g.state = csvUnquoted
+			return g.addCellByte()
+		}
+	}
+	return nil
+}
+
+func (g *csvGuard) nextField() error {
+	g.fields++
+	g.cell = 0
+	g.state = csvFieldStart
+	if g.limits.MaxColumns > 0 && g.fields > g.limits.MaxColumns {
+		return g.breach(LimitMaxColumns, g.fields, g.limits.MaxColumns)
+	}
+	return nil
+}
+
+func (g *csvGuard) addCellByte() error {
+	g.cell++
+	if g.limits.MaxCellBytes > 0 && g.cell > g.limits.MaxCellBytes {
+		return g.breach(LimitMaxCellBytes, g.cell, g.limits.MaxCellBytes)
+	}
+	return nil
+}

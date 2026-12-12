@@ -87,7 +87,7 @@ func ReadInputHeaders(ctx context.Context, filePath string, cfg config.ParserCfg
 	}
 	switch parserType {
 	case "csv":
-		return readCSVHeaders(filePath)
+		return readCSVHeaders(ctx, filePath)
 	case "json":
 		return readJSONHeaders(ctx, filePath)
 	case "xlsx":

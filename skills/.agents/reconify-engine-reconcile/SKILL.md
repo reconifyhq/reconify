@@ -188,6 +188,7 @@ stable `code`; recover by code:
 | `USAGE_ERROR` | Read `details.usage` and `details.did_you_mean`, run `reconify COMMAND --help`, and correct the invocation. Never guess flags. |
 | `CONFIG_INVALID` | Fix each entry in `details.errors[]` at its `path`, then rerun `config validate`. With several pairs and no `--pair`, `details.pairs` lists the names. |
 | `INPUT_MISMATCH`, `INPUT_UNREADABLE` | The file does not fit the mapping, or cannot be read. Rerun `inspect` on the real file and `check-source`; fix the path, `file_pattern`, header, or date layout. |
+| `INPUT_LIMIT_EXCEEDED` | The file breached a safety limit (`details.limit`, `details.value`, `details.max`). Do not raise or disable the limit on your own: report it to the user, who decides whether the file is trusted. |
 | `INFERENCE_AMBIGUOUS` | Read `details.reasons`, choose each uncertain mapping from the `inspect` profile, and write it explicitly. |
 | `VERIFICATION_FAILED` | Read the failing entries in `checks[]` and fix the artifact or mapping each names. |
 

@@ -15,6 +15,48 @@ func diagnosticCategories() []any {
 	return []any{"config", "input", "inference", "execution", "internal", "usage", "verification"}
 }
 
+// inputLimitDiagnosticRule pins the details contract of INPUT_LIMIT_EXCEEDED:
+// which limit was breached, the observed value, the configured maximum, and
+// the source (or file path) that breached it.
+func inputLimitDiagnosticRule() *jsonschema.Schema {
+	integer := func(description string) *jsonschema.Schema {
+		return &jsonschema.Schema{Type: "integer", Description: description}
+	}
+	str := func(description string) *jsonschema.Schema {
+		return &jsonschema.Schema{Type: "string", Description: description}
+	}
+	return &jsonschema.Schema{
+		If: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{"code": {Const: jsonschema.Ptr[any]("INPUT_LIMIT_EXCEEDED")}},
+			Required:   []string{"code"},
+		},
+		Then: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{
+				"category": {Const: jsonschema.Ptr[any]("input")},
+				"details": {
+					Type: "object",
+					Properties: map[string]*jsonschema.Schema{
+						"limit": {
+							Type:        "string",
+							Description: "Breached limit, as its key under the reconify.yaml limits block.",
+							Enum: []any{
+								"max_input_bytes", "max_rows", "max_columns", "max_cell_bytes", "max_row_bytes",
+								"xlsx.max_unzip_bytes", "xlsx.max_xml_bytes", "xlsx.max_sheets",
+							},
+						},
+						"value":  integer("Observed value; reading stops at the first breach, so streaming limits report the first value over max."),
+						"max":    integer("Configured maximum."),
+						"source": str("Source name, or the file path when the file was read without a source mapping."),
+						"file":   str("Input file path."),
+						"row":    integer("1-based data row of the breach, when tied to a row."),
+					},
+					Required: []string{"limit", "value", "max", "source"},
+				},
+			},
+		},
+	}
+}
+
 // GenerateDiagnosticSchema constructs the published schema for structured
 // Engine command failures.
 func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
@@ -67,6 +109,7 @@ func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
 		property.Types = nil
 		property.Type = "array"
 	}
+	diagnosticPayload.AllOf = append(diagnosticPayload.AllOf, inputLimitDiagnosticRule())
 
 	return &jsonschema.Schema{
 		ID:          diagnosticSchemaID,

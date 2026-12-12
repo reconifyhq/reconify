@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +39,7 @@ func TestChooseIndexBackend_AutoPreservesThresholdWithoutBudgets(t *testing.T) {
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
 
-	decision, err := chooseIndexBackend(config.IndexCfg{Backend: "auto", AutoMaxRightFileMB: 1}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	decision, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "auto", AutoMaxRightFileMB: 1}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err != nil {
 		t.Fatalf("chooseIndexBackend: %v", err)
 	}
@@ -55,7 +56,7 @@ func TestChooseIndexBackend_ResourceBudgetFallsBackToDisk(t *testing.T) {
 	writeSelectionCSV(t, right)
 	withFreeDisk(t, 1<<40, nil)
 
-	decision, err := chooseIndexBackend(config.IndexCfg{Backend: "auto", MaxMemoryMB: 128, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	decision, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "auto", MaxMemoryMB: 128, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err != nil {
 		t.Fatalf("chooseIndexBackend: %v", err)
 	}
@@ -73,7 +74,7 @@ func TestChooseIndexBackend_DiskUnavailableFailsExplicitly(t *testing.T) {
 	writeSelectionCSV(t, right)
 	withFreeDisk(t, 0, nil)
 
-	_, err := chooseIndexBackend(config.IndexCfg{Backend: "disk"}, "", right, config.ParserCfg{}, selectionParser(), config.Pair{}, 1)
+	_, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "disk"}, "", right, config.ParserCfg{}, selectionParser(), config.Pair{}, 1)
 	if err == nil || !strings.Contains(err.Error(), "available temporary disk") {
 		t.Fatalf("error=%v, want unavailable temporary disk error", err)
 	}
@@ -87,7 +88,7 @@ func TestChooseIndexBackend_PartitionedAcceptsCaseInsensitiveReferenceHeader(t *
 	writeSelectionCSV(t, right, "2026-01-01,100,REF-1")
 	withFreeDisk(t, 1<<40, nil)
 
-	decision, err := chooseIndexBackend(config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	decision, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err != nil {
 		t.Fatalf("chooseIndexBackend: %v", err)
 	}
@@ -109,7 +110,7 @@ func TestChooseMultiIndexBackends_PartitionedAcceptsEligibleCounterparts(t *test
 		"first":  {FilePattern: first, Parser: selectionParser()},
 		"second": {FilePattern: second, Parser: selectionParser()},
 	}
-	decisions, err := chooseMultiIndexBackends(config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, selectionParser(), []string{"first", "second"}, map[string]string{"first": first, "second": second}, sources, config.Pair{})
+	decisions, err := chooseMultiIndexBackends(context.Background(), config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, selectionParser(), []string{"first", "second"}, map[string]string{"first": first, "second": second}, sources, config.Pair{})
 	if err != nil {
 		t.Fatalf("chooseMultiIndexBackends: %v", err)
 	}
@@ -135,7 +136,7 @@ func TestChooseMultiIndexBackends_PartitionedReportsAggregatePeak(t *testing.T) 
 		"first":  {FilePattern: first, Parser: selectionParser()},
 		"second": {FilePattern: second, Parser: selectionParser()},
 	}
-	decisions, err := chooseMultiIndexBackends(config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, selectionParser(), []string{"first", "second"}, map[string]string{"first": first, "second": second}, sources, config.Pair{})
+	decisions, err := chooseMultiIndexBackends(context.Background(), config.IndexCfg{Backend: "partitioned", MaxMemoryMB: 1024, MaxTempDiskMB: 1024}, left, selectionParser(), []string{"first", "second"}, map[string]string{"first": first, "second": second}, sources, config.Pair{})
 	if err != nil {
 		t.Fatalf("chooseMultiIndexBackends: %v", err)
 	}
@@ -143,7 +144,7 @@ func TestChooseMultiIndexBackends_PartitionedReportsAggregatePeak(t *testing.T) 
 		decisions[0].Selection.EstimatedTempDiskBytes != decisions[1].Selection.EstimatedTempDiskBytes {
 		t.Fatalf("partitioned decisions do not share aggregate peak: %+v", decisions)
 	}
-	firstEstimate, err := estimateIndexResources(left, first, selectionParser(), selectionParser(), config.Pair{}, 0, 2, true)
+	firstEstimate, err := estimateIndexResources(context.Background(), left, first, selectionParser(), selectionParser(), config.Pair{}, 0, 2, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func TestChooseIndexBackend_AutoAggregatesResourceFailures(t *testing.T) {
 	writeSelectionCSV(t, right)
 	withFreeDisk(t, 0, nil)
 
-	_, err := chooseIndexBackend(config.IndexCfg{Backend: "auto", MaxMemoryMB: 1, MaxTempDiskMB: 1}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	_, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "auto", MaxMemoryMB: 1, MaxTempDiskMB: 1}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err == nil || !strings.Contains(err.Error(), "no suitable index backend") || !strings.Contains(err.Error(), "memory:") || !strings.Contains(err.Error(), "disk:") || !strings.Contains(err.Error(), "partitioned:") {
 		t.Fatalf("error=%v, want aggregated backend failures", err)
 	}
@@ -173,7 +174,7 @@ func TestChooseIndexBackend_MemorySelectionOmitsTempDiskEstimate(t *testing.T) {
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
 
-	decision, err := chooseIndexBackend(config.IndexCfg{Backend: "memory"}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	decision, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "memory"}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err != nil {
 		t.Fatalf("chooseIndexBackend: %v", err)
 	}
@@ -194,11 +195,11 @@ func TestChooseIndexBackend_StatOnlyWithoutResourceBudgets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cfg := range []config.IndexCfg{{Backend: "memory"}, {Backend: "auto", AutoMaxRightFileMB: 1}} {
-		if _, err := chooseIndexBackend(cfg, left, right, selectionParser(), selectionParser(), config.Pair{}, 1); err != nil {
+		if _, err := chooseIndexBackend(context.Background(), cfg, left, right, selectionParser(), selectionParser(), config.Pair{}, 1); err != nil {
 			t.Fatalf("chooseIndexBackend(%+v): %v; stat-only selection should not parse rows", cfg, err)
 		}
 	}
-	if _, err := chooseIndexBackend(config.IndexCfg{Backend: "memory", MaxMemoryMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1); err == nil {
+	if _, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "memory", MaxMemoryMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1); err == nil {
 		t.Fatal("budgeted selection should inspect CSV rows and reject malformed input")
 	}
 }
@@ -210,7 +211,7 @@ func TestEstimateIndexResourcesIncludesStreamTracking(t *testing.T) {
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
 
-	estimate, err := estimateIndexResources(left, right, selectionParser(), selectionParser(), config.Pair{}, 2, 1, true)
+	estimate, err := estimateIndexResources(context.Background(), left, right, selectionParser(), selectionParser(), config.Pair{}, 2, 1, true)
 	if err != nil {
 		t.Fatalf("estimateIndexResources: %v", err)
 	}
@@ -226,7 +227,7 @@ func TestChooseIndexBackendRejectsDiskForGroupedPasses(t *testing.T) {
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
 	pair := config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeOneToMany}}}
-	_, err := chooseIndexBackend(config.IndexCfg{Backend: "disk"}, left, right, selectionParser(), selectionParser(), pair, 1)
+	_, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "disk"}, left, right, selectionParser(), selectionParser(), pair, 1)
 	if err == nil || !strings.Contains(err.Error(), "disk backend does not support grouped passes") {
 		t.Fatalf("error=%v, want grouped disk rejection", err)
 	}
@@ -259,12 +260,12 @@ func TestEstimateIndexResourcesIncludesGroupedWorkingSet(t *testing.T) {
 	right := filepath.Join(dir, "right.csv")
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
-	plain, err := estimateIndexResources(left, right, selectionParser(), selectionParser(), config.Pair{}, 2, 1, false)
+	plain, err := estimateIndexResources(context.Background(), left, right, selectionParser(), selectionParser(), config.Pair{}, 2, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	groupedPair := config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeOneToMany}}}
-	grouped, err := estimateIndexResources(left, right, selectionParser(), selectionParser(), groupedPair, 2, 1, false)
+	grouped, err := estimateIndexResources(context.Background(), left, right, selectionParser(), selectionParser(), groupedPair, 2, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestPartitionedSelectionReportsResolvedPartitionCount(t *testing.T) {
 	writeSelectionCSV(t, left)
 	writeSelectionCSV(t, right)
 	withFreeDisk(t, 1<<40, nil)
-	decision, err := chooseIndexBackend(config.IndexCfg{Backend: "partitioned", PartitionCount: 8, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
+	decision, err := chooseIndexBackend(context.Background(), config.IndexCfg{Backend: "partitioned", PartitionCount: 8, MaxTempDiskMB: 1024}, left, right, selectionParser(), selectionParser(), config.Pair{}, 1)
 	if err != nil {
 		t.Fatalf("chooseIndexBackend: %v", err)
 	}
