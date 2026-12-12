@@ -2,6 +2,8 @@ module github.com/reconifyhq/reconify
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	charm.land/huh/v2 v2.0.0
 	github.com/google/jsonschema-go v0.4.3

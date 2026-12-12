@@ -1,6 +1,7 @@
-.PHONY: help build build-all test lint fmt-check mod-check dep-check security check preflight clean install eval-release eval-smoke eval-summary eval-compare check-fast bench-smoke bench-deterministic bench-realistic bench-adversarial-smoke bench-adversarial bench-adversarial-cold bench-full
+.PHONY: help build build-all container-smoke test lint fmt-check mod-check dep-check security check preflight clean install eval-release eval-smoke eval-summary eval-compare check-fast bench-smoke bench-deterministic bench-realistic bench-adversarial-smoke bench-adversarial bench-adversarial-cold bench-full
 
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Release tags are vX.Y.Z; the binary reports the version without the v.
+VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always --dirty 2>/dev/null || echo dev))
 BUILD_TIME := $(shell date -u '+%Y-%m-%d_%H:%M:%S')
 LDFLAGS := -ldflags "-X main.Version=$(VERSION) -X main.BuildTime=$(BUILD_TIME)"
 
@@ -11,6 +12,7 @@ help: ## Show this help message
 	@echo '  make build      - Build CLI binary'
 	@echo '  make build-all  - Cross-compile for all platforms'
 	@echo '  make install    - Install CLI to $$GOPATH/bin'
+	@echo '  make container-smoke - Build Dockerfile.cli and smoke-test it offline (needs Docker)'
 	@echo ''
 	@echo 'Testing:'
 	@echo '  make test       - Run all tests with race detection and coverage'
@@ -41,13 +43,18 @@ help: ## Show this help message
 build: ## Build CLI binary
 	go build $(LDFLAGS) -o reconify ./cmd/reconify
 
-build-all: build ## Cross-compile CLI for all platforms
+build-all: build ## Cross-compile CLI for all release platforms (mirrors .github/workflows/release.yml)
 	@echo "Building CLI for multiple platforms..."
 	@mkdir -p dist
-	GOOS=linux GOARCH=amd64 go build $(LDFLAGS) -o dist/reconify-linux-amd64 ./cmd/reconify
-	GOOS=darwin GOARCH=amd64 go build $(LDFLAGS) -o dist/reconify-darwin-amd64 ./cmd/reconify
-	GOOS=darwin GOARCH=arm64 go build $(LDFLAGS) -o dist/reconify-darwin-arm64 ./cmd/reconify
-	GOOS=windows GOARCH=amd64 go build $(LDFLAGS) -o dist/reconify-windows-amd64.exe ./cmd/reconify
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath $(LDFLAGS) -o dist/reconify-linux-amd64 ./cmd/reconify
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath $(LDFLAGS) -o dist/reconify-linux-arm64 ./cmd/reconify
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath $(LDFLAGS) -o dist/reconify-darwin-amd64 ./cmd/reconify
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath $(LDFLAGS) -o dist/reconify-darwin-arm64 ./cmd/reconify
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath $(LDFLAGS) -o dist/reconify-windows-amd64.exe ./cmd/reconify
+
+container-smoke: ## Build Dockerfile.cli and smoke-test it with no network and a read-only root filesystem
+	docker build -f Dockerfile.cli --build-arg VERSION=$(VERSION) --build-arg BUILD_TIME=$(BUILD_TIME) -t reconify:local .
+	./scripts/container-smoke.sh reconify:local $(VERSION)
 
 # Testing
 test: ## Run all tests

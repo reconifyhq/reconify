@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install Reconify from Go, releases, or source.
+description: Install Reconify from releases, a container image, Go, or source.
 ---
 
 ## Pre-built binaries
@@ -10,23 +10,43 @@ Download a release binary if you don't have Go installed. Find the latest releas
 
 ```bash
 # macOS (Apple Silicon)
-curl -L https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify_darwin_arm64.tar.gz \
-  | tar xz && sudo mv reconify /usr/local/bin/
+curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-darwin-arm64
 
 # macOS (Intel)
-curl -L https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify_darwin_amd64.tar.gz \
-  | tar xz && sudo mv reconify /usr/local/bin/
+curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-darwin-amd64
 
 # Linux (amd64)
-curl -L https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify_linux_amd64.tar.gz \
-  | tar xz && sudo mv reconify /usr/local/bin/
+curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-linux-amd64
+
+# Linux (arm64)
+curl -L -o reconify https://github.com/ReconifyHQ/reconify/releases/latest/download/reconify-linux-arm64
+
+chmod +x reconify && sudo mv reconify /usr/local/bin/
 ```
+
+Windows users can download `reconify-windows-amd64.exe` from the same page. Each release includes
+`checksums.txt` with SHA-256 checksums.
 
 Verify the install:
 
 ```bash
 reconify --version
 ```
+
+## Container image
+
+Each release publishes `ghcr.io/reconifyhq/reconify` for `linux/amd64` and `linux/arm64`, tagged with
+the full version (`0.8.0`), the minor line (`0.8`), and `latest` for stable releases. The image is
+distroless, runs as the non-root user `65532` in `/work`, and needs no network access:
+
+```bash
+docker run --rm --network none --read-only \
+  -v "$PWD:/work" \
+  ghcr.io/reconifyhq/reconify:0.8 reconcile --agent --out result.json
+```
+
+Add `--tmpfs /tmp` for commands that need a temporary directory under `--read-only`: the disk and
+partitioned index backends, `verify`, and `--audit` written to stdout.
 
 ## Go install
 
@@ -55,7 +75,8 @@ The build uses linker flags for version and build time.
 
 ```bash
 make build       # Build CLI binary
-make build-all   # Cross-compile
+make build-all   # Cross-compile for every release platform
+make container-smoke  # Build Dockerfile.cli and smoke-test it offline (needs Docker)
 make test        # Run Go tests with race detector and coverage
 make lint        # Run golangci-lint when installed
 make install     # Install to GOPATH/bin
@@ -66,3 +87,5 @@ make install     # Install to GOPATH/bin
 Reconify reads local files. Your config controls paths through `file_pattern`, `--left-file`, and `--right-file`.
 
 When using the disk index backend, Reconify writes temporary SQLite-backed index files to `index.spill_dir` or the system temp directory.
+
+Reconify makes no network calls at runtime, so it runs unchanged with networking disabled.

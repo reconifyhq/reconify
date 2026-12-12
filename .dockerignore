@@ -1,0 +1,40 @@
+# Keep the Dockerfile.cli build context to what `go build ./cmd/reconify` needs.
+
+# VCS and editor/agent state
+.git
+.github
+.idea
+.vscode
+.zed
+.context
+.deepsec
+.agents
+.claude
+.codex
+**/.DS_Store
+
+# Build output, coverage, local binaries
+dist
+build
+/reconify
+/reconify-*
+*.out
+*.test
+*.exe
+
+# Non-Go content
+docs
+evals
+benchmarks
+skills
+testdata
+node_modules
+*.md
+
+# Local data and private configs
+*.csv
+*.xlsx
+*.local.yaml
+*.local.yml
+tmp
+temp
