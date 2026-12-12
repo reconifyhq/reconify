@@ -23,7 +23,10 @@ Legacy `.xls` files are not supported.
 | `date_col` | yes | Date column/key. |
 | `date_layout` | yes | Go time layout, for example `2006-01-02`. |
 | `tz` | no | Timezone for parsing dates; default behavior is UTC. |
-| `amount_col` | yes | Amount column/key. |
+| `amount_col` | yes, unless split | Signed amount column/key. Mutually exclusive with `debit_col`/`credit_col`. |
+| `debit_col` | with `credit_col` | Debit column of a split-amount export. See [Split debit and credit columns](#split-debit-and-credit-columns). |
+| `credit_col` | with `debit_col` | Credit column of a split-amount export. |
+| `sign` | no | Split-amount sign: `debit_positive` (default) or `credit_positive`. Only valid with `debit_col` and `credit_col`. |
 | `decimal` | no | Decimal separator; must be one character or empty. |
 | `thousands` | no | Thousands separator; must be one character or empty. |
 | `multiplier` | yes | Converts parsed amount to minor units. Must be greater than zero. |
@@ -59,3 +62,29 @@ multiplier: 1
 ```
 
 `123456` stays `123456`.
+
+## Split debit and credit columns
+
+General ledgers, French FEC files, and some bank exports put amounts in two columns, one filled per row. Map both instead of `amount_col`:
+
+```yaml
+date_col: "Date"
+date_layout: "02/01/2006"
+debit_col: "Débit"
+credit_col: "Crédit"
+decimal: ","
+multiplier: 100
+```
+
+The signed amount is `debit - credit` in minor units, using the same `decimal`, `thousands`, and `multiplier` settings. A row with `Débit` `1234,56` becomes `123456`; a row with `Crédit` `99,10` becomes `-9910`.
+
+Each row must fill exactly one side. The other side may be empty or zero. A row with both sides non-zero, or both empty, is a parse error.
+
+`sign` chooses which side is positive:
+
+| `sign` | Amount | Typical source |
+|---|---|---|
+| `debit_positive` (default) | `debit - credit` | Accounting ledger. A debit on the bank account is money in. |
+| `credit_positive` | `credit - debit` | Bank statement. A credit is money in. |
+
+Choose the convention that gives money in the same sign as the counterpart file. `config infer` detects debit/credit column pairs (English and French headers, including `Débit`/`Crédit`, `Withdrawal`/`Deposit`, `Money in`/`Money out`) and picks the `sign` whose amounts agree with the other file.

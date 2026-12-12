@@ -8,6 +8,8 @@ import (
 	"math/bits"
 	"strconv"
 	"strings"
+
+	"github.com/reconifyhq/reconify/config"
 )
 
 // ParseAmount parses an amount string to int64 minor units using the given
@@ -130,4 +132,41 @@ func parseAmount(s string, decimal string, thousands string, multiplier int64) (
 		return -int64(magnitude), nil // #nosec G115 -- magnitude is <= MaxInt64 after the MinInt64 case above.
 	}
 	return int64(magnitude), nil // #nosec G115 -- magnitude is bounded by MaxInt64 above.
+}
+
+// ParseSplitAmount combines ledger-style debit and credit cell values into one
+// signed amount in minor units. Each row must fill exactly one side: an empty
+// or zero cell on the other side is allowed, two non-zero sides or two empty
+// cells are errors. The result is debit - credit, or credit - debit when sign
+// is config.AmountSignCreditPositive.
+func ParseSplitAmount(debit, credit, sign, decimal, thousands string, multiplier int64) (int64, error) {
+	debit, credit = strings.TrimSpace(debit), strings.TrimSpace(credit)
+	if debit == "" && credit == "" {
+		return 0, errors.New("debit and credit are both empty")
+	}
+	var debitMinor, creditMinor int64
+	if debit != "" {
+		v, err := parseAmount(debit, decimal, thousands, multiplier)
+		if err != nil {
+			return 0, fmt.Errorf("debit %q: %w", debit, err)
+		}
+		debitMinor = v
+	}
+	if credit != "" {
+		v, err := parseAmount(credit, decimal, thousands, multiplier)
+		if err != nil {
+			return 0, fmt.Errorf("credit %q: %w", credit, err)
+		}
+		creditMinor = v
+	}
+	if debitMinor != 0 && creditMinor != 0 {
+		return 0, fmt.Errorf("debit %q and credit %q are both non-zero; expected one side per row", debit, credit)
+	}
+	if sign == config.AmountSignCreditPositive {
+		debitMinor, creditMinor = creditMinor, debitMinor
+	}
+	if creditMinor == math.MinInt64 {
+		return 0, errors.New("amount overflow: negating the subtracted side")
+	}
+	return debitMinor - creditMinor, nil
 }

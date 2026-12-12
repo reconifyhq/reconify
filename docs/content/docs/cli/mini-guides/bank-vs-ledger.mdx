@@ -39,6 +39,17 @@ multiplier: 1
 
 For major-unit values such as `123.45`, use `multiplier: 100` with the relevant decimal and thousands separators.
 
+Most ledger exports put amounts in separate debit and credit columns. Map both instead of `amount_col`. A debit on the bank account is money in, which matches a bank statement where money in is positive:
+
+```yaml
+debit_col: "Débit"
+credit_col: "Crédit"
+decimal: ","
+multiplier: 100
+```
+
+If the bank statement also uses debit and credit columns, set `sign: credit_positive` on the bank source: the bank's credits are the ledger's debits. See [Split debit and credit columns](../reference/parsers#split-debit-and-credit-columns).
+
 ## Build the job
 
 ```bash

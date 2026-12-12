@@ -40,6 +40,10 @@ Apply these rules together with the schema:
 - Use Go date layouts such as `2006-01-02`.
 - Set `multiplier` from the input unit. Engine amounts and `amount_tolerance_minor` are integers in
   the resulting minor unit.
+- When a source has separate debit and credit columns (ledgers, FEC exports), map `debit_col` and
+  `credit_col` instead of `amount_col`; the `split` entry under `parser.amount_modes` in
+  `capabilities` lists the keys. Set `sign` so money in has the same sign in both sources: a
+  ledger's debit on the bank account is the bank statement's credit.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.

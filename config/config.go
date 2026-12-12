@@ -32,11 +32,23 @@ type Source struct {
 
 // ParserCfg defines source parsing configuration for CSV, JSON, and XLSX files.
 type ParserCfg struct {
-	Type        string `yaml:"type"`
-	DateCol     string `yaml:"date_col"`
-	DateLayout  string `yaml:"date_layout"`
-	TZ          string `yaml:"tz"`
-	AmountCol   string `yaml:"amount_col"`
+	Type       string `yaml:"type"`
+	DateCol    string `yaml:"date_col"`
+	DateLayout string `yaml:"date_layout"`
+	TZ         string `yaml:"tz"`
+	// AmountCol is the signed amount column. It is mutually exclusive with
+	// DebitCol/CreditCol, which describe ledger-style split amount columns.
+	AmountCol string `yaml:"amount_col,omitempty"`
+	// DebitCol and CreditCol name split amount columns, where each row fills
+	// one side and leaves the other empty or zero. They are configured
+	// together and replace AmountCol. The signed amount is debit - credit, or
+	// credit - debit when Sign is "credit_positive".
+	DebitCol  string `yaml:"debit_col,omitempty"`
+	CreditCol string `yaml:"credit_col,omitempty"`
+	// Sign selects which side of a split amount is positive:
+	// "debit_positive" (default, ledger convention) or "credit_positive"
+	// (bank-statement convention, where credits are money in).
+	Sign        string `yaml:"sign,omitempty"`
 	Decimal     string `yaml:"decimal,omitempty"`
 	Thousands   string `yaml:"thousands,omitempty"`
 	Multiplier  int64  `yaml:"multiplier"`
@@ -243,6 +255,29 @@ func (p PassConfig) ResolvedCandidateFilters() SubsetSumFilters {
 		return SubsetSumFilters{Currency: true, DateWindow: true, SameSign: true}
 	}
 	return *p.CandidateFilters
+}
+
+// Split amount sign conventions.
+const (
+	// AmountSignDebitPositive yields debit - credit. Default.
+	AmountSignDebitPositive = "debit_positive"
+	// AmountSignCreditPositive yields credit - debit.
+	AmountSignCreditPositive = "credit_positive"
+)
+
+// SplitAmount reports whether the parser reads the amount from separate
+// debit and credit columns instead of a single signed amount column.
+func (p ParserCfg) SplitAmount() bool {
+	return p.DebitCol != "" || p.CreditCol != ""
+}
+
+// ResolvedSign returns the split amount sign convention, defaulting to
+// AmountSignDebitPositive when unset.
+func (p ParserCfg) ResolvedSign() string {
+	if p.Sign == "" {
+		return AmountSignDebitPositive
+	}
+	return p.Sign
 }
 
 // ResolvedDuplicatePolicy returns the configured policy, defaulting to
@@ -480,6 +515,39 @@ func (c *Config) validate() []error {
 	return errs
 }
 
+// validateAmountColumns enforces that a source maps either one signed
+// amount column or a debit/credit pair, never both and never neither.
+func validateAmountColumns(name string, parser ParserCfg) []error {
+	var errs []error
+	split := parser.SplitAmount()
+	switch {
+	case parser.AmountCol != "" && split:
+		errs = append(errs, fmt.Errorf("sources.%s.parser: amount_col and debit_col/credit_col are mutually exclusive", name))
+	case parser.AmountCol == "" && !split:
+		errs = append(errs, fmt.Errorf("sources.%s.parser.amount_col: required field is missing (or set debit_col and credit_col)", name))
+	}
+	if split {
+		if parser.DebitCol == "" {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.debit_col: required when credit_col is set", name))
+		}
+		if parser.CreditCol == "" {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.credit_col: required when debit_col is set", name))
+		}
+		if parser.DebitCol != "" && strings.EqualFold(strings.TrimSpace(parser.DebitCol), strings.TrimSpace(parser.CreditCol)) {
+			errs = append(errs, fmt.Errorf("sources.%s.parser: debit_col and credit_col must be different columns (both %q)", name, parser.DebitCol))
+		}
+	}
+	switch parser.Sign {
+	case "", AmountSignDebitPositive, AmountSignCreditPositive:
+	default:
+		errs = append(errs, fmt.Errorf("sources.%s.parser.sign: must be one of [debit_positive, credit_positive] (got %q)", name, parser.Sign))
+	}
+	if parser.Sign != "" && !split {
+		errs = append(errs, fmt.Errorf("sources.%s.parser.sign: only applies with debit_col and credit_col", name))
+	}
+	return errs
+}
+
 func validateSource(name string, source Source) []error {
 	var errs []error
 
@@ -502,9 +570,7 @@ func validateSource(name string, source Source) []error {
 		errs = append(errs, fmt.Errorf("sources.%s.parser.date_layout: required field is missing", name))
 	}
 
-	if parser.AmountCol == "" {
-		errs = append(errs, fmt.Errorf("sources.%s.parser.amount_col: required field is missing", name))
-	}
+	errs = append(errs, validateAmountColumns(name, parser)...)
 
 	if len(parser.Decimal) > 1 {
 		errs = append(errs, fmt.Errorf("sources.%s.parser.decimal: must be a single character or empty (got %q)", name, parser.Decimal))

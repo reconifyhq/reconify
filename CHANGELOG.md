@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Split debit and credit columns** — a source parser can map `debit_col` and `credit_col` instead of `amount_col` (mutually exclusive). The amount is `debit - credit` in minor units with the source's `decimal`, `thousands`, and `multiplier`; `sign: credit_positive` gives `credit - debit` for bank statements where credits are money in. A row with both sides non-zero, or both empty, is a parse error. `config check-source` checks both columns, and `capabilities` gains `parser.amount_modes` ([#143](https://github.com/reconifyhq/reconify/issues/143)).
+- **`config infer` proposes split columns** — it detects a debit/credit pair from English and French headers (`Debit`/`Débit`, `Credit`/`Crédit`, `Withdrawal`/`Deposit`, `Money out`/`Money in`) and from rows filling one side, reports it as `debit` and `credit` mappings, and chooses each split source's `sign` so its amounts agree with the other file. Header aliases now ignore accents and punctuation and include French ledger names (`Montant`, `Pièce`, `N° pièce`, `Date opération`, `Date écriture`).
+
+### Fixed
+
+- **Account numbers are no longer proposed as the amount.** `config infer` halves the amount confidence of identifier-like headers (`Compte`, `Account`, `N°`, `Code`, `ID`), so a numeric account column such as `512000` no longer ties with real amount columns.
+- **Decimal-comma amounts without a thousands separator** (`1234,56`) were profiled as decimal `.` and thousands `,`, so `config infer` proposed a format that read them 100 times too large. A thousands separator must now split the integer part into groups of three digits.
+
 ## [0.8.0] - 2026-12-12
 
 ### Breaking

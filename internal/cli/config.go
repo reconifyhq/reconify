@@ -138,11 +138,17 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 		logf("[ok] date_col %q found\n", source.Parser.DateCol)
 	}
 
-	if !hasHeader(headerSet, source.Parser.AmountCol) {
-		logf("[x] amount_col %q not found in input fields\n", source.Parser.AmountCol)
-		valid = false
-	} else {
-		logf("[ok] amount_col %q found\n", source.Parser.AmountCol)
+	amountCols := [][2]string{{"amount_col", source.Parser.AmountCol}}
+	if source.Parser.SplitAmount() {
+		amountCols = [][2]string{{"debit_col", source.Parser.DebitCol}, {"credit_col", source.Parser.CreditCol}}
+	}
+	for _, col := range amountCols {
+		if !hasHeader(headerSet, col[1]) {
+			logf("[x] %s %q not found in input fields\n", col[0], col[1])
+			valid = false
+		} else {
+			logf("[ok] %s %q found\n", col[0], col[1])
+		}
 	}
 
 	if source.Parser.CurrencyCol != "" && !hasHeader(headerSet, source.Parser.CurrencyCol) {
@@ -292,7 +298,10 @@ Agents can call this once to self-bootstrap context without reading the source c
 									"type":         map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension."},
 									"date_col":     map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date."},
 									"date_layout":  map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format."},
-									"amount_col":   map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction amount."},
+									"amount_col":   map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},
+									"debit_col":    map[string]interface{}{"type": "string", "required": false, "description": "Debit column of a split-amount export (ledgers, FEC). Set together with credit_col instead of amount_col. Each row fills one side; the other is empty or zero."},
+									"credit_col":   map[string]interface{}{"type": "string", "required": false, "description": "Credit column of a split-amount export. Set together with debit_col instead of amount_col."},
+									"sign":         map[string]interface{}{"type": "string", "enum": []string{"debit_positive", "credit_positive"}, "default": "debit_positive", "description": "Split-amount sign. debit_positive: amount = debit - credit (ledger convention). credit_positive: amount = credit - debit (bank-statement convention, credits are money in). Only valid with debit_col and credit_col."},
 									"multiplier":   map[string]interface{}{"type": "integer", "required": true, "description": "Multiply parsed amount to convert to minor units (e.g. 100 for dollar→cents)."},
 									"decimal":      map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator character."},
 									"thousands":    map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},

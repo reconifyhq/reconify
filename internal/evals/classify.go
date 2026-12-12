@@ -211,6 +211,9 @@ func configFindings(agent, reference *config.Config, pairName string) map[string
 			name, got, want string
 		}{
 			{"amount_col", a.AmountCol, r.AmountCol},
+			{"debit_col", a.DebitCol, r.DebitCol},
+			{"credit_col", a.CreditCol, r.CreditCol},
+			{"sign", splitSign(a), splitSign(r)},
 			{"multiplier", fmt.Sprint(a.Multiplier), fmt.Sprint(r.Multiplier)},
 			{"decimal", defaultString(a.Decimal, "."), defaultString(r.Decimal, ".")},
 			{"thousands", a.Thousands, r.Thousands},
@@ -274,4 +277,13 @@ func passSignature(pair config.Pair) string {
 		}
 	}
 	return strings.Join(passes, " ")
+}
+
+// splitSign is the resolved split-amount sign, or "" for a single amount
+// column, so an unset sign and an explicit default compare equal.
+func splitSign(p config.ParserCfg) string {
+	if !p.SplitAmount() {
+		return ""
+	}
+	return p.ResolvedSign()
 }

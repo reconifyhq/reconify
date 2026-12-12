@@ -39,6 +39,7 @@ the unexpected counter is tied to concrete event rows and source names.
 | `settlement_diff` events | Gross, net, and configured effect components do not satisfy the declared settlement identity |
 | `financial_unchecked` events | The field is mapped but no expectation is configured; treat it as informational unless the business requires a rule |
 | Amounts differ by a factor of 100 | Both source multipliers express the same minor unit |
+| `amount_diff` where one amount is the other negated | A split debit/credit source uses the `sign` that gives money in the counterpart's sign |
 | One- or two-day `timing_diff` events | A documented settlement delay explains the offset |
 | Duplicate events | The mapped reference is unique, or the config intentionally groups repeats |
 | Ambiguous groups | The chosen group key and pass express the real cardinality |

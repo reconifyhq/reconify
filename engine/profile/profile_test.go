@@ -324,3 +324,28 @@ func TestInspectJSONColumnOrderIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectDecimalCommaWithoutThousands(t *testing.T) {
+	dir := t.TempDir()
+	tests := []struct {
+		name, content, decimal, thousands string
+	}{
+		{"french_plain", "amount\n\"1234,56\"\n\"12,50\"\n\"0,99\"\n", ",", "."},
+		{"french_grouped", "amount\n\"1.234,56\"\n\"12,50\"\n", ",", "."},
+		{"us_grouped", "amount\n\"1,234.56\"\n12.50\n", ".", ","},
+		{"us_plain", "amount\n1234.56\n12.50\n", ".", ","},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeFile(t, dir, tt.name+".csv", tt.content)
+			p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			format := columnByName(t, p, "amount").AmountFormat
+			if format == nil || format.Decimal != tt.decimal || format.Thousands != tt.thousands {
+				t.Fatalf("amount_format = %+v, want decimal %q thousands %q", format, tt.decimal, tt.thousands)
+			}
+		})
+	}
+}

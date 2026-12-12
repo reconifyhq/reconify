@@ -217,6 +217,25 @@ func buildCapabilities() schemas.Capabilities {
 		ErrorCodes: capabilityErrorCodes(),
 		ExitCodes:  capabilityExitCodes(),
 		Limits:     capabilityLimits(),
+		Parser:     capabilityParser(),
+	}
+}
+
+func capabilityParser() *schemas.ParserCapabilities {
+	return &schemas.ParserCapabilities{
+		AmountModes: []schemas.AmountModeCapability{
+			{
+				Mode:        "single",
+				ConfigKeys:  []string{"amount_col"},
+				Description: "One signed amount column.",
+			},
+			{
+				Mode:        "split",
+				ConfigKeys:  []string{"debit_col", "credit_col", "sign"},
+				Signs:       []string{config.AmountSignDebitPositive, config.AmountSignCreditPositive},
+				Description: "Separate debit and credit columns, one filled per row (the other empty or zero). Amount is debit - credit (sign: debit_positive, default) or credit - debit (sign: credit_positive).",
+			},
+		},
 	}
 }
 

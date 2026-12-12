@@ -34,7 +34,9 @@ sources:
 | `type` | yes | Parser type: `csv`, `json`, `xlsx`, or `auto`. |
 | `date_col` | yes | Column that contains the transaction date. |
 | `date_layout` | yes | Go time layout, such as `2006-01-02`. |
-| `amount_col` | yes | Column that contains the amount. |
+| `amount_col` | yes, unless split | Column that contains the signed amount. |
+| `debit_col`, `credit_col` | no | Split debit and credit columns, used together instead of `amount_col`. See [Parsers](./parsers#split-debit-and-credit-columns). |
+| `sign` | no | `debit_positive` (default) or `credit_positive`; only with `debit_col`/`credit_col`. |
 | `decimal` | no | Decimal separator. Defaults to `.`. |
 | `thousands` | no | Thousands separator. |
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |
