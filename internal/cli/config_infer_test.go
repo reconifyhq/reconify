@@ -15,10 +15,18 @@ import (
 
 func writeInferInput(t *testing.T, refColumn string) string {
 	t.Helper()
+	return writeInferInputWithRefs(t, refColumn, "REF-")
+}
+
+// writeInferInputWithRefs prefixes reference values with refPrefix. Two files
+// with different prefixes share no reference values, so an unknown header
+// gets no cross-file evidence and inference stays ambiguous.
+func writeInferInputWithRefs(t *testing.T, refColumn, refPrefix string) string {
+	t.Helper()
 	var rows strings.Builder
 	rows.WriteString("date,amount," + refColumn + "\n")
 	for i := 0; i < 100; i++ {
-		fmt.Fprintf(&rows, "2024-01-%02d,%d.00,REF-%03d\n", i%28+1, i+1, i)
+		fmt.Fprintf(&rows, "2024-01-%02d,%d.00,%s%03d\n", i%28+1, i+1, refPrefix, i)
 	}
 	path := filepath.Join(t.TempDir(), "input.csv")
 	if err := os.WriteFile(path, []byte(rows.String()), 0o600); err != nil {
@@ -54,7 +62,7 @@ func TestConfigInferWritesReadyConfig(t *testing.T) {
 }
 
 func TestConfigInferDoesNotWriteAmbiguousProposal(t *testing.T) {
-	left, right := writeInferInput(t, "external_key"), writeInferInput(t, "external_key")
+	left, right := writeInferInputWithRefs(t, "external_key", "REF-"), writeInferInputWithRefs(t, "external_key", "OTHER-")
 	outPath := filepath.Join(t.TempDir(), "inferred.yaml")
 	root := newRootCmd("test", "test")
 	var stdout bytes.Buffer

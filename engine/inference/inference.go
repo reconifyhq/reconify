@@ -58,11 +58,20 @@ func Infer(ctx context.Context, leftPath, rightPath string) (schemas.ConfigPropo
 // produced its YAML. Callers that execute the proposal can therefore use the
 // same config representation without reparsing or reconstructing defaults.
 func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.ConfigProposal, *config.Config, error) {
-	left, leftCfg, err := inferSource(ctx, "left", leftPath)
+	leftDraft, err := draftSource(ctx, "left", leftPath)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
-	right, rightCfg, err := inferSource(ctx, "right", rightPath)
+	rightDraft, err := draftSource(ctx, "right", rightPath)
+	if err != nil {
+		return schemas.ConfigProposal{}, nil, err
+	}
+	leftOverlap, rightOverlap := referenceOverlap(leftDraft, rightDraft)
+	left, leftCfg, err := leftDraft.finish(ctx, leftOverlap)
+	if err != nil {
+		return schemas.ConfigProposal{}, nil, err
+	}
+	right, rightCfg, err := rightDraft.finish(ctx, rightOverlap)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
@@ -99,53 +108,87 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.C
 	return proposal, cfg, nil
 }
 
-func inferSource(ctx context.Context, name, filePath string) (schemas.InferredSource, config.ParserCfg, error) {
+// sourceDraft holds one file's date and amount choice and its sampled
+// column values. The reference is ranked later, once the other file's values
+// are known, because a column whose values recur in the other file is
+// evidence for the reference role whatever its header says.
+type sourceDraft struct {
+	name, path string
+	format     string
+	columns    []schemas.ColumnProfile
+	stats      map[string]refStats
+	date       schemas.InferredRole
+	amount     schemas.InferredRole
+	split      *splitCandidate
+}
+
+func draftSource(ctx context.Context, name, filePath string) (*sourceDraft, error) {
 	absPath, err := filepath.Abs(filePath)
 	if err != nil {
-		return schemas.InferredSource{}, config.ParserCfg{}, fmt.Errorf("resolve %q: %w", filePath, err)
+		return nil, fmt.Errorf("resolve %q: %w", filePath, err)
 	}
 	p, err := profile.Inspect(ctx, absPath, config.ParserCfg{}, profile.Options{SampleValues: 0})
 	if err != nil {
-		return schemas.InferredSource{}, config.ParserCfg{}, err
+		return nil, err
 	}
 	if len(p.Columns) == 0 {
-		return schemas.InferredSource{}, config.ParserCfg{}, fmt.Errorf("%q has no columns", filePath)
+		return nil, fmt.Errorf("%q has no columns", filePath)
 	}
-	refStats, err := collectReferenceStats(ctx, absPath)
+	stats, err := collectReferenceStats(ctx, absPath)
 	if err != nil {
-		return schemas.InferredSource{}, config.ParserCfg{}, err
+		return nil, err
 	}
-	date := rankTyped("date", p.Columns)
-	amount := rankAmount(p.Columns)
-	reference := rankReference(p.Columns, refStats)
-	cfg := config.ParserCfg{Type: "auto", DateCol: date.Column, DateLayout: dateLayout(p.Columns, date.Column), Multiplier: 100, RefCol: reference.Column}
-	amountRoles := []schemas.InferredRole{amount}
+	d := &sourceDraft{name: name, path: absPath, format: p.Format, columns: p.Columns, stats: stats}
+	d.date = rankTyped("date", p.Columns)
+	d.amount = rankAmount(p.Columns)
 	split, err := detectSplit(ctx, absPath, p.Columns)
 	if err != nil {
-		return schemas.InferredSource{}, config.ParserCfg{}, err
+		return nil, err
 	}
-	if split != nil && split.confidence >= bestSingleAmount(amount, split).Confidence {
-		cfg.DebitCol, cfg.CreditCol = split.debit, split.credit
-		cfg.Decimal, cfg.Thousands = split.format.Decimal, split.format.Thousands
-		amountRoles = split.roles(amount)
+	if split != nil && split.confidence >= bestSingleAmount(d.amount, split).Confidence {
+		d.split = split
+	}
+	return d, nil
+}
+
+// valueColumns lists the columns already mapped to date or money. Their
+// values legitimately recur in the other file (the same amounts and dates are
+// what reconciliation matches on), so they are never reference candidates.
+func (d *sourceDraft) valueColumns() []string {
+	if d.split != nil {
+		return []string{d.date.Column, d.split.debit, d.split.credit}
+	}
+	return []string{d.date.Column, d.amount.Column}
+}
+
+// finish ranks the reference with the cross-file overlap evidence, builds the
+// parser config, and validates it on the sample.
+func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (schemas.InferredSource, config.ParserCfg, error) {
+	reference := rankReference(d.columns, d.stats, overlap)
+	cfg := config.ParserCfg{Type: "auto", DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
+	amountRoles := []schemas.InferredRole{d.amount}
+	if d.split != nil {
+		cfg.DebitCol, cfg.CreditCol = d.split.debit, d.split.credit
+		cfg.Decimal, cfg.Thousands = d.split.format.Decimal, d.split.format.Thousands
+		amountRoles = d.split.roles(d.amount)
 	} else {
-		cfg.AmountCol = amount.Column
-		if format := amountFormat(p.Columns, amount.Column); format != nil {
+		cfg.AmountCol = d.amount.Column
+		if format := amountFormat(d.columns, d.amount.Column); format != nil {
 			cfg.Decimal, cfg.Thousands = format.Decimal, format.Thousands
 		}
 	}
-	validation, err := sample.Validate(ctx, absPath, cfg, sampleLimit)
+	validation, err := sample.Validate(ctx, d.path, cfg, sampleLimit)
 	if err != nil {
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}
 	mappings := make([]schemas.InferredRole, 0, 4)
-	mappings = append(mappings, date)
+	mappings = append(mappings, d.date)
 	mappings = append(mappings, amountRoles...)
 	mappings = append(mappings, reference)
 	for i := range mappings {
 		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors))
 	}
-	return schemas.InferredSource{Name: name, File: absPath, Format: p.Format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
+	return schemas.InferredSource{Name: d.name, File: d.path, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
 }
 
 // rankAmount ranks single amount columns. Identifier-like headers (account
@@ -353,24 +396,32 @@ func rowValue(row map[string]string, column string) string {
 	return ""
 }
 
-type refStats struct{ nonEmpty, distinct, rows int }
+// refStats describes one column's sampled values. values holds the distinct
+// values under overlapKey, for comparing against the other file.
+type refStats struct {
+	nonEmpty, distinct, rows int
+	values                   map[string]struct{}
+}
 
 func collectReferenceStats(ctx context.Context, path string) (map[string]refStats, error) {
 	values := map[string]map[string]struct{}{}
+	keys := map[string]map[string]struct{}{}
 	nonEmpty := map[string]int{}
 	rows := 0
 	_, _, err := parser.RawRowsEach(ctx, path, config.ParserCfg{}, sampleLimit, func(row map[string]string, _ int) error {
 		rows++
 		for column, raw := range row {
-			key := strings.ToLower(strings.TrimSpace(column))
+			key := statsKey(column)
 			if strings.TrimSpace(raw) == "" {
 				continue
 			}
 			nonEmpty[key]++
 			if values[key] == nil {
 				values[key] = map[string]struct{}{}
+				keys[key] = map[string]struct{}{}
 			}
 			values[key][raw] = struct{}{}
+			keys[key][overlapKey(raw)] = struct{}{}
 		}
 		return nil
 	})
@@ -379,9 +430,73 @@ func collectReferenceStats(ctx context.Context, path string) (map[string]refStat
 	}
 	result := map[string]refStats{}
 	for key, count := range nonEmpty {
-		result[key] = refStats{nonEmpty: count, distinct: len(values[key]), rows: rows}
+		result[key] = refStats{nonEmpty: count, distinct: len(values[key]), rows: rows, values: keys[key]}
 	}
 	return result, nil
+}
+
+func statsKey(column string) string { return strings.ToLower(strings.TrimSpace(column)) }
+
+// overlapKey compares reference values across files: exports disagree on
+// surrounding whitespace and letter case more often than on the reference.
+func overlapKey(raw string) string { return strings.ToUpper(strings.TrimSpace(raw)) }
+
+// referenceOverlap scores every candidate column of each file by how well its
+// values identify rows of the other file: the number of its distinct values
+// also present in some candidate column of the other file, divided by its
+// non-empty rows. A ledger "Pièce" whose every value is a bank "Reference"
+// scores 1. Dividing by rows rather than distinct values keeps low-cardinality
+// columns that trivially agree ("Devise" = EUR in both files) near 0. Columns
+// mapped to date or money are skipped on both sides.
+func referenceOverlap(left, right *sourceDraft) (map[string]float64, map[string]float64) {
+	leftCandidates := referenceCandidates(left)
+	rightCandidates := referenceCandidates(right)
+	leftScores := map[string]float64{}
+	rightScores := map[string]float64{}
+	for _, l := range leftCandidates {
+		for _, r := range rightCandidates {
+			shared := sharedValues(l.values, r.values)
+			if shared == 0 {
+				continue
+			}
+			leftScores[l.key] = math.Max(leftScores[l.key], float64(shared)/float64(l.nonEmpty))
+			rightScores[r.key] = math.Max(rightScores[r.key], float64(shared)/float64(r.nonEmpty))
+		}
+	}
+	return leftScores, rightScores
+}
+
+type overlapCandidate struct {
+	key string
+	refStats
+}
+
+func referenceCandidates(d *sourceDraft) []overlapCandidate {
+	skip := map[string]bool{}
+	for _, column := range d.valueColumns() {
+		skip[statsKey(column)] = true
+	}
+	candidates := make([]overlapCandidate, 0, len(d.columns))
+	for _, col := range d.columns {
+		key := statsKey(col.Name)
+		if s, ok := d.stats[key]; ok && !skip[key] && s.nonEmpty > 0 {
+			candidates = append(candidates, overlapCandidate{key: key, refStats: s})
+		}
+	}
+	return candidates
+}
+
+func sharedValues(a, b map[string]struct{}) int {
+	if len(b) < len(a) {
+		a, b = b, a
+	}
+	shared := 0
+	for value := range a {
+		if _, ok := b[value]; ok {
+			shared++
+		}
+	}
+	return shared
 }
 
 func rankTyped(role string, columns []schemas.ColumnProfile) schemas.InferredRole {
@@ -396,10 +511,15 @@ func rankTyped(role string, columns []schemas.ColumnProfile) schemas.InferredRol
 	return buildRole(role, candidates)
 }
 
-func rankReference(columns []schemas.ColumnProfile, stats map[string]refStats) schemas.InferredRole {
+// rankReference scores each column from coverage (0.2), uniqueness (0.1),
+// and the stronger of two kinds of identity evidence (0.7): a reference
+// header alias, or its values recurring in the other file (overlap, 0 to 1).
+// Either alone can make a fully populated unique column ready.
+func rankReference(columns []schemas.ColumnProfile, stats map[string]refStats, overlap map[string]float64) schemas.InferredRole {
 	candidates := make([]schemas.MappingCandidate, 0, len(columns))
 	for _, col := range columns {
-		s := stats[strings.ToLower(strings.TrimSpace(col.Name))]
+		key := statsKey(col.Name)
+		s := stats[key]
 		coverage, unique := 0.0, 0.0
 		if s.rows > 0 {
 			coverage = float64(s.nonEmpty) / float64(s.rows)
@@ -407,10 +527,11 @@ func rankReference(columns []schemas.ColumnProfile, stats map[string]refStats) s
 		if s.nonEmpty > 0 {
 			unique = float64(s.distinct) / float64(s.nonEmpty)
 		}
-		confidence := 0.2*coverage + 0.1*unique
+		evidence := overlap[key]
 		if isAlias("reference", col.Name) {
-			confidence += 0.7
+			evidence = 1
 		}
+		confidence := 0.2*coverage + 0.1*unique + 0.7*evidence
 		candidates = append(candidates, schemas.MappingCandidate{Column: col.Name, Confidence: round(confidence)})
 	}
 	return buildRole("reference", candidates)

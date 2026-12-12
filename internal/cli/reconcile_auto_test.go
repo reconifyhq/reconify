@@ -74,8 +74,8 @@ func autoJSONEqual(left, right any) bool {
 }
 
 func TestReconcileAutoDoesNotWriteWhenInferenceIsAmbiguous(t *testing.T) {
-	left := writeInferInput(t, "external_key")
-	right := writeInferInput(t, "external_key")
+	left := writeInferInputWithRefs(t, "external_key", "REF-")
+	right := writeInferInputWithRefs(t, "external_key", "OTHER-")
 	output := filepath.Join(t.TempDir(), "result.json")
 	root := newRootCmd("test", "test")
 	root.SetArgs([]string{"reconcile", left, right, "--auto", "--out", output})
