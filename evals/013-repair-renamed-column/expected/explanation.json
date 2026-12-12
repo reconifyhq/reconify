@@ -73,6 +73,15 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 3,
+      "amount_diff": 1,
+      "timing_diff": 1
+    }
+  ],
   "top_exceptions": [
     {
       "type": "unmatched_left",
@@ -108,6 +117,7 @@
     },
     {
       "type": "amount_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, date, currency; amount delta 1000 minor units",
       "data": {
         "diff_minor": 1000,
         "left": {
@@ -127,6 +137,17 @@
           "reference": "PAY-3004",
           "source": "ledger"
         },
+        "match": {
+          "amount_delta_minor": 1000,
+          "date_delta_days": 0,
+          "keys": [
+            "reference",
+            "date",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
+        },
         "right": {
           "amount": 74000,
           "currency": "GBP",
@@ -140,6 +161,7 @@
     },
     {
       "type": "timing_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, amount, currency; date delta 7 days",
       "data": {
         "days_diff": 7,
         "left": {
@@ -158,6 +180,17 @@
           },
           "reference": "PAY-3005",
           "source": "ledger"
+        },
+        "match": {
+          "amount_delta_minor": 0,
+          "date_delta_days": 7,
+          "keys": [
+            "reference",
+            "amount",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
         },
         "right": {
           "amount": 32000,

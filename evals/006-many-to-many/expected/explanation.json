@@ -74,6 +74,15 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "many_to_many",
+      "pass_index": 0,
+      "matched": 1,
+      "amount_diff": 0,
+      "timing_diff": 0
+    }
+  ],
   "top_exceptions": [],
   "exceptions_total": 0,
   "truncated": false

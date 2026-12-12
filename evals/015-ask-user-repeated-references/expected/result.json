@@ -55,6 +55,18 @@
         "reference": "INV-5002",
         "name": "Customer payment",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "INV-5003",
         "name": "Customer payment",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     }
   ],
@@ -126,7 +150,18 @@
         "name": "Customer payment",
         "source": "right"
       },
-      "diff_minor": 4000
+      "diff_minor": 4000,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 4000,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": null,

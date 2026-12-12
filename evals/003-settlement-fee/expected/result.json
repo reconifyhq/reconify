@@ -55,6 +55,18 @@
         "reference": "PAY-003",
         "name": "Settlement less fee",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 200,
+        "date_delta_days": 0
       }
     }
   ],
@@ -88,7 +100,18 @@
         "name": "Settlement short",
         "source": "right"
       },
-      "diff_minor": 500
+      "diff_minor": 500,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 500,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": null,

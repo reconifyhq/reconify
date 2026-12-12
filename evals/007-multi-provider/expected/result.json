@@ -49,6 +49,18 @@
         "reference": "STRIPE-7",
         "name": "Stripe payout",
         "source": "stripe"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -77,6 +89,18 @@
         "reference": "PAYPAL-7",
         "name": "PayPal payout",
         "source": "paypal"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     }
   ],

@@ -55,6 +55,19 @@
         "reference": "",
         "name": "ACME CORP INVOICE 008 PORTAL",
         "source": "right"
+      },
+      "match": {
+        "pass": "name_tokens_one_to_one",
+        "pass_index": 1,
+        "keys": [
+          "name",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0,
+        "score": 0.8
       }
     }
   ],

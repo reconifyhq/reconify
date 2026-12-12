@@ -108,7 +108,19 @@
           },
           "group_key": "Payout part B"
         }
-      ]
+      ],
+      "match": {
+        "pass": "many_to_many",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
+      }
     }
   ]
 }

@@ -3,6 +3,8 @@ package explain
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,5 +82,42 @@ func TestExplainRetainsSuppressedExceptionCounts(t *testing.T) {
 	}
 	if got.ExceptionsTotal != 3 || !got.Truncated || len(got.TopExceptions) != 0 {
 		t.Fatalf("unexpected summary-only explanation: %+v", got)
+	}
+}
+
+func TestExplainReportsPassesAndMatchReasons(t *testing.T) {
+	score := 0.75
+	result := `{"summary":{"matched":2,"amount_diff_count":1},
+"matched":[
+ {"left":{"id":"l-1"},"right":{"id":"r-1"},"match":{"pass":"reference_one_to_one","pass_index":0,"keys":["reference","amount","date"],"amount_delta_minor":0,"date_delta_days":0}},
+ {"left":{"id":"l-2"},"right":{"id":"r-2"},"match":{"pass":"name_tokens_one_to_one","pass_index":1,"keys":["name","amount","date"],"amount_delta_minor":0,"date_delta_days":1,"score":` + strconv.FormatFloat(score, 'f', -1, 64) + `}}],
+"amount_diff":[
+ {"left":{"id":"l-3"},"right":{"id":"r-3"},"diff_minor":250,"match":{"pass":"reference_one_to_one","pass_index":0,"keys":["reference","date"],"amount_delta_minor":250,"date_delta_days":0}}]}`
+	got, err := Explain(strings.NewReader(result), Options{TopN: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []schemas.PassFinding{
+		{Pass: "reference_one_to_one", PassIndex: 0, Matched: 1, AmountDiff: 1},
+		{Pass: "name_tokens_one_to_one", PassIndex: 1, Matched: 1},
+	}
+	if !reflect.DeepEqual(got.Passes, want) {
+		t.Fatalf("passes = %+v, want %+v", got.Passes, want)
+	}
+	if len(got.TopExceptions) != 1 || got.TopExceptions[0].Reason != "reference_one_to_one (pass 0) paired on reference, date; amount delta 250 minor units" {
+		t.Fatalf("top exceptions = %+v", got.TopExceptions)
+	}
+	if reason := matchReason(&domain.MatchInfo{Pass: "name_tokens_one_to_one", PassIndex: 1, Keys: []string{"name"}, DateDeltaDays: 1, Score: &score}); reason != "name_tokens_one_to_one (pass 1) paired on name; date delta 1 days, name score 0.75" {
+		t.Fatalf("reason = %q", reason)
+	}
+}
+
+func TestExplainOmitsPassesForResultsWithoutMatchDetails(t *testing.T) {
+	got, err := Explain(strings.NewReader(`{"summary":{"matched":1},"matched":[{"left":{"id":"l"},"right":{"id":"r"}}]}`), Options{TopN: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Passes != nil {
+		t.Fatalf("passes = %+v, want omitted for pre-0.9 results", got.Passes)
 	}
 }

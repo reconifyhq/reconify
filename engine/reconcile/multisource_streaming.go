@@ -281,6 +281,7 @@ func runStreamingPass(
 		return nil, Summary{}, nil, fmt.Errorf("invalid date_window: %w", err)
 	}
 	tolerance := pair.AmountToleranceMinor
+	referencePass := matching.PassContextFor(pair, config.PassTypeReferenceOneToOne, tolerance, dateWindowDays)
 
 	rightCfgNoRaw := rightCfg
 	rightCfgNoRaw.SkipRaw = true
@@ -390,7 +391,7 @@ func runStreamingPass(
 			matchedCount++
 			matchedAmtLeft += ltx.Amount
 			matchedAmtRight += decision.rightTx.Amount
-			return w.WriteMatch(MatchedPair{Left: ltx, Right: decision.rightTx})
+			return w.WriteMatch(MatchedPair{Left: ltx, Right: decision.rightTx, Match: referencePass.OneToOne(ltx, decision.rightTx)})
 		case outcomeAmountDiff:
 			if merr := idx.MarkUsed(decision.right); merr != nil {
 				return fmt.Errorf("mark used: %w", merr)
@@ -405,6 +406,7 @@ func runStreamingPass(
 				Left:      ltx,
 				Right:     decision.rightTx,
 				DiffMinor: decision.amountDiffMinor,
+				Match:     referencePass.OneToOne(ltx, decision.rightTx),
 			})
 		case outcomeTimingDiff:
 			if merr := idx.MarkUsed(decision.right); merr != nil {
@@ -415,6 +417,7 @@ func runStreamingPass(
 				Left:     ltx,
 				Right:    decision.rightTx,
 				DaysDiff: decision.daysDiff,
+				Match:    referencePass.OneToOne(ltx, decision.rightTx),
 			})
 		default:
 			unmatchedAmtLeft += ltx.Amount

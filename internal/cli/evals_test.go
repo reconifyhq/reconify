@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -320,5 +321,65 @@ func TestEvalRepairStartingConfigsAreBroken(t *testing.T) {
 	}
 	if repairs == 0 {
 		t.Fatal("no repair scenarios found")
+	}
+}
+
+// TestEvalExpectedResultsRecordPasses pins which pass produced each
+// scenario's pairs: the answer key must explain matches by the pass the
+// business story calls for, and every pair must carry match details.
+func TestEvalExpectedResultsRecordPasses(t *testing.T) {
+	want := map[string]string{
+		"001-missing-payment":              "0:reference_one_to_one",
+		"002-duplicate":                    "0:reference_one_to_one",
+		"003-settlement-fee":               "0:reference_one_to_one",
+		"004-timing-difference":            "0:reference_one_to_one",
+		"005-one-to-many":                  "0:one_to_many",
+		"006-many-to-many":                 "0:many_to_many",
+		"007-multi-provider":               "0:reference_one_to_one",
+		"008-ambiguous-reference":          "1:name_tokens_one_to_one",
+		"009-european-export":              "0:reference_one_to_one",
+		"010-accounting-negatives":         "0:reference_one_to_one",
+		"011-mixed-formats":                "0:reference_one_to_one",
+		"012-scale-exceptions":             "0:reference_one_to_one",
+		"013-repair-renamed-column":        "0:reference_one_to_one",
+		"014-repair-stale-pattern":         "0:reference_one_to_one",
+		"015-ask-user-repeated-references": "0:reference_one_to_one",
+	}
+	pairKinds := []string{"matched", "amount_diff", "timing_diff", "grouped_matched", "grouped_amount_diff", "grouped_timing_diff",
+		"many_to_many_matched", "many_to_many_amount_diff", "many_to_many_timing_diff", "subset_sum_matched"}
+	for name, scenario := range loadScenarios(t) {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join(evalsDir, name, scenario.ExpectedResult)) // #nosec G304 -- checked-in corpus fixture.
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result map[string]json.RawMessage
+			if err := json.Unmarshal(data, &result); err != nil {
+				t.Fatal(err)
+			}
+			passes := map[string]bool{}
+			for _, kind := range pairKinds {
+				var pairs []struct {
+					Match *struct {
+						Pass      string `json:"pass"`
+						PassIndex int    `json:"pass_index"`
+					} `json:"match"`
+				}
+				if raw, ok := result[kind]; ok {
+					if err := json.Unmarshal(raw, &pairs); err != nil {
+						t.Fatalf("%s: %v", kind, err)
+					}
+				}
+				for i, pair := range pairs {
+					if pair.Match == nil {
+						t.Fatalf("%s[%d] has no match details", kind, i)
+					}
+					passes[fmt.Sprintf("%d:%s", pair.Match.PassIndex, pair.Match.Pass)] = true
+				}
+			}
+			if len(passes) != 1 || !passes[want[name]] {
+				t.Fatalf("passes = %v, want only %s", passes, want[name])
+			}
+		})
 	}
 }

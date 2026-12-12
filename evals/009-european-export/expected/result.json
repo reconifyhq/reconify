@@ -55,6 +55,18 @@
         "reference": "INV-9001",
         "name": "SEPA credit transfer",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "INV-9002",
         "name": "SEPA credit transfer",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     },
     {
@@ -111,6 +135,18 @@
         "reference": "INV-9003",
         "name": "SEPA credit transfer",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -139,6 +175,18 @@
         "reference": "INV-9004",
         "name": "SEPA credit transfer",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     },
     {
@@ -167,6 +215,18 @@
         "reference": "INV-9008",
         "name": "SEPA credit transfer",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     }
   ],
@@ -228,7 +288,18 @@
         "name": "SEPA credit transfer",
         "source": "right"
       },
-      "diff_minor": 5400
+      "diff_minor": 5400,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 5400,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": [
@@ -259,7 +330,18 @@
         "name": "SEPA credit transfer",
         "source": "right"
       },
-      "days_diff": 6
+      "days_diff": 6,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 6
+      }
     }
   ],
   "duplicates": null

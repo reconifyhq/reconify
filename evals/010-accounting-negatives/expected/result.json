@@ -55,6 +55,18 @@
         "reference": "INV-1001",
         "name": "Wire in",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "CN-1002",
         "name": "Wire out",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -111,6 +135,18 @@
         "reference": "CN-1003",
         "name": "Wire out",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -139,6 +175,18 @@
         "reference": "INV-1006",
         "name": "Wire in",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     }
   ],
@@ -200,7 +248,18 @@
         "name": "Wire in",
         "source": "right"
       },
-      "diff_minor": 1000
+      "diff_minor": 1000,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 1000,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": null,

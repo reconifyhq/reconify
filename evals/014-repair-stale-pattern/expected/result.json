@@ -55,6 +55,18 @@
         "reference": "REF-4001",
         "name": "Outgoing payment",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "REF-4002",
         "name": "Outgoing payment",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -111,6 +135,18 @@
         "reference": "REF-4004",
         "name": "Outgoing payment",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     }
   ],
@@ -172,7 +208,18 @@
         "name": "Outgoing payment",
         "source": "bank"
       },
-      "diff_minor": 900
+      "diff_minor": 900,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 900,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": null,

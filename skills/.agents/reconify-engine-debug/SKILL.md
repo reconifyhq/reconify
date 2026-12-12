@@ -26,7 +26,9 @@ reconify schema result
 reconify explain RESULT > explanation.json
 ```
 
-For NDJSON, inspect individual events as well as the final summary. This checkpoint is complete when
+For NDJSON, inspect individual events as well as the final summary. Each paired event's `match`
+names the pass that made it, the keys both sides agree on, and the amount and date deltas; the
+explanation's `passes` counts outcomes per pass. This checkpoint is complete when
 the unexpected counter is tied to concrete event rows and source names.
 
 ## 3. Trace symptom to cause
@@ -43,6 +45,7 @@ the unexpected counter is tied to concrete event rows and source names.
 | One- or two-day `timing_diff` events | A documented settlement delay explains the offset |
 | Duplicate events | The mapped reference is unique, or the config intentionally groups repeats |
 | Ambiguous groups | The chosen group key and pass express the real cardinality |
+| A pair you did not expect | Its `match.pass` and `match.keys` show which pass paired it and on what; a later, looser pass may be claiming rows |
 | Empty names | Each parser maps the intended name column |
 
 This checkpoint is complete when one mapping, parser rule, pass, or business policy explains the

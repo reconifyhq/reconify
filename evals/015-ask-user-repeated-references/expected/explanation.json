@@ -73,6 +73,15 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 2,
+      "amount_diff": 1,
+      "timing_diff": 0
+    }
+  ],
   "top_exceptions": [
     {
       "type": "unmatched_right",
@@ -88,6 +97,7 @@
     },
     {
       "type": "amount_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, date, currency; amount delta 4000 minor units",
       "data": {
         "diff_minor": 4000,
         "left": {
@@ -106,6 +116,17 @@
           },
           "reference": "INV-5001",
           "source": "left"
+        },
+        "match": {
+          "amount_delta_minor": 4000,
+          "date_delta_days": 0,
+          "keys": [
+            "reference",
+            "date",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
         },
         "right": {
           "amount": 6000,

@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Row filters** — `parser.filter` keeps only rows matching every condition (`column` plus one of `equals`, `in`, `prefix`), evaluated on trimmed raw values before normalization, identically for CSV, JSON/NDJSON, and XLSX and in every index backend. Excluded rows are not parsed and do not appear in results; IDs keep counting physical data rows. When a source in the run filters, the summary reports `inputs` (`rows_read`, `rows_kept`, `rows_filtered` per source). `config check-source` checks filter columns and reports excluded sample rows; `capabilities` lists `parser.row_filter_operators` ([#144](https://github.com/reconifyhq/reconify/issues/144)).
 - **`inspect` value counts** — categorical columns report `distinct_count` and up to 50 `value_counts`, so an agent can propose a filter.
+- **How each match was made** — every matched, amount-difference, and timing-difference pair (one-to-one, grouped, and many-to-many, in JSON and NDJSON) carries an additive `match` object: `pass`, `pass_index`, the `keys` both sides agree on, `amount_delta_minor`, `date_delta_days`, and `score` for name-token matches. `reconify explain` adds per-pass `passes` counts and a deterministic `reason` on each paired exception. Results without `match` remain valid ([#145](https://github.com/reconifyhq/reconify/issues/145)).
 
 ### Changed
 
