@@ -11,6 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Split debit and credit columns** — a source parser can map `debit_col` and `credit_col` instead of `amount_col` (mutually exclusive). The amount is `debit - credit` in minor units with the source's `decimal`, `thousands`, and `multiplier`; `sign: credit_positive` gives `credit - debit` for bank statements where credits are money in. A row with both sides non-zero, or both empty, is a parse error. `config check-source` checks both columns, and `capabilities` gains `parser.amount_modes` ([#143](https://github.com/reconifyhq/reconify/issues/143)).
 - **`config infer` proposes split columns** — it detects a debit/credit pair from English and French headers (`Debit`/`Débit`, `Credit`/`Crédit`, `Withdrawal`/`Deposit`, `Money out`/`Money in`) and from rows filling one side, reports it as `debit` and `credit` mappings, and chooses each split source's `sign` so its amounts agree with the other file. Header aliases now ignore accents and punctuation and include French ledger names (`Montant`, `Pièce`, `N° pièce`, `Date opération`, `Date écriture`).
 
+- **Row filters** — `parser.filter` keeps only rows matching every condition (`column` plus one of `equals`, `in`, `prefix`), evaluated on trimmed raw values before normalization, identically for CSV, JSON/NDJSON, and XLSX and in every index backend. Excluded rows are not parsed and do not appear in results; IDs keep counting physical data rows. When a source in the run filters, the summary reports `inputs` (`rows_read`, `rows_kept`, `rows_filtered` per source). `config check-source` checks filter columns and reports excluded sample rows; `capabilities` lists `parser.row_filter_operators` ([#144](https://github.com/reconifyhq/reconify/issues/144)).
+- **`inspect` value counts** — categorical columns report `distinct_count` and up to 50 `value_counts`, so an agent can propose a filter.
+
+### Changed
+
+- **Go API:** `config.ParserCfg` and `domain.Summary` now contain slices (`Filter`, `Inputs`), so they are no longer comparable with `==`. Use `reflect.DeepEqual` or compare fields.
+
 ### Fixed
 
 - **Account numbers are no longer proposed as the amount.** `config infer` halves the amount confidence of identifier-like headers (`Compte`, `Account`, `N°`, `Code`, `ID`), so a numeric account column such as `512000` no longer ties with real amount columns.

@@ -112,6 +112,31 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "distinct_count": {
+                "type": "integer"
+              },
+              "value_counts": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [

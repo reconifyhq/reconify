@@ -217,6 +217,20 @@ type Summary struct {
 	// TotalDiscrepancy = UnmatchedAmountLeft + UnmatchedAmountRight + AmountDiffTotal
 	//                  + AmbiguousAmountLeft + AmbiguousAmountRight
 	TotalDiscrepancy int64 `json:"total_discrepancy"`
+
+	// Inputs reports, per source in the run, how many data rows its input
+	// held and how many its parser.filter kept. The left source comes first,
+	// then counterparts in pair order. The CLI reports it when any source in
+	// the run configures parser.filter; it is omitted otherwise.
+	Inputs []InputSummary `json:"inputs,omitempty"`
+}
+
+// InputSummary is the row count of one source's input file.
+type InputSummary struct {
+	Source       string `json:"source"`
+	RowsRead     int    `json:"rows_read"`
+	RowsKept     int    `json:"rows_kept"`
+	RowsFiltered int    `json:"rows_filtered"`
 }
 
 // SourceSummary is the per-counterpart summary payload used by multi-source

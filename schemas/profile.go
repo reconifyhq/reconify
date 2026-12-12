@@ -36,6 +36,19 @@ type ColumnProfile struct {
 	DateLayout    string          `json:"date_layout,omitempty"`
 	AmountFormat  *AmountFormat   `json:"amount_format,omitempty"`
 	SampleValues  []string        `json:"sample_values,omitempty"`
+	// DistinctCount and ValueCounts describe categorical columns (at most 20
+	// distinct values with a repeat, or values repeating four times on
+	// average; at most 1,000 distinct values; not date-typed), so a caller
+	// can propose a parser.filter. ValueCounts lists at most 50
+	// trimmed values, most frequent first; DistinctCount is the full number.
+	DistinctCount int          `json:"distinct_count,omitempty"`
+	ValueCounts   []ValueCount `json:"value_counts,omitempty"`
+}
+
+// ValueCount is one distinct trimmed value and its number of occurrences.
+type ValueCount struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
 }
 
 // TypeCandidate is one type hypothesis considered for a column, ranked by

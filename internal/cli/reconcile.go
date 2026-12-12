@@ -12,6 +12,7 @@ import (
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine"
 	"github.com/reconifyhq/reconify/engine/inference"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/reconifyhq/reconify/schemas"
 	"github.com/spf13/cobra"
 )
@@ -271,6 +272,17 @@ Formats:
 			}
 			// Always wrap: adds ResultMode/RunID to Summary and filters events by mode.
 			w = engine.WrapWithResultModeAndWarnings(w, effectiveMode, telemetry.RunID, stderrWarningObserver{})
+
+			// When a source filters rows, collect per-source row counts (read
+			// vs kept) while inputs are parsed; the summary reports them as
+			// inputs. Runs without filters keep their output unchanged.
+			if runFilters(cfg, pair.Left, counterparts) {
+				inputStats := parser.NewInputStats()
+				ctx = parser.WithInputStats(ctx, inputStats)
+				if setter, ok := w.(engine.InputSummarySetter); ok {
+					setter.SetInputSummaries(inputSummaryProvider(inputStats, pair.Left, leftPath, counterparts, rightPaths))
+				}
+			}
 
 			// Audit mode: hash both input files and embed run provenance in output.
 			// Not yet supported for multi-counterpart (rights) pairs — BuildRunInfo's
@@ -696,4 +708,41 @@ func inferenceConfidence(proposal *schemas.ConfigProposal) []engine.InferenceCon
 		confidence = append(confidence, engine.InferenceConfidenceSource{Source: source.Name, Mappings: mappings})
 	}
 	return confidence
+}
+
+// runFilters reports whether any source in the run configures parser.filter.
+func runFilters(cfg *config.Config, left string, counterparts []string) bool {
+	for _, name := range append([]string{left}, counterparts...) {
+		if len(cfg.Sources[name].Parser.Filter) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// inputSummaryProvider reports the recorded row counts for the left source
+// and each counterpart, in pair order. Sources whose input was not read to
+// the end are omitted.
+func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, counterparts []string, rightPaths map[string]string) func() []engine.InputSummary {
+	return func() []engine.InputSummary {
+		sources := append([]string{left}, counterparts...)
+		out := make([]engine.InputSummary, 0, len(sources))
+		for i, source := range sources {
+			path := leftPath
+			if i > 0 {
+				path = rightPaths[source]
+			}
+			count, ok := stats.Lookup(source, path)
+			if !ok {
+				continue
+			}
+			out = append(out, engine.InputSummary{
+				Source:       source,
+				RowsRead:     count.RowsRead,
+				RowsKept:     count.RowsKept,
+				RowsFiltered: count.RowsRead - count.RowsKept,
+			})
+		}
+		return out
+	}
 }

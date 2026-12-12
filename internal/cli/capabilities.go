@@ -236,6 +236,7 @@ func capabilityParser() *schemas.ParserCapabilities {
 				Description: "Separate debit and credit columns, one filled per row (the other empty or zero). Amount is debit - credit (sign: debit_positive, default) or credit - debit (sign: credit_positive).",
 			},
 		},
+		RowFilterOperators: []string{"equals", "in", "prefix"},
 	}
 }
 

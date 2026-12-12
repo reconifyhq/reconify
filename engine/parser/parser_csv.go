@@ -67,7 +67,11 @@ func parseDelimitedEach(
 	}
 
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
-	rowNum := 0
+	filter, err := NewRowFilter(cfg.Filter).BindHeaders(headers)
+	if err != nil {
+		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
+	}
+	rowNum, kept := 0, 0
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -84,6 +88,10 @@ func parseDelimitedEach(
 			return fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
 		}
 		rowNum++
+		if !filter.Keep(record) {
+			continue
+		}
+		kept++
 
 		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
 		if err != nil {
@@ -93,6 +101,7 @@ func parseDelimitedEach(
 			return err
 		}
 	}
+	RecordInputStats(ctx, sourceName, filePath, rowNum, kept)
 
 	return nil
 }

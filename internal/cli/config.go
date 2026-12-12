@@ -10,6 +10,7 @@ import (
 
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/reconifyhq/reconify/engine/sample"
 	"github.com/reconifyhq/reconify/schemas"
 	"github.com/spf13/cobra"
@@ -171,6 +172,14 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 	} else {
 		logf("[ok] ref_col %q found\n", source.Parser.RefCol)
 	}
+	for _, col := range parser.NewRowFilter(source.Parser.Filter).Columns() {
+		if !hasHeader(headerSet, col) {
+			logf("[x] filter column %q not found in input fields\n", col)
+			valid = false
+		} else {
+			logf("[ok] filter column %q found\n", col)
+		}
+	}
 	if source.Parser.Financials != nil {
 		financialColumns := make(map[string]string, len(source.Parser.Financials.Fields)+2)
 		for name, col := range source.Parser.Financials.Fields {
@@ -209,7 +218,11 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
 			return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("source %q has invalid sample rows", name), diagnosticCodeInputMismatch)
 		}
-		logf("[ok] %d sampled rows parsed\n", result.SuccessfulRows)
+		if result.RowsFiltered > 0 {
+			logf("[ok] %d sampled rows parsed, %d excluded by filter\n", result.SuccessfulRows, result.RowsFiltered)
+		} else {
+			logf("[ok] %d sampled rows parsed\n", result.SuccessfulRows)
+		}
 	}
 
 	logf("[OK] source %q matches file %q\n", name, filePath)
@@ -312,6 +325,12 @@ Agents can call this once to self-bootstrap context without reading the source c
 									"tz":           map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
 									"sheet":        map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
 									"skip_raw":     map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
+									"filter": map[string]interface{}{"type": "array[condition]", "required": false, "description": "Keep only rows matching every condition, evaluated on trimmed raw cell values before normalization (case-sensitive). Excluded rows are counted in summary.inputs, not reported as errors. A missing filter column is an error.", "item_schema": map[string]interface{}{
+										"column": map[string]interface{}{"type": "string", "required": true, "description": "Raw input column to test."},
+										"equals": map[string]interface{}{"type": "string", "required": false, "description": "Keep rows whose value equals this string."},
+										"in":     map[string]interface{}{"type": "array[string]", "required": false, "description": "Keep rows whose value is one of these strings."},
+										"prefix": map[string]interface{}{"type": "string", "required": false, "description": "Keep rows whose value starts with this string."},
+									}, "constraints": "Exactly one of equals, in, or prefix per condition."},
 									"financials": map[string]interface{}{"type": "object", "required": false, "description": "Optional normalized monetary fields and source-local fee expectations.", "fields": map[string]interface{}{
 										"gross_col": map[string]interface{}{"type": "string", "required": false}, "net_col": map[string]interface{}{"type": "string", "required": false},
 										"fields":       map[string]interface{}{"type": "map[name]string", "required": false},

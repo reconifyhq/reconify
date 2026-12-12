@@ -48,6 +48,14 @@ decimal: ","
 multiplier: 100
 ```
 
+A full general-ledger export holds every account. Keep only the bank account's lines with a filter; `reconify inspect` lists the values of the account column:
+
+```yaml
+filter:
+  - column: Compte
+    equals: "512000"
+```
+
 If the bank statement also uses debit and credit columns, set `sign: credit_positive` on the bank source: the bank's credits are the ledger's debits. See [Split debit and credit columns](../reference/parsers#split-debit-and-credit-columns).
 
 ## Build the job

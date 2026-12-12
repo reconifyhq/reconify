@@ -33,6 +33,9 @@ type Capabilities struct {
 type ParserCapabilities struct {
 	// AmountModes lists the supported ways to map a transaction amount.
 	AmountModes []AmountModeCapability `json:"amount_modes"`
+	// RowFilterOperators lists the operators accepted by parser.filter
+	// conditions.
+	RowFilterOperators []string `json:"row_filter_operators,omitempty"`
 }
 
 // AmountModeCapability describes one amount mapping mode and its config keys.

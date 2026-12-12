@@ -19,10 +19,13 @@ type RowError struct {
 
 // Result describes a bounded validation scan.
 type Result struct {
-	RowsScanned    int        `json:"rows_scanned"`
-	SuccessfulRows int        `json:"successful_rows"`
-	Truncated      bool       `json:"truncated"`
-	Errors         []RowError `json:"errors,omitempty"`
+	RowsScanned    int `json:"rows_scanned"`
+	SuccessfulRows int `json:"successful_rows"`
+	// RowsFiltered counts scanned rows excluded by parser.filter; they are
+	// neither successes nor errors.
+	RowsFiltered int        `json:"rows_filtered,omitempty"`
+	Truncated    bool       `json:"truncated"`
+	Errors       []RowError `json:"errors,omitempty"`
 }
 
 // Validate checks up to limit raw rows against cfg. A non-positive limit scans
@@ -41,8 +44,13 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 		decimal = "."
 	}
 	result := Result{}
+	filter := parser.NewRowFilter(cfg.Filter)
 	_, truncated, err := parser.RawRowsEach(ctx, filePath, cfg, limit, func(row map[string]string, rowNum int) error {
 		result.RowsScanned++
+		if !filter.KeepMap(row) {
+			result.RowsFiltered++
+			return nil
+		}
 		date := strings.TrimSpace(value(row, cfg.DateCol))
 		if date == "" {
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("date column %q is empty", cfg.DateCol)})

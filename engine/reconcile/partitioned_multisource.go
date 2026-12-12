@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"reflect"
 
 	//nolint:staticcheck // Domain types are deliberately imported into the implementation namespace.
 	. "github.com/reconifyhq/reconify/engine/domain"
@@ -17,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/parser"
 	engineTelemetry "github.com/reconifyhq/reconify/engine/telemetry"
 )
 
@@ -36,7 +38,7 @@ type PartitionedCounterpartInput struct {
 type PartitionedCounterpart = PartitionedCounterpartInput
 
 func (c PartitionedCounterpartInput) parserCfg() config.ParserCfg {
-	if c.ParserCfg != (config.ParserCfg{}) {
+	if !reflect.ValueOf(c.ParserCfg).IsZero() {
 		return c.ParserCfg
 	}
 	return c.RightCfg
@@ -168,7 +170,7 @@ func reconcilePartitionedMultiSource(
 	}
 
 	reporter.Start("partitioning", leftSource, strings.Join(counterpartNames(counterparts), ","), nil)
-	leftParts, leftDuplicateParts, err := partitionCSVWithDuplicateSpill(ctx, leftPath, leftKey, duplicateSpillColumn(leftCfg), filepath.Join(spillDir, "left-original"), partitions, reporter.Progress)
+	leftParts, leftDuplicateParts, err := partitionCSVWithDuplicateSpill(ctx, leftSource, leftPath, parser.NewRowFilter(leftCfg.Filter), leftKey, duplicateSpillColumn(leftCfg), filepath.Join(spillDir, "left-original"), partitions, reporter.Progress)
 	if err != nil {
 		return fmt.Errorf("partition left source: %w", err)
 	}
@@ -357,7 +359,7 @@ func preparePartitionedCounterpart(
 	}
 	prefix := filepath.Join(spillDir, fmt.Sprintf("right-%02d", passIndex))
 	reporter.Start("counterpart_partitioning", counterpart.SourceName, counterpart.SourceName, nil)
-	parts, duplicateParts, err := partitionCSVWithDuplicateSpill(ctx, counterpart.RightPath, rightKey, duplicateSpillColumn(cfg), prefix, partitions, reporter.Progress)
+	parts, duplicateParts, err := partitionCSVWithDuplicateSpill(ctx, counterpart.SourceName, counterpart.RightPath, parser.NewRowFilter(cfg.Filter), rightKey, duplicateSpillColumn(cfg), prefix, partitions, reporter.Progress)
 	if err != nil {
 		return groupedPartitionFiles{}, nil, err
 	}

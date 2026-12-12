@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/parser"
 	engineTelemetry "github.com/reconifyhq/reconify/engine/telemetry"
 )
 
@@ -113,13 +114,13 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 	var leftRows, rightRows int
 	var leftGrouped, rightGrouped groupedPartitionFiles
 	if isGrouped {
-		leftGrouped, err = partitionCSVWithSidecars(ctx, leftPath, leftKeyCol, filepath.Join(dir, "left"), partitions, reporter.Progress)
+		leftGrouped, err = partitionCSVWithSidecars(ctx, leftSource, leftPath, parser.NewRowFilter(leftCfg.Filter), leftKeyCol, filepath.Join(dir, "left"), partitions, reporter.Progress)
 		if err != nil {
 			return fmt.Errorf("partition left source: %w", err)
 		}
 		leftRows = leftGrouped.count
 		leftParts = leftGrouped
-		rightGrouped, err = partitionCSVWithSidecars(ctx, rightPath, rightKeyCol, filepath.Join(dir, "right"), partitions, func(rows int) {
+		rightGrouped, err = partitionCSVWithSidecars(ctx, rightSource, rightPath, parser.NewRowFilter(rightCfg.Filter), rightKeyCol, filepath.Join(dir, "right"), partitions, func(rows int) {
 			reporter.Progress(leftRows + rows)
 		})
 		if err != nil {
@@ -128,12 +129,12 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 		rightRows = rightGrouped.count
 		rightParts = rightGrouped
 	} else {
-		leftParts, leftDuplicateParts, err = partitionCSVWithDuplicateSpill(ctx, leftPath, leftKeyCol, duplicateSpillColumn(leftCfg), filepath.Join(dir, "left"), partitions, reporter.Progress)
+		leftParts, leftDuplicateParts, err = partitionCSVWithDuplicateSpill(ctx, leftSource, leftPath, parser.NewRowFilter(leftCfg.Filter), leftKeyCol, duplicateSpillColumn(leftCfg), filepath.Join(dir, "left"), partitions, reporter.Progress)
 		if err != nil {
 			return fmt.Errorf("partition left source: %w", err)
 		}
 		leftRows = leftParts.count
-		rightParts, rightDuplicateParts, err = partitionCSVWithDuplicateSpill(ctx, rightPath, rightKeyCol, duplicateSpillColumn(rightCfg), filepath.Join(dir, "right"), partitions, func(rows int) {
+		rightParts, rightDuplicateParts, err = partitionCSVWithDuplicateSpill(ctx, rightSource, rightPath, parser.NewRowFilter(rightCfg.Filter), rightKeyCol, duplicateSpillColumn(rightCfg), filepath.Join(dir, "right"), partitions, func(rows int) {
 			reporter.Progress(leftRows + rows)
 		})
 		if err != nil {

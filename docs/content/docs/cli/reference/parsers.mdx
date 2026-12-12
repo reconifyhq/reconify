@@ -34,6 +34,7 @@ Legacy `.xls` files are not supported.
 | `name_col` | no | Description, merchant, or account name column/key. |
 | `ref_col` | no | Reference, transaction ID, or order ID column/key. |
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
+| `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
 
 ## Date layouts
@@ -62,6 +63,32 @@ multiplier: 1
 ```
 
 `123456` stays `123456`.
+
+## Row filters
+
+A general-ledger export holds every account, but a bank reconciliation needs only the bank account's lines. `filter` keeps the rows that satisfy **every** condition and drops the rest before normalization:
+
+```yaml
+filter:
+  - column: Compte
+    equals: "512000"
+  # or: in: ["512000", "512100"]
+  # or: prefix: "512"
+```
+
+| Operator | Keeps rows whose value |
+|---|---|
+| `equals` | is exactly the string. |
+| `in` | is one of the listed strings. |
+| `prefix` | starts with the string. |
+
+Each condition names one `column` and exactly one operator. Values are compared after trimming surrounding whitespace and are case-sensitive. Quote values with leading zeros (`"0512"`) so YAML keeps them as written.
+
+Excluded rows are not parsed, so they cannot cause parse errors, and they do not appear in results. Transaction IDs keep counting every data row, so an ID points at the same line of the file whether or not a filter is set. A filter column missing from the header is an error; in JSON and NDJSON, a missing key is an empty value.
+
+When any source in a run has a filter, the result summary reports `inputs`, one entry per source with `rows_read`, `rows_kept`, and `rows_filtered`. `config check-source` reports the rows excluded from its sample. To find a filter value, run `reconify inspect`: categorical columns list their `value_counts`.
+
+Filters behave identically for CSV, JSON, NDJSON, and XLSX inputs, and in every index backend, including partitioned runs.
 
 ## Split debit and credit columns
 

@@ -4,6 +4,7 @@ package output
 import (
 	"fmt"
 	"io"
+	"strings"
 	"text/tabwriter"
 
 	. "github.com/reconifyhq/reconify/engine/domain"
@@ -132,9 +133,24 @@ func (t *tableWriter) WriteSummary(s Summary) error {
 	t.rows = append(t.rows, tableRow{
 		typ: "summary",
 		note: fmt.Sprintf("matched=%d unmatched_left=%d unmatched_right=%d rate=%.1f%% reconciled_rate=%.1f%%",
-			s.MatchedCount, s.UnmatchedLeft, s.UnmatchedRight, s.MatchRatePct, s.ReconciledRatePct),
+			s.MatchedCount, s.UnmatchedLeft, s.UnmatchedRight, s.MatchRatePct, s.ReconciledRatePct) + filteredNote(s.Inputs),
 	})
 	return nil
+}
+
+// filteredNote lists sources whose filter excluded rows, e.g.
+// " filtered=ledger:150/300".
+func filteredNote(inputs []InputSummary) string {
+	var parts []string
+	for _, input := range inputs {
+		if input.RowsFiltered > 0 {
+			parts = append(parts, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsFiltered, input.RowsRead))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " filtered=" + strings.Join(parts, ",")
 }
 
 func (t *tableWriter) WriteFinancialEffectMatch(f FinancialEffectFinding) error {
