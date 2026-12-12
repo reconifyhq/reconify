@@ -91,6 +91,10 @@
         "date": "2024-01-22T00:00:00Z",
         "group_key": "REF-4003",
         "id": "ledger-3",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 4
+        },
         "name": "Supplier payment",
         "raw": {
           "amount": "45.00",
@@ -110,6 +114,10 @@
         "currency": "USD",
         "date": "2024-01-30T00:00:00Z",
         "id": "bank-5",
+        "location": {
+          "file": "inputs/bank_export_jan.csv",
+          "row": 6
+        },
         "name": "Unidentified debit",
         "reference": "REF-4099",
         "source": "bank"
@@ -126,6 +134,10 @@
           "date": "2024-01-29T00:00:00Z",
           "group_key": "REF-4006",
           "id": "ledger-5",
+          "location": {
+            "file": "inputs/ledger.csv",
+            "row": 6
+          },
           "name": "Supplier payment",
           "raw": {
             "amount": "99.00",
@@ -153,6 +165,10 @@
           "currency": "USD",
           "date": "2024-01-29T00:00:00Z",
           "id": "bank-4",
+          "location": {
+            "file": "inputs/bank_export_jan.csv",
+            "row": 5
+          },
           "name": "Outgoing payment",
           "reference": "REF-4006",
           "source": "bank"

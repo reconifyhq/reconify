@@ -45,7 +45,11 @@
           "description": "Consulting retainer",
           "reference": "INV-9001"
         },
-        "group_key": "INV-9001"
+        "group_key": "INV-9001",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "EUR",
         "reference": "INV-9001",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -85,7 +93,11 @@
           "description": "Office supplies",
           "reference": "INV-9002"
         },
-        "group_key": "INV-9002"
+        "group_key": "INV-9002",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "right-2",
@@ -94,7 +106,11 @@
         "currency": "EUR",
         "reference": "INV-9002",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -125,7 +141,11 @@
           "description": "Equipment lease",
           "reference": "INV-9003"
         },
-        "group_key": "INV-9003"
+        "group_key": "INV-9003",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 4
+        }
       },
       "right": {
         "id": "right-3",
@@ -134,7 +154,11 @@
         "currency": "EUR",
         "reference": "INV-9003",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 4
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -165,7 +189,11 @@
           "description": "Software subscription",
           "reference": "INV-9004"
         },
-        "group_key": "INV-9004"
+        "group_key": "INV-9004",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 5
+        }
       },
       "right": {
         "id": "right-4",
@@ -174,7 +202,11 @@
         "currency": "EUR",
         "reference": "INV-9004",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 5
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -205,7 +237,11 @@
           "description": "Hardware order",
           "reference": "INV-9008"
         },
-        "group_key": "INV-9008"
+        "group_key": "INV-9008",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 9
+        }
       },
       "right": {
         "id": "right-8",
@@ -214,7 +250,11 @@
         "currency": "EUR",
         "reference": "INV-9008",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 9
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -246,7 +286,11 @@
         "description": "Courier fees",
         "reference": "INV-9006"
       },
-      "group_key": "INV-9006"
+      "group_key": "INV-9006",
+      "location": {
+        "file": "inputs/left.csv",
+        "row": 7
+      }
     }
   ],
   "unmatched_right": [
@@ -257,7 +301,11 @@
       "currency": "EUR",
       "reference": "REF-7731",
       "name": "Unidentified credit",
-      "source": "right"
+      "source": "right",
+      "location": {
+        "file": "inputs/right.csv",
+        "row": 7
+      }
     }
   ],
   "amount_diff": [
@@ -277,7 +325,11 @@
           "description": "Training workshop",
           "reference": "INV-9005"
         },
-        "group_key": "INV-9005"
+        "group_key": "INV-9005",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 6
+        }
       },
       "right": {
         "id": "right-5",
@@ -286,7 +338,11 @@
         "currency": "EUR",
         "reference": "INV-9005",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 6
+        }
       },
       "diff_minor": 5400,
       "match": {
@@ -319,7 +375,11 @@
           "description": "Maintenance contract",
           "reference": "INV-9007"
         },
-        "group_key": "INV-9007"
+        "group_key": "INV-9007",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 8
+        }
       },
       "right": {
         "id": "right-7",
@@ -328,7 +388,11 @@
         "currency": "EUR",
         "reference": "INV-9007",
         "name": "SEPA credit transfer",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 8
+        }
       },
       "days_diff": 6,
       "match": {

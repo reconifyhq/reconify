@@ -21,6 +21,7 @@ import (
 // input in memory.
 type partitionedDuplicateDisposition struct {
 	source             string
+	input              string
 	cfg                config.ParserCfg
 	policy             config.DuplicatePolicy
 	sortedData         []string
@@ -109,6 +110,7 @@ func buildPartitionedDuplicateDisposition(
 	}
 	d := &partitionedDuplicateDisposition{
 		source: source,
+		input:  groupParts.input,
 		cfg:    cfg,
 		policy: policy,
 	}
@@ -138,7 +140,7 @@ func buildPartitionedDuplicateDisposition(
 
 	if policy == config.DuplicatePolicyFlag {
 		for i := range d.sortedData {
-			err := scanSortedDuplicateGroups(ctx, source, d.sortedData[i], d.sortedRows[i], cfg, func(group DuplicateGroup) error {
+			err := scanSortedDuplicateGroups(ctx, source, d.input, d.sortedData[i], d.sortedRows[i], cfg, func(group DuplicateGroup) error {
 				if len(group.Transactions) < 2 {
 					return nil
 				}
@@ -183,7 +185,7 @@ func buildPartitionedDuplicateDisposition(
 	}
 	for i := range d.sortedData {
 		latest := policy == config.DuplicatePolicyLatest
-		if err := scanSortedDuplicateRepresentatives(ctx, source, d.sortedData[i], d.sortedRows[i], cfg, latest, func(tx Transaction, originalRow int) error {
+		if err := scanSortedDuplicateRepresentatives(ctx, source, d.input, d.sortedData[i], d.sortedRows[i], cfg, latest, func(tx Transaction, originalRow int) error {
 			part := hashPartition(partitionedKey(tx, selector), partitions)
 			_, err := writers[part].WriteString(strconv.Itoa(originalRow) + "\n")
 			return err
@@ -209,7 +211,7 @@ func (d *partitionedDuplicateDisposition) Emit(w ResultWriter, ctx context.Conte
 		return nil
 	}
 	for i := range d.sortedData {
-		if err := scanSortedDuplicateGroups(ctx, d.source, d.sortedData[i], d.sortedRows[i], d.cfg, func(group DuplicateGroup) error {
+		if err := scanSortedDuplicateGroups(ctx, d.source, d.input, d.sortedData[i], d.sortedRows[i], d.cfg, func(group DuplicateGroup) error {
 			if len(group.Transactions) < 2 {
 				return nil
 			}
@@ -234,7 +236,7 @@ func (d *partitionedDuplicateDisposition) Representatives(partition int) (map[in
 	}
 	set := make(map[int]struct{}, len(rows))
 	for _, row := range rows {
-		set[row] = struct{}{}
+		set[row.Row] = struct{}{}
 	}
 	return set, nil
 }
@@ -256,7 +258,7 @@ func (d *partitionedDuplicateDisposition) Cleanup() {
 
 // scanSortedDuplicateGroups parses one group-key-sorted spill file and retains
 // only the current group, which is required to emit a DuplicateGroup.
-func scanSortedDuplicateGroups(ctx context.Context, source, dataPath, rowsPath string, cfg config.ParserCfg, fn func(DuplicateGroup) error) error {
+func scanSortedDuplicateGroups(ctx context.Context, source, input, dataPath, rowsPath string, cfg config.ParserCfg, fn func(DuplicateGroup) error) error {
 	var currentKey string
 	var current []Transaction
 	flush := func() error {
@@ -271,7 +273,7 @@ func scanSortedDuplicateGroups(ctx context.Context, source, dataPath, rowsPath s
 		current = current[:0]
 		return nil
 	}
-	if err := scanSortedDuplicateRows(ctx, source, dataPath, rowsPath, cfg, func(tx Transaction, _ int) error {
+	if err := scanSortedDuplicateRows(ctx, source, input, dataPath, rowsPath, cfg, func(tx Transaction, _ int) error {
 		if tx.GroupKey != currentKey {
 			if err := flush(); err != nil {
 				return err
@@ -288,7 +290,7 @@ func scanSortedDuplicateGroups(ctx context.Context, source, dataPath, rowsPath s
 	return flush()
 }
 
-func scanSortedDuplicateRepresentatives(ctx context.Context, source, dataPath, rowsPath string, cfg config.ParserCfg, latest bool, fn func(Transaction, int) error) error {
+func scanSortedDuplicateRepresentatives(ctx context.Context, source, input, dataPath, rowsPath string, cfg config.ParserCfg, latest bool, fn func(Transaction, int) error) error {
 	var currentKey string
 	var representative Transaction
 	var representativeRow int
@@ -299,7 +301,7 @@ func scanSortedDuplicateRepresentatives(ctx context.Context, source, dataPath, r
 		}
 		return fn(representative, representativeRow)
 	}
-	if err := scanSortedDuplicateRows(ctx, source, dataPath, rowsPath, cfg, func(tx Transaction, originalRow int) error {
+	if err := scanSortedDuplicateRows(ctx, source, input, dataPath, rowsPath, cfg, func(tx Transaction, originalRow int) error {
 		if tx.GroupKey != currentKey {
 			if err := flush(); err != nil {
 				return err
@@ -322,7 +324,7 @@ func scanSortedDuplicateRepresentatives(ctx context.Context, source, dataPath, r
 	return flush()
 }
 
-func scanSortedDuplicateRows(ctx context.Context, source, dataPath, rowsPath string, cfg config.ParserCfg, fn func(Transaction, int) error) error {
+func scanSortedDuplicateRows(ctx context.Context, source, input, dataPath, rowsPath string, cfg config.ParserCfg, fn func(Transaction, int) error) error {
 	rowsFile, err := os.Open(rowsPath) // #nosec G304 -- path is generated inside the private spill directory.
 	if err != nil {
 		return err
@@ -339,12 +341,12 @@ func scanSortedDuplicateRows(ctx context.Context, source, dataPath, rowsPath str
 			}
 			return fmt.Errorf("duplicate spill row sidecar ended before data rows")
 		}
-		originalRow, parseErr := strconv.Atoi(strings.TrimSpace(scanner.Text()))
-		if parseErr != nil || originalRow <= 0 {
-			return fmt.Errorf("invalid duplicate spill row number %q", scanner.Text())
+		originalRow, parseErr := parsePartitionRow(scanner.Text())
+		if parseErr != nil {
+			return parseErr
 		}
-		tx.ID = fmt.Sprintf("%s-%d", source, originalRow)
-		return fn(tx, originalRow)
+		originalRow.restore(&tx, source, input)
+		return fn(tx, originalRow.Row)
 	})
 	if err != nil {
 		return err

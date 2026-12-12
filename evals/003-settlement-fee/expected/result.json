@@ -45,7 +45,11 @@
           "description": "Sale",
           "reference": "PAY-003"
         },
-        "group_key": "PAY-003"
+        "group_key": "PAY-003",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "PAY-003",
         "name": "Settlement less fee",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -89,7 +97,11 @@
           "description": "Sale",
           "reference": "PAY-903"
         },
-        "group_key": "PAY-903"
+        "group_key": "PAY-903",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "right-2",
@@ -98,7 +110,11 @@
         "currency": "USD",
         "reference": "PAY-903",
         "name": "Settlement short",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        }
       },
       "diff_minor": 500,
       "match": {

@@ -45,7 +45,11 @@
           "description": "Supplier payment",
           "reference": "REF-4001"
         },
-        "group_key": "REF-4001"
+        "group_key": "REF-4001",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "bank-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "REF-4001",
         "name": "Outgoing payment",
-        "source": "bank"
+        "source": "bank",
+        "location": {
+          "file": "inputs/bank_export_jan.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -85,7 +93,11 @@
           "description": "Supplier payment",
           "reference": "REF-4002"
         },
-        "group_key": "REF-4002"
+        "group_key": "REF-4002",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "bank-2",
@@ -94,7 +106,11 @@
         "currency": "USD",
         "reference": "REF-4002",
         "name": "Outgoing payment",
-        "source": "bank"
+        "source": "bank",
+        "location": {
+          "file": "inputs/bank_export_jan.csv",
+          "row": 3
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -125,7 +141,11 @@
           "description": "Supplier payment",
           "reference": "REF-4004"
         },
-        "group_key": "REF-4004"
+        "group_key": "REF-4004",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 5
+        }
       },
       "right": {
         "id": "bank-3",
@@ -134,7 +154,11 @@
         "currency": "USD",
         "reference": "REF-4004",
         "name": "Outgoing payment",
-        "source": "bank"
+        "source": "bank",
+        "location": {
+          "file": "inputs/bank_export_jan.csv",
+          "row": 4
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -166,7 +190,11 @@
         "description": "Supplier payment",
         "reference": "REF-4003"
       },
-      "group_key": "REF-4003"
+      "group_key": "REF-4003",
+      "location": {
+        "file": "inputs/ledger.csv",
+        "row": 4
+      }
     }
   ],
   "unmatched_right": [
@@ -177,7 +205,11 @@
       "currency": "USD",
       "reference": "REF-4099",
       "name": "Unidentified debit",
-      "source": "bank"
+      "source": "bank",
+      "location": {
+        "file": "inputs/bank_export_jan.csv",
+        "row": 6
+      }
     }
   ],
   "amount_diff": [
@@ -197,7 +229,11 @@
           "description": "Supplier payment",
           "reference": "REF-4006"
         },
-        "group_key": "REF-4006"
+        "group_key": "REF-4006",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 6
+        }
       },
       "right": {
         "id": "bank-4",
@@ -206,7 +242,11 @@
         "currency": "USD",
         "reference": "REF-4006",
         "name": "Outgoing payment",
-        "source": "bank"
+        "source": "bank",
+        "location": {
+          "file": "inputs/bank_export_jan.csv",
+          "row": 5
+        }
       },
       "diff_minor": 900,
       "match": {

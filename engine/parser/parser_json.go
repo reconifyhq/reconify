@@ -42,6 +42,7 @@ func parseJSONEach(
 	dec := json.NewDecoder(br)
 	dec.UseNumber()
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer.locationFile = LocationFile(ctx, filePath)
 	filter := NewRowFilter(cfg.Filter)
 	rowNum, kept := 0, 0
 	// decodeRow decodes the next object and applies the exact limit checks.

@@ -91,6 +91,10 @@
         "date": "2024-01-04T00:00:00Z",
         "group_key": "TX-2401-0018",
         "id": "left-18",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 19
+        },
         "name": "Wingtip Gifts sale",
         "raw": {
           "amount": "1680.80",
@@ -111,6 +115,10 @@
         "date": "2024-01-20T00:00:00Z",
         "group_key": "TX-2401-0089",
         "id": "left-89",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 90
+        },
         "name": "Tailspin Toys sale",
         "raw": {
           "amount": "1615.66",
@@ -130,6 +138,10 @@
         "currency": "USD",
         "date": "2024-01-19T00:00:00Z",
         "id": "right-83",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 84
+        },
         "name": "Unidentified card settlement",
         "reference": "TX-2401-0999",
         "source": "right"
@@ -146,6 +158,10 @@
           "date": "2024-01-09T00:00:00Z",
           "group_key": "TX-2401-0042",
           "id": "left-42",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 43
+          },
           "name": "Contoso Retail sale",
           "raw": {
             "amount": "1006.45",
@@ -173,6 +189,10 @@
           "currency": "USD",
           "date": "2024-01-11T00:00:00Z",
           "id": "right-43",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 44
+          },
           "name": "Contoso Retail sale settlement",
           "reference": "TX-2401-0042",
           "source": "right"
@@ -190,6 +210,10 @@
           "date": "2024-01-22T00:00:00Z",
           "group_key": "TX-2401-0104",
           "id": "left-104",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 105
+          },
           "name": "Wingtip Gifts sale",
           "raw": {
             "amount": "1454.27",
@@ -217,6 +241,10 @@
           "currency": "USD",
           "date": "2024-01-24T00:00:00Z",
           "id": "right-105",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 106
+          },
           "name": "Wingtip Gifts sale settlement",
           "reference": "TX-2401-0104",
           "source": "right"
@@ -234,6 +262,10 @@
           "date": "2024-01-07T00:00:00Z",
           "group_key": "TX-2401-0030",
           "id": "left-30",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 31
+          },
           "name": "Adventure Works sale",
           "raw": {
             "amount": "493.50",
@@ -261,6 +293,10 @@
           "currency": "USD",
           "date": "2024-01-13T00:00:00Z",
           "id": "right-52",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 53
+          },
           "name": "Adventure Works sale settlement",
           "reference": "TX-2401-0030",
           "source": "right"
@@ -278,6 +314,10 @@
           "date": "2024-01-17T00:00:00Z",
           "group_key": "TX-2401-0075",
           "id": "left-75",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 76
+          },
           "name": "Litware Foods sale",
           "raw": {
             "amount": "938.40",
@@ -305,6 +345,10 @@
           "currency": "USD",
           "date": "2024-01-26T00:00:00Z",
           "id": "right-115",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 116
+          },
           "name": "Litware Foods sale settlement",
           "reference": "TX-2401-0075",
           "source": "right"

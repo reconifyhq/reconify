@@ -67,6 +67,7 @@ func parseDelimitedEach(
 	}
 
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer.locationFile = LocationFile(ctx, filePath)
 	filter, err := NewRowFilter(cfg.Filter).BindHeaders(headers)
 	if err != nil {
 		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
@@ -96,6 +97,9 @@ func parseDelimitedEach(
 		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
 		if err != nil {
 			return err
+		}
+		if line := in.Line(); line != tx.Location.Row {
+			tx.Location.Line = line
 		}
 		if err := fn(tx, rowNum); err != nil {
 			return err

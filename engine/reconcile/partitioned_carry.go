@@ -184,17 +184,17 @@ func filterPartitionByManifest(ctx context.Context, source, dataPath, rowsPath, 
 			}
 			return 0, fmt.Errorf("partition row sidecar ended before data rows")
 		}
-		row, parseErr := strconv.Atoi(strings.TrimSpace(rowScanner.Text()))
-		if parseErr != nil || row <= 0 {
-			return 0, fmt.Errorf("invalid partition row number %q", rowScanner.Text())
+		row, parseErr := parsePartitionRow(rowScanner.Text())
+		if parseErr != nil {
+			return 0, parseErr
 		}
-		if _, keep := manifest[strconv.Itoa(row)]; !keep {
+		if _, keep := manifest[strconv.Itoa(row.Row)]; !keep {
 			continue
 		}
 		if err := w.Write(record); err != nil {
 			return 0, err
 		}
-		if _, err := rowWriter.WriteString(strconv.Itoa(row) + "\n"); err != nil {
+		if err := row.write(rowWriter); err != nil {
 			return 0, err
 		}
 		count++
@@ -254,7 +254,7 @@ func emitPartitionedLeft(ctx context.Context, source string, cfg config.ParserCf
 			if rowIndex >= len(rows) {
 				return fmt.Errorf("partition row sidecar ended before parsed rows")
 			}
-			tx.ID = fmt.Sprintf("%s-%d", source, rows[rowIndex])
+			rows[rowIndex].restore(&tx, source, parts.input)
 			rowIndex++
 			count++
 			amount += tx.Amount

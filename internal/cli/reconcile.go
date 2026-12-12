@@ -181,17 +181,23 @@ Formats:
 				return configErrf("pair %q has no right or rights configured", pairName)
 			}
 			// Resolve left file path: explicit flag overrides the glob pattern.
+			// locationNames maps each opened path to the file name reported in
+			// row locations: as passed on the command line, or relative to the
+			// config directory when resolved from file_pattern.
+			locationNames := make(map[string]string, len(counterparts)+1)
 			var leftPath string
 			if autoMode {
 				leftPath, err = filepath.Abs(args[0])
 				if err != nil {
 					return fmt.Errorf("resolve left input: %w", err)
 				}
+				locationNames[leftPath] = args[0]
 			} else {
 				leftPath, err = resolveFile(leftFile, leftSrc.FilePattern, configDir)
 				if err != nil {
 					return configErrf("left source: %v", err)
 				}
+				locationNames[leftPath] = configuredLocation(leftFile, leftPath, configDir)
 			}
 			rightPaths := make(map[string]string, len(counterparts))
 			for _, name := range counterparts {
@@ -202,6 +208,7 @@ Formats:
 				var path string
 				if autoMode {
 					path, err = filepath.Abs(args[1])
+					locationNames[path] = args[1]
 				} else {
 					explicitRight := ""
 					if len(counterparts) == 1 {
@@ -210,12 +217,16 @@ Formats:
 						return configErr("--right-file is not supported with multiple counterparts (rights); each counterpart resolves its file via its own source's file_pattern")
 					}
 					path, err = resolveFile(explicitRight, src.FilePattern, configDir)
+					if err == nil {
+						locationNames[path] = configuredLocation(explicitRight, path, configDir)
+					}
 				}
 				if err != nil {
 					return fmt.Errorf("resolve right input: %w", err)
 				}
 				rightPaths[name] = path
 			}
+			ctx = parser.WithLocationNames(ctx, locationNames)
 			if progressOut != "" {
 				inputs := []string{leftPath}
 				if cfgAbs != "" {

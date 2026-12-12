@@ -45,7 +45,11 @@
           "description": "Sale",
           "reference": "PAY-004"
         },
-        "group_key": "PAY-004"
+        "group_key": "PAY-004",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "PAY-004",
         "name": "Settled",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -90,7 +98,11 @@
           "description": "Sale",
           "reference": "PAY-904"
         },
-        "group_key": "PAY-904"
+        "group_key": "PAY-904",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "right-2",
@@ -99,7 +111,11 @@
         "currency": "USD",
         "reference": "PAY-904",
         "name": "Settled late",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        }
       },
       "days_diff": 10,
       "match": {

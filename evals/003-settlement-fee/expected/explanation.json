@@ -94,6 +94,10 @@
           "date": "2024-01-01T00:00:00Z",
           "group_key": "PAY-903",
           "id": "left-2",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 3
+          },
           "name": "Sale",
           "raw": {
             "amount": "100.00",
@@ -121,6 +125,10 @@
           "currency": "USD",
           "date": "2024-01-01T00:00:00Z",
           "id": "right-2",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 3
+          },
           "name": "Settlement short",
           "reference": "PAY-903",
           "source": "right"

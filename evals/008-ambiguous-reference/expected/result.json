@@ -45,7 +45,11 @@
           "description": "ACME CORP INVOICE 008",
           "reference": "INV-008"
         },
-        "group_key": "INV-008"
+        "group_key": "INV-008",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "",
         "name": "ACME CORP INVOICE 008 PORTAL",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "name_tokens_one_to_one",

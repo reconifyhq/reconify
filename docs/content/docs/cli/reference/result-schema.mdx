@@ -43,6 +43,35 @@ type Result struct {
 `BySource` is populated for ordered multi-counterpart (`rights`) runs and is
 omitted for ordinary single-counterpart runs.
 
+## Where each row came from
+
+Every transaction in every event carries a `location` that points at the row
+in the original input, so a reviewer can open the file there:
+
+```json
+{
+  "id": "ledger-41",
+  "amount": 125000,
+  "source": "ledger",
+  "location": {"file": "data/ledger.xlsx", "sheet": "May", "row": 43}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `file` | The input as configured: a `file_pattern` match relative to the config directory, or the path passed with `--left-file`, `--right-file`, or `--auto`. |
+| `sheet` | Worksheet name, for XLSX inputs only. |
+| `row` | 1-based physical row. For CSV and XLSX the header is row 1, so the first data row is row 2. For JSON and NDJSON it is the object's 1-based position. |
+| `line` | CSV only: the line where the record starts, present when it differs from `row` because a quoted field spans lines or a blank line was skipped. |
+
+Rows excluded by a `filter` still count, so `row` (or `line`, when present)
+points at the record in the unfiltered file. The memory, disk, and partitioned backends report identical
+locations. The partitioned backend restores them from its spill sidecars.
+Transaction `id` values are unchanged and stay opaque; use `location` to find a
+row instead of parsing the ID. The `csv` output format adds the same fields as
+`left_file`, `left_sheet`, `left_row`, `left_line` and the matching `right_*`
+columns after the existing columns.
+
 ## How each match was made
 
 Every matched, amount-difference, and timing-difference pair, whether one-to-one,

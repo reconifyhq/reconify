@@ -15,9 +15,11 @@ import (
 // Domain aliases.
 type Transaction = domain.Transaction
 type FinancialCheck = domain.FinancialCheck
+type Location = domain.Location
 type FinancialEffectFinding = domain.FinancialEffectFinding
 type SettlementFinding = domain.SettlementFinding
 type MatchedPair = domain.MatchedPair
+type MatchInfo = domain.MatchInfo
 type AmountDiffPair = domain.AmountDiffPair
 type TimingDiffPair = domain.TimingDiffPair
 type GroupedMatchedPair = domain.GroupedMatchedPair

@@ -12,7 +12,6 @@ import (
 	"io"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
@@ -22,6 +21,7 @@ import (
 type groupedSortRecord struct {
 	Key    string
 	Row    int
+	Line   int
 	Fields []string
 }
 
@@ -104,9 +104,9 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 			}
 			return "", "", errors.New("partition row sidecar ended before data rows")
 		}
-		row, parseErr := strconv.Atoi(strings.TrimSpace(scanner.Text()))
-		if parseErr != nil || row <= 0 {
-			return "", "", fmt.Errorf("invalid partition row number %q", scanner.Text())
+		row, parseErr := parsePartitionRow(scanner.Text())
+		if parseErr != nil {
+			return "", "", parseErr
 		}
 		key := ""
 		if keyIdx < len(record) {
@@ -114,7 +114,8 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 		}
 		chunk = append(chunk, groupedSortRecord{
 			Key:    key,
-			Row:    row,
+			Row:    row.Row,
+			Line:   row.Line,
 			Fields: append([]string(nil), record...),
 		})
 		if len(chunk) >= groupedSortChunkRows {
@@ -176,10 +177,7 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 		if err := csvOut.Write(cursor.current.Fields); err != nil {
 			return "", "", err
 		}
-		if _, err := rowWriter.WriteString(strconv.Itoa(cursor.current.Row)); err != nil {
-			return "", "", err
-		}
-		if err := rowWriter.WriteByte('\n'); err != nil {
+		if err := (partitionRow{Row: cursor.current.Row, Line: cursor.current.Line}).write(rowWriter); err != nil {
 			return "", "", err
 		}
 		if err := cursor.advance(); err != nil {
@@ -303,7 +301,7 @@ type partitionTransactionStream struct {
 	done   <-chan struct{}
 }
 
-func newPartitionTransactionStream(ctx context.Context, source, dataPath, rowPath string, cfg config.ParserCfg) (*partitionTransactionStream, error) {
+func newPartitionTransactionStream(ctx context.Context, source, input, dataPath, rowPath string, cfg config.ParserCfg) (*partitionTransactionStream, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
 	items := make(chan transactionStreamItem)
 	done := make(chan struct{})
@@ -331,11 +329,11 @@ func newPartitionTransactionStream(ctx context.Context, source, dataPath, rowPat
 				}
 				return errors.New("partition row sidecar ended before parsed rows")
 			}
-			row, rowErr := strconv.Atoi(strings.TrimSpace(scanner.Text()))
-			if rowErr != nil || row <= 0 {
-				return fmt.Errorf("invalid partition row number %q", scanner.Text())
+			row, rowErr := parsePartitionRow(scanner.Text())
+			if rowErr != nil {
+				return rowErr
 			}
-			tx.ID = fmt.Sprintf("%s-%d", source, row)
+			row.restore(&tx, source, input)
 			select {
 			case items <- transactionStreamItem{tx: tx}:
 				return nil
@@ -421,6 +419,7 @@ func (g *partitionTransactionGroups) next(ctx context.Context) (string, []Transa
 func reconcileGroupedPartition(
 	ctx context.Context,
 	pairName, leftSource, rightSource string,
+	leftInput, rightInput string,
 	leftData, leftRows, rightData, rightRows string,
 	leftCfg, rightCfg config.ParserCfg,
 	pair config.Pair,
@@ -430,11 +429,11 @@ func reconcileGroupedPartition(
 	if err != nil {
 		return err
 	}
-	leftStream, err := newPartitionTransactionStream(ctx, leftSource, leftData, leftRows, leftCfg)
+	leftStream, err := newPartitionTransactionStream(ctx, leftSource, leftInput, leftData, leftRows, leftCfg)
 	if err != nil {
 		return fmt.Errorf("open left grouped partition: %w", err)
 	}
-	rightStream, err := newPartitionTransactionStream(ctx, rightSource, rightData, rightRows, rightCfg)
+	rightStream, err := newPartitionTransactionStream(ctx, rightSource, rightInput, rightData, rightRows, rightCfg)
 	if err != nil {
 		leftStream.close()
 		return fmt.Errorf("open right grouped partition: %w", err)

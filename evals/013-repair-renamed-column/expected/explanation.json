@@ -91,6 +91,10 @@
         "date": "2024-03-11T00:00:00Z",
         "group_key": "PAY-3006",
         "id": "ledger-6",
+        "location": {
+          "file": "inputs/ledger.csv",
+          "row": 7
+        },
         "name": "Card sale",
         "raw": {
           "amount": "60.00",
@@ -110,6 +114,10 @@
         "currency": "GBP",
         "date": "2024-03-12T00:00:00Z",
         "id": "bank-6",
+        "location": {
+          "file": "inputs/bank.csv",
+          "row": 7
+        },
         "name": "Unidentified credit",
         "reference": "PAY-9999",
         "source": "bank"
@@ -126,6 +134,10 @@
           "date": "2024-03-06T00:00:00Z",
           "group_key": "PAY-3004",
           "id": "ledger-4",
+          "location": {
+            "file": "inputs/ledger.csv",
+            "row": 5
+          },
           "name": "Card sale",
           "raw": {
             "amount": "750.00",
@@ -153,6 +165,10 @@
           "currency": "GBP",
           "date": "2024-03-06T00:00:00Z",
           "id": "bank-4",
+          "location": {
+            "file": "inputs/bank.csv",
+            "row": 5
+          },
           "name": "Card settlement less fee",
           "reference": "PAY-3004",
           "source": "bank"
@@ -170,6 +186,10 @@
           "date": "2024-03-07T00:00:00Z",
           "group_key": "PAY-3005",
           "id": "ledger-5",
+          "location": {
+            "file": "inputs/ledger.csv",
+            "row": 6
+          },
           "name": "Card sale",
           "raw": {
             "amount": "320.00",
@@ -197,6 +217,10 @@
           "currency": "GBP",
           "date": "2024-03-14T00:00:00Z",
           "id": "bank-5",
+          "location": {
+            "file": "inputs/bank.csv",
+            "row": 6
+          },
           "name": "Card settlement",
           "reference": "PAY-3005",
           "source": "bank"

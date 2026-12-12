@@ -90,6 +90,10 @@
         "currency": "USD",
         "date": "2024-04-03T00:00:00Z",
         "id": "right-2",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        },
         "name": "Customer payment",
         "reference": "INV-5001",
         "source": "right"
@@ -106,6 +110,10 @@
           "date": "2024-04-02T00:00:00Z",
           "group_key": "INV-5001",
           "id": "left-1",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 2
+          },
           "name": "Invoice",
           "raw": {
             "amount": "100.00",
@@ -133,6 +141,10 @@
           "currency": "USD",
           "date": "2024-04-02T00:00:00Z",
           "id": "right-1",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 2
+          },
           "name": "Customer payment",
           "reference": "INV-5001",
           "source": "right"
@@ -151,6 +163,10 @@
             "date": "2024-04-02T00:00:00Z",
             "group_key": "INV-5001",
             "id": "right-1",
+            "location": {
+              "file": "inputs/right.csv",
+              "row": 2
+            },
             "name": "Customer payment",
             "raw": {
               "amount": "60.00",
@@ -168,6 +184,10 @@
             "date": "2024-04-03T00:00:00Z",
             "group_key": "INV-5001",
             "id": "right-2",
+            "location": {
+              "file": "inputs/right.csv",
+              "row": 3
+            },
             "name": "Customer payment",
             "raw": {
               "amount": "40.00",

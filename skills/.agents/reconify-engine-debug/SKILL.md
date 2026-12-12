@@ -28,7 +28,8 @@ reconify explain RESULT > explanation.json
 
 For NDJSON, inspect individual events as well as the final summary. Each paired event's `match`
 names the pass that made it, the keys both sides agree on, and the amount and date deltas; the
-explanation's `passes` counts outcomes per pass. This checkpoint is complete when
+explanation's `passes` counts outcomes per pass. Each transaction's `location` gives the file, sheet, and row to
+open when checking a row against its source. This checkpoint is complete when
 the unexpected counter is tied to concrete event rows and source names.
 
 ## 3. Trace symptom to cause

@@ -14,7 +14,6 @@ import (
 
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
@@ -390,7 +389,7 @@ func reconcilePartitionedCounterpartPass(
 ) (groupedPartitionFiles, Summary, error) {
 	partitions := len(leftParts.data)
 	nextPrefix := filepath.Join(spillDir, fmt.Sprintf("left-carry-%02d", passIndex))
-	next := groupedPartitionFiles{data: make([]string, partitions), rows: make([]string, partitions)}
+	next := groupedPartitionFiles{data: make([]string, partitions), rows: make([]string, partitions), input: leftParts.input}
 	var passSummary Summary
 	leftKey, rightKey, _, ok, reason := partitionKeyColumns(pair, leftCfg, rightCfg)
 	if !ok {
@@ -530,11 +529,11 @@ func (p partitionedCounterpartWorker) reconcileGrouped(workCtx context.Context, 
 	if err != nil {
 		return []string{sortedLeftData, sortedLeftRows}, err
 	}
-	err = reconcileGroupedPartition(workCtx, p.pairName, p.leftSource, p.rightSource, sortedLeftData, sortedLeftRows, sortedRightData, sortedRightRows, p.leftCfg, p.rightCfg, p.pair, w)
+	err = reconcileGroupedPartition(workCtx, p.pairName, p.leftSource, p.rightSource, p.leftParts.input, p.rightParts.input, sortedLeftData, sortedLeftRows, sortedRightData, sortedRightRows, p.leftCfg, p.rightCfg, p.pair, w)
 	return []string{sortedLeftData, sortedLeftRows, sortedRightData, sortedRightRows}, err
 }
 
-func (p partitionedCounterpartWorker) reconcileStreaming(workCtx context.Context, i int, leftRows, rightRows []int, w *partitionSummaryWriter) error {
+func (p partitionedCounterpartWorker) reconcileStreaming(workCtx context.Context, i int, leftRows, rightRows []partitionRow, w *partitionSummaryWriter) error {
 	leftRepresentatives, err := p.leftDisposition.Representatives(i)
 	if err != nil {
 		return err
@@ -549,6 +548,7 @@ func (p partitionedCounterpartWorker) reconcileStreaming(workCtx context.Context
 		p.options.MaxTokenBuffer, p.reporter, streamingDuplicateOptions{
 			rightRepresentativeRows: rightRepresentatives, leftRepresentativeRows: leftRepresentatives,
 			rightPartitionOriginalRows: rightRows, leftPartitionOriginalRows: leftRows,
+			rightPartitionInput: p.rightParts.input, leftPartitionInput: p.leftParts.input,
 		})
 	if closeErr := idx.Close(); runErr == nil {
 		runErr = closeErr
@@ -568,7 +568,7 @@ func removePartitionPassFiles(paths ...string) error {
 	return nil
 }
 
-func readPartitionRows(path string) ([]int, error) {
+func readPartitionRows(path string) ([]partitionRow, error) {
 	f, err := os.Open(path) // #nosec G304 -- path was created inside the private spill directory.
 	if err != nil {
 		return nil, err
@@ -576,11 +576,11 @@ func readPartitionRows(path string) ([]int, error) {
 	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 64<<10), 1<<20)
-	rows := make([]int, 0)
+	rows := make([]partitionRow, 0)
 	for scanner.Scan() {
-		row, err := strconv.Atoi(strings.TrimSpace(scanner.Text()))
-		if err != nil || row <= 0 {
-			return nil, fmt.Errorf("invalid partition row number %q", scanner.Text())
+		row, err := parsePartitionRow(scanner.Text())
+		if err != nil {
+			return nil, err
 		}
 		rows = append(rows, row)
 	}

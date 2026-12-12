@@ -53,7 +53,11 @@
             "description": "Order 1",
             "reference": "PO-006"
           },
-          "group_key": "Order 1"
+          "group_key": "Order 1",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 2
+          }
         },
         {
           "id": "left-2",
@@ -70,7 +74,11 @@
             "description": "Order 2",
             "reference": "PO-006"
           },
-          "group_key": "Order 2"
+          "group_key": "Order 2",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 3
+          }
         }
       ],
       "rights": [
@@ -89,7 +97,11 @@
             "description": "Payout part A",
             "reference": "PO-006"
           },
-          "group_key": "Payout part A"
+          "group_key": "Payout part A",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 2
+          }
         },
         {
           "id": "right-2",
@@ -106,7 +118,11 @@
             "description": "Payout part B",
             "reference": "PO-006"
           },
-          "group_key": "Payout part B"
+          "group_key": "Payout part B",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 3
+          }
         }
       ],
       "match": {

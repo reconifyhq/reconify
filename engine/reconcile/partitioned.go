@@ -180,7 +180,7 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 					if sortErr != nil {
 						err = sortErr
 					} else {
-						err = reconcileGroupedPartition(workCtx, pairName, leftSource, rightSource, leftData, leftRowsPath, rightData, rightRowsPath, leftCfg, rightCfg, pair, partWriter)
+						err = reconcileGroupedPartition(workCtx, pairName, leftSource, rightSource, leftGrouped.input, rightGrouped.input, leftData, leftRowsPath, rightData, rightRowsPath, leftCfg, rightCfg, pair, partWriter)
 					}
 				}
 				closeErr := chunk.close()
@@ -221,7 +221,7 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 				partWriter := &partitionSummaryWriter{ResultWriter: chunk}
 				leftOriginalRows, err := readPartitionRows(leftParts.rows[i])
 				if err == nil {
-					var rightOriginalRows []int
+					var rightOriginalRows []partitionRow
 					rightOriginalRows, err = readPartitionRows(rightParts.rows[i])
 					if err == nil {
 						var leftRepresentatives, rightRepresentatives map[int]struct{}
@@ -233,6 +233,7 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 								err = reconcileStreamingWithOptions(workCtx, pairName, leftSource, rightSource, leftParts.data[i], rightParts.data[i], partitionedPolicyConfig(leftCfg), partitionedPolicyConfig(rightCfg), pair, idx, partWriter, options.MaxTokenBuffer, reporter, streamingDuplicateOptions{
 									rightRepresentativeRows: rightRepresentatives, leftRepresentativeRows: leftRepresentatives,
 									rightPartitionOriginalRows: rightOriginalRows, leftPartitionOriginalRows: leftOriginalRows,
+									rightPartitionInput: rightParts.input, leftPartitionInput: leftParts.input,
 								})
 								closeErr := idx.Close()
 								if err == nil {

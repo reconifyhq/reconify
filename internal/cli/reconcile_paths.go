@@ -43,6 +43,15 @@ func resolveFile(explicit, pattern, configDir string) (string, error) {
 	return "", fmt.Errorf("file_pattern %q resolves outside config directory %q", pattern, configDir)
 }
 
+// configuredLocation is the file reported in row locations: an explicit path
+// as passed, or a file_pattern match relative to the config directory.
+func configuredLocation(explicit, resolved, configDir string) string {
+	if explicit != "" {
+		return explicit
+	}
+	return displayPath(configDir, resolved)
+}
+
 func pathWithinDir(dir, path string) (bool, error) {
 	dirAbs, err := filepath.Abs(dir)
 	if err != nil {

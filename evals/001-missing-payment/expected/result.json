@@ -45,7 +45,11 @@
           "description": "Customer payment",
           "reference": "PAY-001"
         },
-        "group_key": "PAY-001"
+        "group_key": "PAY-001",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "PAY-001",
         "name": "Customer payment",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -86,7 +94,11 @@
         "description": "Second payment",
         "reference": "PAY-002"
       },
-      "group_key": "PAY-002"
+      "group_key": "PAY-002",
+      "location": {
+        "file": "inputs/left.csv",
+        "row": 3
+      }
     }
   ],
   "unmatched_right": [
@@ -97,7 +109,11 @@
       "currency": "USD",
       "reference": "ORPHAN-9",
       "name": "Second payment",
-      "source": "right"
+      "source": "right",
+      "location": {
+        "file": "inputs/right.csv",
+        "row": 3
+      }
     }
   ],
   "amount_diff": null,

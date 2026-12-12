@@ -15,6 +15,7 @@ import (
 type rowNormalizer struct {
 	sourceName   string
 	filePath     string
+	locationFile string // reported in Location; defaults to filePath
 	cfg          config.ParserCfg
 	loc          *time.Location
 	decimal      string
@@ -44,6 +45,7 @@ func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) *rowNor
 	return &rowNormalizer{
 		sourceName:   sourceName,
 		filePath:     filePath,
+		locationFile: filePath,
 		cfg:          cfg,
 		loc:          loc,
 		decimal:      decimal,
@@ -220,6 +222,7 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		GroupKey:        groupKey,
 		Financials:      financials,
 		FinancialChecks: financialChecks,
+		Location:        Location{File: n.locationFile, Row: fileRowNum},
 	}, nil
 }
 
