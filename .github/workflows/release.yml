@@ -48,6 +48,9 @@ jobs:
         check_version "package.json" "$ROOT_PACKAGE_VERSION"
         check_version "skills/package.json" "$SKILLS_PACKAGE_VERSION"
 
+    - name: Verify CHANGELOG.md has notes for this version
+      run: scripts/release-notes.sh "$GITHUB_REF_NAME" > /dev/null
+
   release:
     name: Release
     needs: validate
@@ -62,69 +65,175 @@ jobs:
         fetch-depth: 0
 
     - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # @v5
+      uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # @v6.5.0
       with:
-        go-version: '1.26.12'
+        go-version-file: go.mod
 
+    # VERSION drops the tag's leading "v", so `reconify --version` and
+    # `reconify capabilities` report "0.8.0" like .version and package.json.
+    # BUILD_TIME is the tagged commit's time: rebuilding a tag is
+    # reproducible, and the binaries and the image report the same value.
     - name: Get version
       id: get_version
+      shell: bash
       run: |
-        VERSION=${GITHUB_REF#refs/tags/}
-        BUILD_TIME=$(date -u '+%Y-%m-%d_%H:%M:%S')
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "build_time=$BUILD_TIME" >> $GITHUB_OUTPUT
+        set -euo pipefail
+        echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        echo "build_time=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d_%H:%M:%S)" >> "$GITHUB_OUTPUT"
 
     - name: Build binaries
+      shell: bash
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        BUILD_TIME: ${{ steps.get_version.outputs.build_time }}
       run: |
+        set -euo pipefail
         mkdir -p dist
-        VERSION=${{ steps.get_version.outputs.version }}
-        BUILD_TIME=${{ steps.get_version.outputs.build_time }}
-        
-        # Linux
-        GOOS=linux GOARCH=amd64 go build \
-          -ldflags "-X main.Version=$VERSION -X main.BuildTime=$BUILD_TIME" \
-          -o dist/reconify-linux-amd64 ./cmd/reconify
-        
-        # macOS Intel
-        GOOS=darwin GOARCH=amd64 go build \
-          -ldflags "-X main.Version=$VERSION -X main.BuildTime=$BUILD_TIME" \
-          -o dist/reconify-darwin-amd64 ./cmd/reconify
-        
-        # macOS Apple Silicon
-        GOOS=darwin GOARCH=arm64 go build \
-          -ldflags "-X main.Version=$VERSION -X main.BuildTime=$BUILD_TIME" \
-          -o dist/reconify-darwin-arm64 ./cmd/reconify
-        
-        # Windows
-        GOOS=windows GOARCH=amd64 go build \
-          -ldflags "-X main.Version=$VERSION -X main.BuildTime=$BUILD_TIME" \
-          -o dist/reconify-windows-amd64.exe ./cmd/reconify
+        for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+          goos="${target%/*}"
+          goarch="${target#*/}"
+          ext=""
+          if [[ "$goos" == "windows" ]]; then ext=".exe"; fi
+          CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+            -ldflags "-X main.Version=${VERSION} -X main.BuildTime=${BUILD_TIME}" \
+            -o "dist/reconify-${goos}-${goarch}${ext}" ./cmd/reconify
+        done
+
+    - name: Verify the binary reports the release version
+      shell: bash
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        BUILD_TIME: ${{ steps.get_version.outputs.build_time }}
+      run: |
+        set -euo pipefail
+        got="$(dist/reconify-linux-amd64 --version)"
+        want="reconify version ${VERSION} (built ${BUILD_TIME})"
+        if [[ "$got" != "$want" ]]; then
+          echo "--version printed '$got', want '$want'" >&2
+          exit 1
+        fi
+        got="$(dist/reconify-linux-amd64 capabilities | jq -r '.engine.version')"
+        if [[ "$got" != "$VERSION" ]]; then
+          echo "capabilities reported engine.version '$got', want '$VERSION'" >&2
+          exit 1
+        fi
 
     - name: Create checksums
       run: |
         cd dist
-        sha256sum * > checksums.txt
+        sha256sum -- * > checksums.txt
+
+    - name: Write release notes
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+      run: scripts/release-notes.sh "$VERSION" > release-notes.md
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # @v2
       with:
         files: |
           dist/*
-        body: |
-          ## Reconify ${{ steps.get_version.outputs.version }}
-          
-          ### Downloads
-          
-          - **Linux (amd64)**: `reconify-linux-amd64`
-          - **macOS (Intel)**: `reconify-darwin-amd64`
-          - **macOS (Apple Silicon)**: `reconify-darwin-arm64`
-          - **Windows (amd64)**: `reconify-windows-amd64.exe`
-          
-          ### Checksums
-          
-          See `checksums.txt` for SHA256 checksums of all binaries.
+        body_path: release-notes.md
         draft: false
         prerelease: ${{ contains(steps.get_version.outputs.version, '-') }}
+
+  publish-image:
+    name: Publish container image
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/reconifyhq/reconify
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # @v4
+
+    - name: Get version
+      id: get_version
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        echo "build_time=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d_%H:%M:%S)" >> "$GITHUB_OUTPUT"
+
+    # No QEMU needed: Dockerfile.cli cross-compiles in a builder stage that
+    # runs on the host platform, and the runtime stage has no RUN steps.
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # @v4.4.1
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # @v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # Tags: <version> always; <major>.<minor> and latest for stable releases
+    # only (metadata-action skips both for prerelease versions).
+    - name: Image metadata
+      id: meta
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # @v6.2.0
+      env:
+        DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+      with:
+        images: ${{ env.IMAGE }}
+        tags: |
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+        labels: |
+          org.opencontainers.image.title=reconify
+          org.opencontainers.image.licenses=MIT
+        annotations: |
+          org.opencontainers.image.title=reconify
+          org.opencontainers.image.licenses=MIT
+
+    - name: Build and push
+      id: build
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # @v7.4.0
+      with:
+        context: .
+        file: Dockerfile.cli
+        platforms: linux/amd64,linux/arm64
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        annotations: ${{ steps.meta.outputs.annotations }}
+        build-args: |
+          VERSION=${{ steps.get_version.outputs.version }}
+          BUILD_TIME=${{ steps.get_version.outputs.build_time }}
+          REVISION=${{ github.sha }}
+        provenance: mode=max
+        sbom: true
+
+    - name: Attest build provenance
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # @v4.2.2
+      with:
+        subject-name: ${{ env.IMAGE }}
+        subject-digest: ${{ steps.build.outputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+
+    - name: Verify the published image
+      shell: bash
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        DIGEST: ${{ steps.build.outputs.digest }}
+      run: |
+        set -euo pipefail
+        ref="${IMAGE}@${DIGEST}"
+        platforms="$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' \
+          | jq -r '[.manifests[].platform | select(.os != "unknown") | "\(.os)/\(.architecture)"] | sort | join(",")')"
+        if [[ "$platforms" != "linux/amd64,linux/arm64" ]]; then
+          echo "published platforms are '$platforms', want linux/amd64,linux/arm64" >&2
+          exit 1
+        fi
+        docker pull "$ref"
+        scripts/container-smoke.sh "$ref" "$VERSION"
 
   publish-npm:
     name: Publish npm package
