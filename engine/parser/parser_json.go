@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strconv"
 	"unicode"
@@ -23,17 +22,20 @@ func parseJSONEach(
 	cfg config.ParserCfg,
 	fn func(tx Transaction, rowNum int) error,
 ) error {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	f, br, guard, err := openJSONInput(ctx, sourceName, filePath)
 	if err != nil {
-		return fmt.Errorf("open %q: %w", filePath, err)
+		return err
 	}
 	defer func() {
 		_ = f.Close()
 	}()
+	limits := LimitsFromContext(ctx)
 
-	br := bufio.NewReaderSize(f, 1<<20)
 	first, err := peekFirstNonSpace(br)
 	if err != nil {
+		if err = guard.preferLimit(err); IsLimitError(err) {
+			return err
+		}
 		return fmt.Errorf("%s: read JSON: %w", filePath, err)
 	}
 
@@ -41,10 +43,31 @@ func parseJSONEach(
 	dec.UseNumber()
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
 	rowNum := 0
+	// decodeRow decodes the next object and applies the exact limit checks.
+	decodeRow := func() (map[string]string, error) {
+		var obj map[string]any
+		if err := dec.Decode(&obj); err != nil {
+			if err == io.EOF {
+				return nil, err
+			}
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return nil, err
+			}
+			return nil, fmt.Errorf("%s: row %d: decode JSON object: %w", filePath, rowNum+1, err)
+		}
+		values := jsonObjectToStrings(obj)
+		if err := checkJSONRow(limits, sourceName, filePath, int64(rowNum+1), values); err != nil {
+			return nil, err
+		}
+		return values, nil
+	}
 
 	if first == '[' {
 		token, err := dec.Token()
 		if err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return err
+			}
 			return fmt.Errorf("%s: read JSON array: %w", filePath, err)
 		}
 		if delim, ok := token.(json.Delim); !ok || delim != '[' {
@@ -54,12 +77,15 @@ func parseJSONEach(
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			var obj map[string]any
-			if err := dec.Decode(&obj); err != nil {
+			values, err := decodeRow()
+			if err == io.EOF {
 				return fmt.Errorf("%s: row %d: decode JSON object: %w", filePath, rowNum+1, err)
 			}
+			if err != nil {
+				return err
+			}
 			rowNum++
-			tx, err := normalizer.fromMap(jsonObjectToStrings(obj), rowNum, rowNum)
+			tx, err := normalizer.fromMap(values, rowNum, rowNum)
 			if err != nil {
 				return err
 			}
@@ -68,9 +94,15 @@ func parseJSONEach(
 			}
 		}
 		if _, err := dec.Token(); err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return err
+			}
 			return fmt.Errorf("%s: close JSON array: %w", filePath, err)
 		}
 		if _, err := dec.Token(); err != io.EOF {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return err
+			}
 			if err != nil {
 				return fmt.Errorf("%s: trailing JSON after array: %w", filePath, err)
 			}
@@ -83,16 +115,15 @@ func parseJSONEach(
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		var obj map[string]any
-		err := dec.Decode(&obj)
+		values, err := decodeRow()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("%s: row %d: decode JSON object: %w", filePath, rowNum+1, err)
+			return err
 		}
 		rowNum++
-		tx, err := normalizer.fromMap(jsonObjectToStrings(obj), rowNum, rowNum)
+		tx, err := normalizer.fromMap(values, rowNum, rowNum)
 		if err != nil {
 			return err
 		}
@@ -104,17 +135,19 @@ func parseJSONEach(
 	return nil
 }
 func readJSONHeaders(ctx context.Context, filePath string) ([]string, error) {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	f, br, guard, err := openJSONInput(ctx, "", filePath)
 	if err != nil {
-		return nil, fmt.Errorf("open %q: %w", filePath, err)
+		return nil, err
 	}
 	defer func() {
 		_ = f.Close()
 	}()
 
-	br := bufio.NewReaderSize(f, 1<<20)
 	first, err := peekFirstNonSpace(br)
 	if err != nil {
+		if err = guard.preferLimit(err); IsLimitError(err) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%s: read JSON: %w", filePath, err)
 	}
 
@@ -122,6 +155,9 @@ func readJSONHeaders(ctx context.Context, filePath string) ([]string, error) {
 	dec.UseNumber()
 	if first == '[' {
 		if _, err := dec.Token(); err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return nil, err
+			}
 			return nil, fmt.Errorf("%s: read JSON array: %w", filePath, err)
 		}
 		if !dec.More() {
@@ -134,7 +170,13 @@ func readJSONHeaders(ctx context.Context, filePath string) ([]string, error) {
 	}
 	var obj map[string]any
 	if err := dec.Decode(&obj); err != nil {
+		if err = guard.preferLimit(err); IsLimitError(err) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%s: decode JSON object: %w", filePath, err)
+	}
+	if limits := LimitsFromContext(ctx); limits.MaxColumns > 0 && int64(len(obj)) > limits.MaxColumns {
+		return nil, &LimitError{Limit: LimitMaxColumns, Value: int64(len(obj)), Max: limits.MaxColumns, File: filePath, Row: 1}
 	}
 	headers := make([]string, 0, len(obj))
 	for k := range obj {

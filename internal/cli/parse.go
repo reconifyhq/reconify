@@ -53,30 +53,39 @@ Formats:
 			if !ok {
 				return configErrf("source %q not found in config (available: %v)", sourceName, sourceNames(cfg.Sources))
 			}
+			if _, err := withInputLimits(cmd, cfg); err != nil {
+				return err
+			}
 
 			if _, err := os.Stat(filePath); err != nil {
 				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("file %q not found", filePath), diagnosticCodeInputUnreadable)
 			}
 			resolvedPath := filePath
 
+			var parseErr error
 			switch format {
 			case "json":
-				return parseJSON(sourceName, resolvedPath, source.Parser, cmd)
+				parseErr = parseJSON(sourceName, resolvedPath, source.Parser, cmd)
 			case "ndjson":
-				return parseNDJSON(sourceName, resolvedPath, source.Parser, cmd)
+				parseErr = parseNDJSON(sourceName, resolvedPath, source.Parser, cmd)
 			case "csv":
-				return parseCSVOut(sourceName, resolvedPath, source.Parser, cmd)
+				parseErr = parseCSVOut(sourceName, resolvedPath, source.Parser, cmd)
 			case "table":
-				return parseTable(sourceName, resolvedPath, source.Parser, cmd)
+				parseErr = parseTable(sourceName, resolvedPath, source.Parser, cmd)
 			default:
 				return usageErr(cmd, fmt.Sprintf("unknown format %q (valid: ndjson, csv, table, json)", format), "")
 			}
+			if limitErr := inputLimitErr(parseErr); limitErr != nil {
+				return limitErr
+			}
+			return parseErr
 		},
 	}
 
 	cmd.Flags().StringVar(&sourceName, "source", "", "Source name to use for parsing (required)")
 	cmd.Flags().StringVar(&filePath, "file", "", "Input file path to parse (required)")
 	cmd.Flags().StringVar(&format, "format", "ndjson", `Output format: ndjson (default), csv, table, json`)
+	addInputLimitFlags(cmd)
 
 	return cmd
 }

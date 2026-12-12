@@ -2,13 +2,10 @@
 package parser
 
 import (
-	"bufio"
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 
 	"github.com/reconifyhq/reconify/config"
@@ -48,19 +45,19 @@ func RawRowsEach(
 }
 
 func rawCSVRowsEach(ctx context.Context, filePath string, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	in, err := OpenCSV(ctx, "", filePath)
 	if err != nil {
-		return nil, false, fmt.Errorf("open %q: %w", filePath, err)
+		return nil, false, err
 	}
 	defer func() {
-		_ = f.Close()
+		_ = in.Close()
 	}()
 
-	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
-	r.TrimLeadingSpace = true
-
-	headers, err := r.Read()
+	headers, err := in.Read()
 	if err != nil {
+		if IsLimitError(err) {
+			return nil, false, err
+		}
 		return nil, false, fmt.Errorf("%s: read header: %w", filePath, err)
 	}
 
@@ -69,11 +66,14 @@ func rawCSVRowsEach(ctx context.Context, filePath string, limit int, fn func(row
 		if ctx.Err() != nil {
 			return headers, false, ctx.Err()
 		}
-		record, err := r.Read()
+		record, err := in.Read()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			if IsLimitError(err) {
+				return headers, false, err
+			}
 			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
 		}
 		rowNum++
@@ -101,17 +101,20 @@ func recordToRawRow(headers, record []string) map[string]string {
 }
 
 func rawJSONRowsEach(ctx context.Context, filePath string, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
-	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
+	f, br, guard, err := openJSONInput(ctx, "", filePath)
 	if err != nil {
-		return nil, false, fmt.Errorf("open %q: %w", filePath, err)
+		return nil, false, err
 	}
 	defer func() {
 		_ = f.Close()
 	}()
+	limits := LimitsFromContext(ctx)
 
-	br := bufio.NewReaderSize(f, 1<<20)
 	first, err := peekFirstNonSpace(br)
 	if err != nil {
+		if err = guard.preferLimit(err); IsLimitError(err) {
+			return nil, false, err
+		}
 		return nil, false, fmt.Errorf("%s: read JSON: %w", filePath, err)
 	}
 
@@ -127,14 +130,24 @@ func rawJSONRowsEach(ctx context.Context, filePath string, limit int, fn func(ro
 			return nil, false, nil
 		}
 		if err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return nil, false, err
+			}
 			return nil, false, fmt.Errorf("%s: row %d: decode JSON object: %w", filePath, rowNum+1, err)
 		}
-		return jsonObjectToStrings(obj), true, nil
+		values := jsonObjectToStrings(obj)
+		if err := checkJSONRow(limits, "", filePath, int64(rowNum+1), values); err != nil {
+			return nil, false, err
+		}
+		return values, true, nil
 	}
 
 	if first == '[' {
 		token, err := dec.Token()
 		if err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return nil, false, err
+			}
 			return nil, false, fmt.Errorf("%s: read JSON array: %w", filePath, err)
 		}
 		if delim, ok := token.(json.Delim); !ok || delim != '[' {
@@ -163,9 +176,15 @@ func rawJSONRowsEach(ctx context.Context, filePath string, limit int, fn func(ro
 			}
 		}
 		if _, err := dec.Token(); err != nil {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return headers, false, err
+			}
 			return headers, false, fmt.Errorf("%s: close JSON array: %w", filePath, err)
 		}
 		if _, err := dec.Token(); err != io.EOF {
+			if err = guard.preferLimit(err); IsLimitError(err) {
+				return headers, false, err
+			}
 			if err != nil {
 				return headers, false, fmt.Errorf("%s: trailing JSON after array: %w", filePath, err)
 			}
@@ -201,7 +220,8 @@ func rawJSONRowsEach(ctx context.Context, filePath string, limit int, fn func(ro
 }
 
 func rawXLSXRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
-	headers, rows, closeFn, err := openXLSXRows(filePath, cfg)
+	limits := LimitsFromContext(ctx)
+	headers, rows, closeFn, err := openXLSXRows(limits, filePath, cfg)
 	if err != nil {
 		return nil, false, err
 	}
@@ -217,6 +237,9 @@ func rawXLSXRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg,
 			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
 		}
 		rowNum++
+		if err := checkXLSXRow(limits, "", filePath, int64(rowNum), record); err != nil {
+			return headers, false, err
+		}
 		if limit > 0 && rowNum > limit {
 			return headers, true, nil
 		}

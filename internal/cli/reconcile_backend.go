@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -18,13 +19,13 @@ type indexSelectionDecision struct {
 
 var freeDiskBytes = availableDiskBytes
 
-func chooseIndexBackend(indexCfg config.IndexCfg, leftPath, rightPath string, leftCfg, rightCfg config.ParserCfg, pair config.Pair, counterpartCount int) (indexSelectionDecision, error) {
+func chooseIndexBackend(ctx context.Context, indexCfg config.IndexCfg, leftPath, rightPath string, leftCfg, rightCfg config.ParserCfg, pair config.Pair, counterpartCount int) (indexSelectionDecision, error) {
 	resourcePolicy := indexCfg.MaxMemoryMB > 0 || indexCfg.MaxTempDiskMB > 0
-	leftShape, err := inspectInputShape(leftPath, leftCfg, resourcePolicy)
+	leftShape, err := inspectInputShape(ctx, leftPath, leftCfg, resourcePolicy)
 	if err != nil {
 		return indexSelectionDecision{}, fmt.Errorf("inspect left input: %w", err)
 	}
-	rightShape, err := inspectInputShape(rightPath, rightCfg, resourcePolicy)
+	rightShape, err := inspectInputShape(ctx, rightPath, rightCfg, resourcePolicy)
 	if err != nil {
 		return indexSelectionDecision{}, fmt.Errorf("inspect right input: %w", err)
 	}
@@ -179,7 +180,7 @@ func applySelectedEstimate(selection *engine.IndexSelection, backend string, est
 	}
 }
 
-func chooseMultiIndexBackends(indexCfg config.IndexCfg, leftPath string, leftCfg config.ParserCfg, counterparts []string, rightPaths map[string]string, sources map[string]config.Source, pair config.Pair) ([]indexSelectionDecision, error) {
+func chooseMultiIndexBackends(ctx context.Context, indexCfg config.IndexCfg, leftPath string, leftCfg config.ParserCfg, counterparts []string, rightPaths map[string]string, sources map[string]config.Source, pair config.Pair) ([]indexSelectionDecision, error) {
 	if len(counterparts) == 0 {
 		return nil, fmt.Errorf("at least one counterpart source is required")
 	}
@@ -188,7 +189,7 @@ func chooseMultiIndexBackends(indexCfg config.IndexCfg, leftPath string, leftCfg
 		decisions := make([]indexSelectionDecision, 0, len(counterparts))
 		for _, name := range counterparts {
 			src := sources[name]
-			decision, err := chooseIndexBackend(indexCfg, leftPath, rightPaths[name], leftCfg, src.Parser, pair, len(counterparts))
+			decision, err := chooseIndexBackend(ctx, indexCfg, leftPath, rightPaths[name], leftCfg, src.Parser, pair, len(counterparts))
 			if err != nil {
 				return nil, fmt.Errorf("counterpart %q: %w", name, err)
 			}
@@ -214,7 +215,7 @@ func chooseMultiIndexBackends(indexCfg config.IndexCfg, leftPath string, leftCfg
 	}
 
 	detailed := true
-	leftShape, err := inspectInputShape(leftPath, leftCfg, detailed)
+	leftShape, err := inspectInputShape(ctx, leftPath, leftCfg, detailed)
 	if err != nil {
 		return nil, fmt.Errorf("inspect left input: %w", err)
 	}
@@ -223,7 +224,7 @@ func chooseMultiIndexBackends(indexCfg config.IndexCfg, leftPath string, leftCfg
 		sharedPartitionCount = defaultPartitionCount
 		for _, name := range counterparts {
 			src := sources[name]
-			rightShape, shapeErr := inspectInputShape(rightPaths[name], src.Parser, detailed)
+			rightShape, shapeErr := inspectInputShape(ctx, rightPaths[name], src.Parser, detailed)
 			if shapeErr != nil {
 				return nil, fmt.Errorf("counterpart %q: %w", name, shapeErr)
 			}
@@ -236,7 +237,7 @@ func chooseMultiIndexBackends(indexCfg config.IndexCfg, leftPath string, leftCfg
 	estimates := make([]indexResourceEstimate, 0, len(counterparts))
 	for _, name := range counterparts {
 		src := sources[name]
-		rightShape, err := inspectInputShape(rightPaths[name], src.Parser, detailed)
+		rightShape, err := inspectInputShape(ctx, rightPaths[name], src.Parser, detailed)
 		if err != nil {
 			return nil, fmt.Errorf("counterpart %q: %w", name, err)
 		}

@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"encoding/csv"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/parser"
 )
 
 const (
@@ -70,12 +71,12 @@ type inputShape struct {
 	fieldBytes int64
 }
 
-func estimateIndexResources(leftPath, rightPath string, leftCfg, rightCfg config.ParserCfg, pair config.Pair, partitionCount, counterpartCount int, detailed bool) (indexResourceEstimate, error) {
-	left, err := inspectInputShape(leftPath, leftCfg, detailed)
+func estimateIndexResources(ctx context.Context, leftPath, rightPath string, leftCfg, rightCfg config.ParserCfg, pair config.Pair, partitionCount, counterpartCount int, detailed bool) (indexResourceEstimate, error) {
+	left, err := inspectInputShape(ctx, leftPath, leftCfg, detailed)
 	if err != nil {
 		return indexResourceEstimate{}, fmt.Errorf("inspect left input: %w", err)
 	}
-	right, err := inspectInputShape(rightPath, rightCfg, detailed)
+	right, err := inspectInputShape(ctx, rightPath, rightCfg, detailed)
 	if err != nil {
 		return indexResourceEstimate{}, fmt.Errorf("inspect right input: %w", err)
 	}
@@ -171,7 +172,7 @@ func estimatePartitionDispositionMemory(shape inputShape, cfg config.ParserCfg) 
 	return bytes
 }
 
-func inspectInputShape(path string, cfg config.ParserCfg, detailed bool) (inputShape, error) {
+func inspectInputShape(ctx context.Context, path string, cfg config.ParserCfg, detailed bool) (inputShape, error) {
 	if path == "" {
 		return inputShape{}, nil
 	}
@@ -181,7 +182,7 @@ func inspectInputShape(path string, cfg config.ParserCfg, detailed bool) (inputS
 	}
 	shape := inputShape{bytes: info.Size()}
 	if detailed && isCSVPath(path, cfg) {
-		return scanCSVShape(path, cfg)
+		return scanCSVShape(ctx, path, cfg)
 	}
 	shape.rows, shape.fieldBytes = approximateCSVShape(shape.bytes)
 	return shape, nil
@@ -233,14 +234,14 @@ func containsIndexPass(passes []config.PassConfig, passType string) bool {
 	return false
 }
 
-func scanCSVShape(path string, cfg config.ParserCfg) (inputShape, error) {
+func scanCSVShape(ctx context.Context, path string, cfg config.ParserCfg) (inputShape, error) {
 	var shape inputShape
-	f, err := os.Open(path) // #nosec G304 -- caller resolved the explicit input path.
+	r, err := parser.OpenCSV(ctx, "", path)
 	if err != nil {
 		return shape, err
 	}
-	defer func() { _ = f.Close() }()
-	r := csv.NewReader(f)
+	defer func() { _ = r.Close() }()
+	r.SetTrimLeadingSpace(false)
 	header, err := r.Read()
 	if err != nil {
 		return shape, err

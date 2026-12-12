@@ -293,6 +293,29 @@ index:
 
 Budgets are safeguards, not throughput guarantees. Reconify reports the selected backend and its estimates in structured output. A run fails before completion if the selected strategy cannot satisfy its configured memory or temporary-disk budget.
 
+### Input limits for untrusted files
+
+When the input files come from someone you do not trust (for example uploads to a hosted service), bound what one file can cost before any reconciliation runs:
+
+~~~yaml
+limits:
+  max_input_bytes: 104857600   # 100 MiB on disk, checked before parsing
+  max_rows: 1000000            # data rows, excluding the header
+  max_columns: 512             # header, CSV record, JSON object keys, XLSX row
+  max_cell_bytes: 65536        # one CSV field, JSON value, or XLSX cell
+  max_row_bytes: 1048576       # one CSV record, JSON row object, or XLSX row
+  xlsx:
+    max_unzip_bytes: 536870912 # total uncompressed workbook size (zip bombs)
+    max_xml_bytes: 16777216    # largest worksheet held in memory; larger ones spill to a temp file
+    max_sheets: 32
+~~~
+
+Each limit has a matching flag (`--max-input-bytes`, `--max-rows`, `--max-columns`, `--max-cell-bytes`, `--max-row-bytes`, `--xlsx-max-unzip-bytes`, `--xlsx-max-xml-bytes`, `--xlsx-max-sheets`) on `inspect`, `parse`, `config infer`, `config check-source`, `reconcile`, and `verify`. A flag overrides the config, and an explicit `0` disables a limit.
+
+Without `--agent`, unset limits are unbounded, so existing runs behave exactly as before. Under `--agent`, these defaults apply unless the config or a flag sets the limit: `max_columns: 16384`, `max_cell_bytes: 1048576` (1 MiB), `max_row_bytes: 16777216` (16 MiB), `xlsx.max_unzip_bytes: 2147483648` (2 GiB), and `xlsx.max_sheets: 1024`. File size and row count have no agent default, because large streaming inputs are a supported use case. `reconify capabilities` lists every limit with its flag and agent default.
+
+CSV and JSON limits are enforced while bytes are read, so one oversized field or record is rejected before it is held in memory. XLSX archives are checked from the zip directory before excelize inflates anything. A breach stops the command with exit code `2` and the `INPUT_LIMIT_EXCEEDED` diagnostic, whose `details` carry `limit`, `value` (the first observed value above the maximum), `max`, `source` (the source name, or the file path when no source mapping applies), `file`, and `row` when the breach is tied to a row.
+
 Read the [performance guide](docs/content/docs/cli/performance/index.md) before changing streaming, indexing, or large-file behavior. Read [partitioned parallelism](docs/architecture/partitioned-parallelism.md) before changing partition workers, result chunks, carry-forward, or queue behavior.
 
 ## Automation contract
@@ -373,7 +396,7 @@ For large inputs, prefer the CLI streaming path or the engine streaming APIs doc
 
 ## Development
 
-Prerequisite: Go 1.25.0 or newer.
+Prerequisite: Go 1.26.0 or newer.
 
 ~~~bash
 go mod download

@@ -49,9 +49,13 @@ The input files may be given positionally (infer LEFT RIGHT) or with --left and
 					return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("file %q not found", filePath), diagnosticCodeInputUnreadable)
 				}
 			}
-			proposal, err := inference.Infer(cmd.Context(), left, right)
+			ctx, err := withInputLimits(cmd, nil)
 			if err != nil {
-				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("infer config: %v", err), diagnosticCodeInputMismatch)
+				return err
+			}
+			proposal, err := inference.Infer(ctx, left, right)
+			if err != nil {
+				return inputErrFrom(err, fmt.Sprintf("infer config: %v", err), diagnosticCodeInputMismatch)
 			}
 			if err := json.NewEncoder(cmd.OutOrStdout()).Encode(proposal); err != nil {
 				return fmt.Errorf("write proposal: %w", err)
@@ -71,6 +75,7 @@ The input files may be given positionally (infer LEFT RIGHT) or with --left and
 	cmd.Flags().StringVar(&left, "left", "", "Left input file")
 	cmd.Flags().StringVar(&right, "right", "", "Right input file")
 	cmd.Flags().StringVar(&out, "out", "", "Write the ready proposed YAML config to this path")
+	addInputLimitFlags(cmd)
 	return cmd
 }
 

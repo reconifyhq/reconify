@@ -21,6 +21,9 @@ type Capabilities struct {
 	Schemas          map[string]string              `json:"schemas"`
 	ErrorCodes       map[string]ErrorCodeCapability `json:"error_codes"`
 	ExitCodes        map[string]string              `json:"exit_codes"`
+	// Limits lists the input safety limits, keyed by limit name (the key under
+	// the reconify.yaml `limits` block, e.g. "max_rows" or "xlsx.max_sheets").
+	Limits map[string]LimitCapability `json:"limits,omitempty"`
 }
 
 // EngineCapabilities identifies the executable and the protocol it serves.
@@ -69,6 +72,17 @@ type ErrorCodeCapability struct {
 	LegacyCode  string `json:"legacy_code"`
 	ExitCode    int    `json:"exit_code"`
 	Description string `json:"description"`
+}
+
+// LimitCapability describes one input safety limit. A breach fails with the
+// INPUT_LIMIT_EXCEEDED diagnostic. AgentDefault is applied only under --agent
+// and only when neither the config nor the flag sets the limit; 0 means no
+// default. An explicit 0 in the config or flag disables the limit.
+type LimitCapability struct {
+	ConfigKey    string `json:"config_key"`
+	Flag         string `json:"flag"`
+	Description  string `json:"description"`
+	AgentDefault int64  `json:"agent_default"`
 }
 
 //go:generate go run ../cmd/generate-capabilities-schema -output reconify.engine.capabilities.v1.json

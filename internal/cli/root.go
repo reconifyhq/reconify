@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -44,6 +45,14 @@ func Execute(version, buildTime string) error {
 		errorFormat = rawErrorFormatValue
 	}
 	err := rootCmd.ExecuteContext(ctx)
+	// Commands that wrap parser errors with %w keep the *parser.LimitError in
+	// the chain; surface it as INPUT_LIMIT_EXCEEDED rather than INTERNAL_ERROR.
+	var cliErr *Error
+	if err != nil && !errors.As(err, &cliErr) {
+		if limitErr := inputLimitErr(err); limitErr != nil {
+			err = limitErr
+		}
+	}
 	// Cobra can return argument and unknown-command errors before running
 	// PersistentPreRunE. Preserve the agent error contract for those failures.
 	if rawAgentMode && !rawErrorFormat {

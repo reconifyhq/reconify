@@ -19,6 +19,7 @@ type Config struct {
 	Version  int               `yaml:"version"`
 	Timezone string            `yaml:"timezone"`
 	Index    IndexCfg          `yaml:"index,omitempty"`
+	Limits   LimitsCfg         `yaml:"limits,omitempty"`
 	Sources  map[string]Source `yaml:"sources"`
 	Pairs    map[string]Pair   `yaml:"pairs"`
 }
@@ -322,6 +323,40 @@ type IndexCfg struct {
 	PartitionCount int `yaml:"partition_count,omitempty"`
 }
 
+// LimitsCfg bounds the work one input file can cause, for running on files
+// from untrusted users. Every field is optional; an unset field (nil) means no
+// limit outside --agent mode and the documented agent default under --agent.
+// An explicit 0 always means "no limit". Matching command-line flags override
+// these values.
+type LimitsCfg struct {
+	// MaxInputBytes caps the on-disk size of each input file, checked before parsing.
+	MaxInputBytes *int64 `yaml:"max_input_bytes,omitempty"`
+	// MaxRows caps the data rows (excluding the header) read from each input file.
+	MaxRows *int64 `yaml:"max_rows,omitempty"`
+	// MaxColumns caps header columns, fields per CSV record, keys per JSON row
+	// object, and cells per XLSX row.
+	MaxColumns *int64 `yaml:"max_columns,omitempty"`
+	// MaxCellBytes caps one CSV field, JSON string or scalar value, or XLSX cell.
+	MaxCellBytes *int64 `yaml:"max_cell_bytes,omitempty"`
+	// MaxRowBytes caps one CSV record (including quoted line breaks), one JSON
+	// row object, or the cells of one XLSX row.
+	MaxRowBytes *int64 `yaml:"max_row_bytes,omitempty"`
+	// XLSX holds limits that only apply to XLSX/XLSM workbooks.
+	XLSX XLSXLimitsCfg `yaml:"xlsx,omitempty"`
+}
+
+// XLSXLimitsCfg bounds XLSX/XLSM decompression.
+type XLSXLimitsCfg struct {
+	// MaxUnzipBytes caps the total uncompressed size of the workbook archive.
+	MaxUnzipBytes *int64 `yaml:"max_unzip_bytes,omitempty"`
+	// MaxXMLBytes is the largest worksheet or shared-strings part held in
+	// memory; larger parts are extracted to a temporary file. It must not
+	// exceed MaxUnzipBytes.
+	MaxXMLBytes *int64 `yaml:"max_xml_bytes,omitempty"`
+	// MaxSheets caps the number of worksheets in the workbook.
+	MaxSheets *int64 `yaml:"max_sheets,omitempty"`
+}
+
 // Load reads and parses a YAML configuration file
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path) // #nosec G304 -- config path is explicit user input.
@@ -352,7 +387,7 @@ type ValidationError struct {
 func (e *ValidationError) Error() string { return e.text }
 
 // pathPrefix matches the leading YAML path token of a validation message.
-var pathPrefix = regexp.MustCompile(`^(version|timezone|(?:index|sources|pairs)(?:\.[A-Za-z0-9_\-\[\]]+)*)`)
+var pathPrefix = regexp.MustCompile(`^(version|timezone|(?:index|limits|sources|pairs)(?:\.[A-Za-z0-9_\-\[\]]+)*)`)
 
 func newValidationError(err error) *ValidationError {
 	text := err.Error()
@@ -414,6 +449,8 @@ func (c *Config) validate() []error {
 	if indexErrs := validateIndex(c.Index); len(indexErrs) > 0 {
 		errs = append(errs, indexErrs...)
 	}
+
+	errs = append(errs, validateLimits(c.Limits)...)
 
 	// Validate sources
 	if len(c.Sources) == 0 {
@@ -769,4 +806,31 @@ func getSourceNames(sources map[string]Source) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+func validateLimits(limits LimitsCfg) []error {
+	var errs []error
+	fields := []struct {
+		path  string
+		value *int64
+	}{
+		{"limits.max_input_bytes", limits.MaxInputBytes},
+		{"limits.max_rows", limits.MaxRows},
+		{"limits.max_columns", limits.MaxColumns},
+		{"limits.max_cell_bytes", limits.MaxCellBytes},
+		{"limits.max_row_bytes", limits.MaxRowBytes},
+		{"limits.xlsx.max_unzip_bytes", limits.XLSX.MaxUnzipBytes},
+		{"limits.xlsx.max_xml_bytes", limits.XLSX.MaxXMLBytes},
+		{"limits.xlsx.max_sheets", limits.XLSX.MaxSheets},
+	}
+	for _, field := range fields {
+		if field.value != nil && *field.value < 0 {
+			errs = append(errs, fmt.Errorf("%s: must be 0 (no limit) or positive (got %d)", field.path, *field.value))
+		}
+	}
+	unzip, xml := limits.XLSX.MaxUnzipBytes, limits.XLSX.MaxXMLBytes
+	if unzip != nil && xml != nil && *unzip > 0 && *xml > *unzip {
+		errs = append(errs, fmt.Errorf("limits.xlsx.max_xml_bytes: must not exceed limits.xlsx.max_unzip_bytes (%d > %d)", *xml, *unzip))
+	}
+	return errs
 }

@@ -98,14 +98,19 @@ This validates that required columns exist and that sample data can be parsed.`,
 			if !ok {
 				return configErrf("source %q not found in config", sourceName)
 			}
+			ctx, err := withInputLimits(cmd, cfg)
+			if err != nil {
+				return err
+			}
 
-			return runSourceCheck(cmd.Context(), sourceName, source, filePath, rows, cmd.PrintErrf)
+			return runSourceCheck(ctx, sourceName, source, filePath, rows, cmd.PrintErrf)
 		},
 	}
 
 	cmd.Flags().StringVar(&sourceName, "source", "", "Source name to check")
 	cmd.Flags().StringVar(&filePath, "file", "", "Input file path to validate")
 	cmd.Flags().IntVar(&rows, "rows", 10, "Number of data rows to parse after checking headers (0 checks headers only)")
+	addInputLimitFlags(cmd)
 
 	return cmd
 }
@@ -116,7 +121,7 @@ This validates that required columns exist and that sample data can be parsed.`,
 func runSourceCheck(ctx context.Context, name string, source config.Source, filePath string, rows int, logf func(format string, args ...any)) error {
 	headers, err := engine.ReadInputHeaders(ctx, filePath, source.Parser)
 	if err != nil {
-		return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("failed to read file: %v", err), diagnosticCodeInputUnreadable)
+		return inputErrFrom(attributeLimitSource(err, name), fmt.Sprintf("failed to read file: %v", err), diagnosticCodeInputUnreadable)
 	}
 
 	headerSet := make(map[string]bool)
@@ -189,7 +194,7 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 	if rows > 0 {
 		result, err := sample.Validate(ctx, filePath, source.Parser, rows)
 		if err != nil {
-			return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("failed to parse sample rows: %v", err), diagnosticCodeInputMismatch)
+			return inputErrFrom(attributeLimitSource(err, name), fmt.Sprintf("failed to parse sample rows: %v", err), diagnosticCodeInputMismatch)
 		}
 		for _, rowErr := range result.Errors {
 			logf("[x] row %d: %s\n", rowErr.Row, rowErr.Message)
@@ -247,6 +252,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 						"type": "string", "required": false,
 						"description": "IANA timezone (e.g. UTC, America/New_York). Overrides parser.tz when set.",
 					},
+					"limits": configSchemaLimits(),
 					"index": map[string]interface{}{
 						"type": "object", "required": false,
 						"fields": map[string]interface{}{

@@ -147,6 +147,9 @@ func executionErr(err error) *Error {
 	if err == nil {
 		return nil
 	}
+	if limitErr := inputLimitErr(err); limitErr != nil {
+		return limitErr
+	}
 	return newCLIError(1, "error", err.Error(), diagnosticCodeExecutionFailed,
 		diagnosticCategoryExecution,
 		"Review the reported execution details and rerun the command after addressing the problem.", nil)

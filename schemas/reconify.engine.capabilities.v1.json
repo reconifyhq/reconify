@@ -215,6 +215,33 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "config_key": {
+                "type": "string"
+              },
+              "flag": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "agent_default": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "config_key",
+              "flag",
+              "description",
+              "agent_default"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

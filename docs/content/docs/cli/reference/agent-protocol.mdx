@@ -243,6 +243,10 @@ with these clarified applications:
 - Command-line usage errors (unknown command or flag, wrong argument count, invalid flag value) return
   exit code `2` with diagnostic code `USAGE_ERROR` (category `usage`) and legacy code `config_error`.
   `details.usage` carries the usage line and `details.did_you_mean` the closest valid command or flag.
+- An input file that exceeds a configured or agent-default input limit (see `reference/config`, Input
+  Limits) returns exit code `2` with diagnostic code `INPUT_LIMIT_EXCEEDED` (category `input`) and legacy
+  code `config_error`. `details` carries `limit`, `value`, `max`, `source`, `file`, and `row` when the
+  breach is tied to a row.
 - `verify` returns exit code `0` when every check passes or is skipped. Any failing check returns exit
   code `2` with legacy code `config_error`: `CONFIG_INVALID` when the config is invalid, otherwise
   `VERIFICATION_FAILED` (category `verification`). The checklist is still written to stdout.
@@ -288,6 +292,10 @@ This protocol's new flags MUST follow the same pattern:
   `ensureCanWriteConfigInit`, not the `huh` wizard in `runConfigInit`) with a structured diagnostic that
   names a non-interactive alternative (such as `config infer`, once implemented, or hand-writing
   `reconify.yaml`), instead of blocking on a prompt.
+- `--agent` applies conservative input limit defaults (`max_columns`, `max_cell_bytes`, `max_row_bytes`,
+  `xlsx.max_unzip_bytes`, `xlsx.max_sheets`; listed in `reconify capabilities` under `limits`). A
+  `limits` value in the config overrides an agent default, a limit flag overrides both, and an explicit
+  `0` disables the limit.
 - Config inference defaults (above) apply only when the corresponding field is not already pinned by an
   explicit flag or an existing config value being extended.
 

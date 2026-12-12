@@ -80,7 +80,12 @@ Formats:
 					err = executionErr(err)
 				}
 			}()
-			ctx := cmd.Context()
+			// Limits from flags and agent defaults apply to --auto inference;
+			// they are re-resolved with the config's limits block once loaded.
+			ctx, err := withInputLimits(cmd, nil)
+			if err != nil {
+				return err
+			}
 			if autoMode {
 				if len(args) != 2 {
 					return configErr("--auto requires exactly two positional input files")
@@ -124,7 +129,7 @@ Formats:
 			if autoMode {
 				proposal, inferredCfg, inferErr := inference.InferWithConfig(ctx, args[0], args[1])
 				if inferErr != nil {
-					return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("auto inference failed: %v", inferErr), diagnosticCodeInputUnreadable)
+					return inputErrFrom(inferErr, fmt.Sprintf("auto inference failed: %v", inferErr), diagnosticCodeInputUnreadable)
 				}
 				if proposal.Status != "ready" {
 					return inferenceAmbiguousErr(proposal.Reasons)
@@ -142,6 +147,10 @@ Formats:
 					return validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
 				}
 				pairName, err = resolvePairName(cfg, pairName)
+				if err != nil {
+					return err
+				}
+				ctx, err = withInputLimits(cmd, cfg)
 				if err != nil {
 					return err
 				}
@@ -307,7 +316,7 @@ Formats:
 			jobStart := time.Now()
 			var multiDecisions []indexSelectionDecision
 			if len(counterparts) > 1 {
-				multiDecisions, err = chooseMultiIndexBackends(cfg.Index, leftPath, leftSrc.Parser, counterparts, rightPaths, cfg.Sources, pair)
+				multiDecisions, err = chooseMultiIndexBackends(ctx, cfg.Index, leftPath, leftSrc.Parser, counterparts, rightPaths, cfg.Sources, pair)
 				if err != nil {
 					return fmt.Errorf("select index backends: %w", err)
 				}
@@ -413,7 +422,7 @@ Formats:
 				// Never touches the multi-source code path below.
 				rightSrc := cfg.Sources[counterparts[0]]
 				rightPath := rightPaths[counterparts[0]]
-				decision, err := chooseIndexBackend(cfg.Index, leftPath, rightPath, leftSrc.Parser, rightSrc.Parser, pair, 1)
+				decision, err := chooseIndexBackend(ctx, cfg.Index, leftPath, rightPath, leftSrc.Parser, rightSrc.Parser, pair, 1)
 				if err != nil {
 					return fmt.Errorf("select index backend: %w", err)
 				}
@@ -664,6 +673,7 @@ Formats:
 Overrides result_mode in the pair config when set.`)
 	cmd.Flags().BoolVar(&autoMode, "auto", false,
 		"Infer a config from exactly two positional input files and reconcile when confidence gates pass")
+	addInputLimitFlags(cmd)
 
 	return cmd
 }

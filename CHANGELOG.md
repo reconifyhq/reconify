@@ -17,12 +17,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Agent hooks** — `npx @reconifyhq/skills --hooks` installs Claude Code hooks that validate `reconify.yaml` after each edit and block completion until `reconify verify` passes. They merge into existing settings, are idempotent, and can be disabled with `RECONIFY_HOOKS=off`.
 - **Agent eval harness** — `reconify-eval` records an Engine trace, agent usage (turns, tokens, cost), efficiency, ten graders, and a root-cause failure label per trial; adds `compare` and `summarize`, `--tag`, `--hooks`, `--artifacts`, and a `candidate+hooks` release arm. The corpus gains messy, scale, repair, and ask-user scenarios (009–015) with a deterministic fixture generator. `make check-fast`, `make eval-smoke`, and a label-gated `agent-evals` workflow are new.
 - **Skill drift lint** — `make check` fails when a skill documents a `reconify` command or flag that does not exist.
+- **Input limits for untrusted files** — an optional `limits` block (`max_input_bytes`, `max_rows`, `max_columns`, `max_cell_bytes`, `max_row_bytes`, `xlsx.max_unzip_bytes`, `xlsx.max_xml_bytes`, `xlsx.max_sheets`) with matching flags on `inspect`, `parse`, `config infer`, `config check-source`, `reconcile`, and `verify`. CSV and JSON limits are enforced on the byte stream before a record is buffered; XLSX archives are checked from the zip directory before anything is inflated, closing the zip-bomb path through excelize's 16 GB default. A breach exits `2` with the new `INPUT_LIMIT_EXCEEDED` diagnostic (`details.limit`, `value`, `max`, `source`, `file`, `row`). Limits are listed in `capabilities`, `config schema`, and the diagnostic schema. Without `--agent` nothing changes unless limits are configured; under `--agent` conservative defaults apply to columns, cell and row size, XLSX unzip size, and sheet count, and an explicit `0` disables any of them.
 - The published diagnostic schema allows the `usage` and `verification` categories, and `capabilities` lists `verify`, `schema verification`, and the `USAGE_ERROR` and `VERIFICATION_FAILED` codes.
 
 ### Changed
 
 - **Usage errors now exit `2` with `USAGE_ERROR`** instead of exiting `1` as `INTERNAL_ERROR`. This covers unknown commands and flags, wrong argument counts, and invalid flag values (`--top abc`). The diagnostic has category `usage`, legacy code `config_error`, `details.usage`, `details.did_you_mean` when a close command or flag exists, and a suggestion naming `reconify <command> --help`. Scripts that matched exit code `1` for these cases must now match `2`. Bare group commands (`reconify config`) still print help; an unknown subcommand under them is now a usage error rather than silently printing help.
 - Commands that accept no positional arguments now reject them as usage errors instead of ignoring them.
+
+### Security
+
+- **excelize v2.11.1** — fixes GO-2026-6452, GO-2026-6674, GO-2026-6677, GO-2026-6679, GO-2026-6681, GO-2026-6684, GO-2026-6685, GO-2026-6688, and GO-2026-6689 in XLSX handling (panics and unbounded memory or CPU on crafted workbooks). excelize v2.11.1 requires Go 1.26, so the minimum Go version is now **1.26.0** and CI builds with Go 1.26.12 (Go 1.25 is no longer supported upstream).
 
 ### Fixed
 

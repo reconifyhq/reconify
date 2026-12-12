@@ -149,6 +149,10 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "An input file could not be read.",
 		},
+		diagnosticCodeInputLimitExceeded: {
+			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
+			Description: "An input file exceeded a safety limit (see `limits`). Reading stops at the first breach. details.limit names the limit, details.value the observed value, details.max the configured maximum, details.source the source name (or the file path when no source mapping applies), details.file the path, and details.row the data row when the breach is tied to one.",
+		},
 		diagnosticCodeInputMismatch: {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "An input file does not match its configured source mapping.",
@@ -212,6 +216,7 @@ func buildCapabilities() schemas.Capabilities {
 		},
 		ErrorCodes: capabilityErrorCodes(),
 		ExitCodes:  capabilityExitCodes(),
+		Limits:     capabilityLimits(),
 	}
 }
 

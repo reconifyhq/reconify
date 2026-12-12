@@ -16,6 +16,7 @@ import (
 
 	"github.com/reconifyhq/reconify/config"
 	. "github.com/reconifyhq/reconify/engine/domain"
+	"github.com/reconifyhq/reconify/engine/parser"
 )
 
 const groupedSortChunkRows = 8192
@@ -39,14 +40,14 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, input, keyCol, duplicat
 	if n < 2 {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("partition count must be at least 2 (got %d)", n)
 	}
-	in, err := os.Open(input) // #nosec G304 -- input is an explicit caller-selected reconciliation file.
+	// Staging reads the raw source file, so it goes through parser.OpenCSV to
+	// apply the same input limits as the parser.
+	r, err := parser.OpenCSV(ctx, "", input)
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 	}
-	defer func() { _ = in.Close() }()
+	defer func() { _ = r.Close() }()
 
-	r := csv.NewReader(in)
-	r.TrimLeadingSpace = true
 	header, err := r.Read()
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
