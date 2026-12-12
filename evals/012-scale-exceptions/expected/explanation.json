@@ -73,6 +73,15 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 114,
+      "amount_diff": 2,
+      "timing_diff": 2
+    }
+  ],
   "top_exceptions": [
     {
       "type": "unmatched_left",
@@ -128,6 +137,7 @@
     },
     {
       "type": "amount_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, date, currency; amount delta 2500 minor units, date delta 2 days",
       "data": {
         "diff_minor": 2500,
         "left": {
@@ -147,6 +157,17 @@
           "reference": "TX-2401-0042",
           "source": "left"
         },
+        "match": {
+          "amount_delta_minor": 2500,
+          "date_delta_days": 2,
+          "keys": [
+            "reference",
+            "date",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
+        },
         "right": {
           "amount": 98145,
           "currency": "USD",
@@ -160,6 +181,7 @@
     },
     {
       "type": "amount_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, date, currency; amount delta 4075 minor units, date delta 2 days",
       "data": {
         "diff_minor": 4075,
         "left": {
@@ -179,6 +201,17 @@
           "reference": "TX-2401-0104",
           "source": "left"
         },
+        "match": {
+          "amount_delta_minor": 4075,
+          "date_delta_days": 2,
+          "keys": [
+            "reference",
+            "date",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
+        },
         "right": {
           "amount": 141352,
           "currency": "USD",
@@ -192,6 +225,7 @@
     },
     {
       "type": "timing_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, amount, currency; date delta 6 days",
       "data": {
         "days_diff": 6,
         "left": {
@@ -211,6 +245,17 @@
           "reference": "TX-2401-0030",
           "source": "left"
         },
+        "match": {
+          "amount_delta_minor": 0,
+          "date_delta_days": 6,
+          "keys": [
+            "reference",
+            "amount",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
+        },
         "right": {
           "amount": 49350,
           "currency": "USD",
@@ -224,6 +269,7 @@
     },
     {
       "type": "timing_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, amount, currency; date delta 9 days",
       "data": {
         "days_diff": 9,
         "left": {
@@ -242,6 +288,17 @@
           },
           "reference": "TX-2401-0075",
           "source": "left"
+        },
+        "match": {
+          "amount_delta_minor": 0,
+          "date_delta_days": 9,
+          "keys": [
+            "reference",
+            "amount",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
         },
         "right": {
           "amount": 93840,

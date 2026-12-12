@@ -89,7 +89,19 @@
           },
           "group_key": "Installment 2"
         }
-      ]
+      ],
+      "match": {
+        "pass": "one_to_many",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
+      }
     }
   ]
 }

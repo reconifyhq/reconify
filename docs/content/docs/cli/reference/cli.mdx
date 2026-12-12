@@ -158,6 +158,12 @@ events. `--top` defaults to `10`; use `0` to omit event payloads while retaining
 counts. Results with `result_mode: summary_only` still report summary counts,
 but cannot include exception payloads that were not present in the input.
 
+When the result carries `match` details, `passes` counts the matched,
+amount-difference, and timing-difference outcomes of each pass in pipeline
+order, and every paired exception gets a `reason` built from its `match`, for
+example `reference_one_to_one (pass 0) paired on reference, date; amount delta
+250 minor units`.
+
 | Flag | Required | Default | Description |
 |---|---|---:|---|
 | `FILE` | yes | | JSON, JSON-stream, or NDJSON result file. |

@@ -170,6 +170,9 @@ func reconcileStreamingWithOptions(
 
 	tolerance := pair.AmountToleranceMinor
 	cc := matching.CurrencyTracker{}
+	referencePass := matching.PassContextFor(pair, config.PassTypeReferenceOneToOne, tolerance, dateWindowDays)
+	namePass := matching.PassContextFor(pair, config.PassTypeNameTokensOneToOne, tolerance, dateWindowDays)
+	subsetSumPass := matching.PassContextFor(pair, config.PassTypeSubsetSum, tolerance, dateWindowDays)
 
 	// Derive whether the name-token pass and/or subset-sum pass should run.
 	// Passes takes precedence; fall back to the legacy NameMode field when no
@@ -400,7 +403,7 @@ func reconcileStreamingWithOptions(
 			matchedCount++
 			matchedAmtLeft += ltx.Amount
 			matchedAmtRight += decision.rightTx.Amount
-			return w.WriteMatch(MatchedPair{Left: ltx, Right: decision.rightTx})
+			return w.WriteMatch(MatchedPair{Left: ltx, Right: decision.rightTx, Match: referencePass.OneToOne(ltx, decision.rightTx)})
 		case outcomeAmountDiff:
 			if err := idx.MarkUsed(decision.right); err != nil {
 				return fmt.Errorf("mark used: %w", err)
@@ -416,6 +419,7 @@ func reconcileStreamingWithOptions(
 				Left:      ltx,
 				Right:     decision.rightTx,
 				DiffMinor: decision.amountDiffMinor,
+				Match:     referencePass.OneToOne(ltx, decision.rightTx),
 			})
 		case outcomeTimingDiff:
 			if err := idx.MarkUsed(decision.right); err != nil {
@@ -426,6 +430,7 @@ func reconcileStreamingWithOptions(
 				Left:     ltx,
 				Right:    decision.rightTx,
 				DaysDiff: decision.daysDiff,
+				Match:    referencePass.OneToOne(ltx, decision.rightTx),
 			})
 		}
 		unmatchedLeftCount++
@@ -586,6 +591,7 @@ func reconcileStreamingWithOptions(
 			matchedAmtRight += mp.Right.Amount
 			unmatchedAmtLeft -= mp.Left.Amount
 			unmatchedAmtRight -= mp.Right.Amount
+			mp.Match = namePass.OneToOne(mp.Left, mp.Right)
 			if err := w.WriteMatch(mp); err != nil {
 				return err
 			}
@@ -628,6 +634,7 @@ func reconcileStreamingWithOptions(
 			tmpResult, postLeft, postRight,
 			tolerance, dateWindowDays, subsetSumPassCfg,
 		)
+		subsetSumPass.AnnotateSince(tmpResult, matching.ResultMark{})
 		subsetSumMatchedCount = len(tmpResult.SubsetSumMatched)
 		subsetSumAmbiguousCount = len(tmpResult.SubsetSumAmbiguous)
 		subsetSumSkippedCount = len(tmpResult.SubsetSumSkipped)

@@ -73,9 +73,19 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 1,
+      "amount_diff": 1,
+      "timing_diff": 0
+    }
+  ],
   "top_exceptions": [
     {
       "type": "amount_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, date, currency; amount delta 500 minor units",
       "data": {
         "diff_minor": 500,
         "left": {
@@ -94,6 +104,17 @@
           },
           "reference": "PAY-903",
           "source": "left"
+        },
+        "match": {
+          "amount_delta_minor": 500,
+          "date_delta_days": 0,
+          "keys": [
+            "reference",
+            "date",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
         },
         "right": {
           "amount": 9500,

@@ -567,6 +567,49 @@
                   "source"
                 ],
                 "additionalProperties": false
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -954,6 +997,49 @@
               },
               "diff_minor": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1152,6 +1238,49 @@
               },
               "days_diff": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1471,6 +1600,49 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1674,6 +1846,49 @@
               },
               "diff_minor": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1878,6 +2093,49 @@
               },
               "days_diff": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -2085,6 +2343,49 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -2294,6 +2595,49 @@
               },
               "diff_minor": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -2504,6 +2848,49 @@
               },
               "days_diff": {
                 "type": "integer"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -2915,6 +3302,49 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "pass": {
+                    "type": "string"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "keys": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "amount_delta_minor": {
+                    "type": "integer"
+                  },
+                  "date_delta_days": {
+                    "type": "integer"
+                  },
+                  "score": {
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass",
+                  "pass_index",
+                  "keys",
+                  "amount_delta_minor",
+                  "date_delta_days"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -4547,6 +4977,49 @@
                     "source"
                   ],
                   "additionalProperties": false
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -4757,6 +5230,49 @@
                 },
                 "diff_minor": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -4968,6 +5484,49 @@
                 },
                 "days_diff": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -5398,6 +5957,49 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -5614,6 +6216,49 @@
                 },
                 "diff_minor": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -5831,6 +6476,49 @@
                 },
                 "days_diff": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -6051,6 +6739,49 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -6273,6 +7004,49 @@
                 },
                 "diff_minor": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -6496,6 +7270,49 @@
                 },
                 "days_diff": {
                   "type": "integer"
+                },
+                "match": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

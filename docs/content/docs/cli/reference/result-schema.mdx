@@ -43,6 +43,41 @@ type Result struct {
 `BySource` is populated for ordered multi-counterpart (`rights`) runs and is
 omitted for ordinary single-counterpart runs.
 
+## How each match was made
+
+Every matched, amount-difference, and timing-difference pair, whether one-to-one,
+grouped, or many-to-many, carries a `match` object that records the pass that
+paired it and how far the two sides differ. In NDJSON it is inside the event's
+`data`; in JSON it is on each pair:
+
+```json
+{
+  "left": {"id": "ledger-3", "amount_minor": 12500},
+  "right": {"id": "bank-7", "amount_minor": 12250},
+  "diff_minor": 250,
+  "match": {
+    "pass": "reference_one_to_one",
+    "pass_index": 0,
+    "keys": ["reference", "date", "currency"],
+    "amount_delta_minor": 250,
+    "date_delta_days": 0
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `pass` | Pass type that produced the pair (`reference_one_to_one`, `name_tokens_one_to_one`, `one_to_many`, `many_to_many`, `subset_sum`). |
+| `pass_index` | Zero-based position of that pass in the pair's pipeline. Without `passes`, the reference pass is `0` and the name pass (with `name_mode: tokens`) is `1`. |
+| `keys` | Fields the two sides agree on, in order: the grouping key (`reference`, `name`, or the `group_by` column; none for `subset_sum`), then `amount` when the delta is within `amount_tolerance_minor`, `date` when the dates fall within `date_window`, and `currency` when every row has the same currency. |
+| `amount_delta_minor` | Left total minus right total, in minor units. |
+| `date_delta_days` | Largest day gap between a left row and a right row. |
+| `score` | Name token overlap between 0 and 1, present for `name_tokens_one_to_one` only. |
+
+The values are computed from the rows and the pair's config, so they are
+identical across index backends and repeated runs. Results written before this
+field existed have no `match`; consumers should treat it as optional.
+
 ## Summary
 
 ```go

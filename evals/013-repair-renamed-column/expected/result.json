@@ -55,6 +55,18 @@
         "reference": "PAY-3001",
         "name": "Card settlement",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "PAY-3002",
         "name": "Card settlement",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 3
       }
     },
     {
@@ -111,6 +135,18 @@
         "reference": "PAY-3003",
         "name": "Card settlement less fee",
         "source": "bank"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 150,
+        "date_delta_days": 0
       }
     }
   ],
@@ -172,7 +208,18 @@
         "name": "Card settlement less fee",
         "source": "bank"
       },
-      "diff_minor": 1000
+      "diff_minor": 1000,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 1000,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": [
@@ -203,7 +250,18 @@
         "name": "Card settlement",
         "source": "bank"
       },
-      "days_diff": 7
+      "days_diff": 7,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 7
+      }
     }
   ],
   "duplicates": null

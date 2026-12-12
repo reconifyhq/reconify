@@ -360,6 +360,40 @@
             "additionalProperties": false
           }
         },
+        "passes": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "string"
+              },
+              "pass_index": {
+                "type": "integer"
+              },
+              "matched": {
+                "type": "integer"
+              },
+              "amount_diff": {
+                "type": "integer"
+              },
+              "timing_diff": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pass",
+              "pass_index",
+              "matched",
+              "amount_diff",
+              "timing_diff"
+            ],
+            "additionalProperties": false
+          }
+        },
         "top_exceptions": {
           "type": [
             "null",
@@ -369,6 +403,9 @@
             "type": "object",
             "properties": {
               "type": {
+                "type": "string"
+              },
+              "reason": {
                 "type": "string"
               },
               "data": {

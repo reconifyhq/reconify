@@ -73,9 +73,19 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 1,
+      "amount_diff": 0,
+      "timing_diff": 1
+    }
+  ],
   "top_exceptions": [
     {
       "type": "timing_diff",
+      "reason": "reference_one_to_one (pass 0) paired on reference, amount, currency; date delta 10 days",
       "data": {
         "days_diff": 10,
         "left": {
@@ -94,6 +104,17 @@
           },
           "reference": "PAY-904",
           "source": "left"
+        },
+        "match": {
+          "amount_delta_minor": 0,
+          "date_delta_days": 10,
+          "keys": [
+            "reference",
+            "amount",
+            "currency"
+          ],
+          "pass": "reference_one_to_one",
+          "pass_index": 0
         },
         "right": {
           "amount": 6000,

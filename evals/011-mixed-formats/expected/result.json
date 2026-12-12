@@ -55,6 +55,18 @@
         "reference": "INV-2001",
         "name": "ACME LTD PAYMENT",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -83,6 +95,18 @@
         "reference": "INV-2002",
         "name": "WIDGETS INC INV 2002",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     },
     {
@@ -111,6 +135,18 @@
         "reference": "INV-2003",
         "name": "GLOBEX PAYMENT",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 0
       }
     },
     {
@@ -139,6 +175,18 @@
         "reference": "INV-2006",
         "name": "HOOLI PAYMENT",
         "source": "right"
+      },
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "amount",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 0,
+        "date_delta_days": 1
       }
     }
   ],
@@ -200,7 +248,18 @@
         "name": "INITECH PAYMENT",
         "source": "right"
       },
-      "diff_minor": 4500
+      "diff_minor": 4500,
+      "match": {
+        "pass": "reference_one_to_one",
+        "pass_index": 0,
+        "keys": [
+          "reference",
+          "date",
+          "currency"
+        ],
+        "amount_delta_minor": 4500,
+        "date_delta_days": 0
+      }
     }
   ],
   "timing_diff": null,

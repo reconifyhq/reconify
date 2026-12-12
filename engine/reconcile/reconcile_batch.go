@@ -91,7 +91,8 @@ func Reconcile(pairName, leftSource, rightSource string, left, right []Transacti
 	// reference-first + optional NameMode path when Passes is empty.
 	if len(pair.Passes) > 0 {
 		unmatchedLeft, unmatchedRight := left, right
-		for _, pass := range pair.Passes {
+		for passIndex, pass := range pair.Passes {
+			mark := matching.MarkResult(result)
 			switch pass.Type {
 			case config.PassTypeReferenceOneToOne:
 				unmatchedLeft, unmatchedRight = matching.MatchByReference(
@@ -116,18 +117,23 @@ func Reconcile(pairName, leftSource, rightSource string, left, right []Transacti
 			default:
 				return nil, fmt.Errorf("unsupported pass type %q", pass.Type)
 			}
+			matching.NewPassContext(pair, passIndex, pair.AmountToleranceMinor, dateWindowDays).AnnotateSince(result, mark)
 		}
 		result.UnmatchedLeft = unmatchedLeft
 		result.UnmatchedRight = unmatchedRight
 	} else {
 		// Legacy path: reference always runs; name-token pass enabled by NameMode.
+		mark := matching.MarkResult(result)
 		unmatchedLeft, unmatchedRight := matching.MatchByReference(
 			result, left, right,
 			pair.AmountToleranceMinor, dateWindowDays)
+		matching.NewPassContext(pair, 0, pair.AmountToleranceMinor, dateWindowDays).AnnotateSince(result, mark)
 		if pair.NameMode == "tokens" {
+			mark = matching.MarkResult(result)
 			unmatchedLeft, unmatchedRight = matching.MatchByNameTokens(
 				result, unmatchedLeft, unmatchedRight,
 				pair.AmountToleranceMinor, dateWindowDays, threshold)
+			matching.NewPassContext(pair, 1, pair.AmountToleranceMinor, dateWindowDays).AnnotateSince(result, mark)
 		}
 		result.UnmatchedLeft = unmatchedLeft
 		result.UnmatchedRight = unmatchedRight

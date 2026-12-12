@@ -73,6 +73,15 @@
       "count": 0
     }
   ],
+  "passes": [
+    {
+      "pass": "reference_one_to_one",
+      "pass_index": 0,
+      "matched": 1,
+      "amount_diff": 0,
+      "timing_diff": 0
+    }
+  ],
   "top_exceptions": [
     {
       "type": "unmatched_left",

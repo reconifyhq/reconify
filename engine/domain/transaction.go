@@ -46,10 +46,36 @@ type FinancialEffectFinding struct {
 // SettlementFinding reports whether a gross-to-net settlement identity held.
 type SettlementFinding = FinancialEffectFinding
 
+// MatchInfo explains how a pass paired rows. It is attached to every match
+// and amount/timing difference the engine emits.
+type MatchInfo struct {
+	// Pass is the pass type that paired the rows; PassIndex is its 0-based
+	// position in the pair's pipeline (the implicit pipeline when passes is
+	// not configured: reference_one_to_one, then name_tokens_one_to_one when
+	// name_mode is tokens).
+	Pass      string `json:"pass"`
+	PassIndex int    `json:"pass_index"`
+	// Keys lists what agreed, in a fixed order: the grouping key
+	// ("reference", "name", or "group_key"), then "amount" (within
+	// amount_tolerance_minor), "date" (within date_window, or the same day
+	// when no window applies), and "currency" (all rows share a non-empty
+	// currency).
+	Keys []string `json:"keys"`
+	// AmountDeltaMinor is left minus right (summed per side for groups);
+	// DateDeltaDays is the largest absolute day distance between a left and
+	// a right row. Both are 0 when exact.
+	AmountDeltaMinor int64 `json:"amount_delta_minor"`
+	DateDeltaDays    int   `json:"date_delta_days"`
+	// Score is the name-token similarity (0-1) for name_tokens_one_to_one;
+	// absent for passes that do not score candidates.
+	Score *float64 `json:"score,omitempty"`
+}
+
 // MatchedPair is a left+right pair that reconciled cleanly.
 type MatchedPair struct {
 	Left  Transaction `json:"left"`
 	Right Transaction `json:"right"`
+	Match *MatchInfo  `json:"match,omitempty"`
 }
 
 // AmountDiffPair is a pair where reference matched but the amount differs beyond tolerance.
@@ -57,6 +83,7 @@ type AmountDiffPair struct {
 	Left      Transaction `json:"left"`
 	Right     Transaction `json:"right"`
 	DiffMinor int64       `json:"diff_minor"`
+	Match     *MatchInfo  `json:"match,omitempty"`
 }
 
 // TimingDiffPair is a pair where reference+amount matched but the date is outside the window.
@@ -64,6 +91,7 @@ type TimingDiffPair struct {
 	Left     Transaction `json:"left"`
 	Right    Transaction `json:"right"`
 	DaysDiff int         `json:"days_diff"`
+	Match    *MatchInfo  `json:"match,omitempty"`
 }
 
 // GroupedMatchedPair is a left transaction matched against N right transactions sharing
@@ -72,6 +100,7 @@ type TimingDiffPair struct {
 type GroupedMatchedPair struct {
 	Left   Transaction   `json:"left"`
 	Rights []Transaction `json:"rights"`
+	Match  *MatchInfo    `json:"match,omitempty"`
 }
 
 // GroupedAmountDiffPair is a grouped pair where the sum of right amounts falls outside
@@ -80,6 +109,7 @@ type GroupedAmountDiffPair struct {
 	Left      Transaction   `json:"left"`
 	Rights    []Transaction `json:"rights"`
 	DiffMinor int64         `json:"diff_minor"`
+	Match     *MatchInfo    `json:"match,omitempty"`
 }
 
 // GroupedTimingDiffPair is a grouped pair where amounts reconcile within tolerance but
@@ -89,6 +119,7 @@ type GroupedTimingDiffPair struct {
 	Left     Transaction   `json:"left"`
 	Rights   []Transaction `json:"rights"`
 	DaysDiff int           `json:"days_diff"`
+	Match    *MatchInfo    `json:"match,omitempty"`
 }
 
 // ManyToManyMatchedPair is a group-level match where M left transactions reconcile
@@ -96,6 +127,7 @@ type GroupedTimingDiffPair struct {
 type ManyToManyMatchedPair struct {
 	Lefts  []Transaction `json:"lefts"`
 	Rights []Transaction `json:"rights"`
+	Match  *MatchInfo    `json:"match,omitempty"`
 }
 
 // ManyToManyAmountDiffPair is a group-level match where summed left and right
@@ -104,6 +136,7 @@ type ManyToManyAmountDiffPair struct {
 	Lefts     []Transaction `json:"lefts"`
 	Rights    []Transaction `json:"rights"`
 	DiffMinor int64         `json:"diff_minor"`
+	Match     *MatchInfo    `json:"match,omitempty"`
 }
 
 // ManyToManyTimingDiffPair is a group-level match where summed amounts reconcile
@@ -112,6 +145,7 @@ type ManyToManyTimingDiffPair struct {
 	Lefts    []Transaction `json:"lefts"`
 	Rights   []Transaction `json:"rights"`
 	DaysDiff int           `json:"days_diff"`
+	Match    *MatchInfo    `json:"match,omitempty"`
 }
 
 // AmbiguousGroupPair is emitted by the one_to_many pass when more than one left row
@@ -129,6 +163,7 @@ type AmbiguousGroupPair struct {
 type SubsetSumMatchedPair struct {
 	Left   Transaction   `json:"left"`
 	Rights []Transaction `json:"rights"`
+	Match  *MatchInfo    `json:"match,omitempty"`
 }
 
 // SubsetSumAmbiguousPair is emitted by the subset_sum pass when multiple valid subsets
