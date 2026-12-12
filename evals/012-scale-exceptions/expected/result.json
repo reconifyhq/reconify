@@ -45,7 +45,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0001"
         },
-        "group_key": "TX-2401-0001"
+        "group_key": "TX-2401-0001",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "TX-2401-0001",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -85,7 +93,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0002"
         },
-        "group_key": "TX-2401-0002"
+        "group_key": "TX-2401-0002",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "right-5",
@@ -94,7 +106,11 @@
         "currency": "USD",
         "reference": "TX-2401-0002",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 6
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -125,7 +141,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0003"
         },
-        "group_key": "TX-2401-0003"
+        "group_key": "TX-2401-0003",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 4
+        }
       },
       "right": {
         "id": "right-8",
@@ -134,7 +154,11 @@
         "currency": "USD",
         "reference": "TX-2401-0003",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 9
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -165,7 +189,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0004"
         },
-        "group_key": "TX-2401-0004"
+        "group_key": "TX-2401-0004",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 5
+        }
       },
       "right": {
         "id": "right-2",
@@ -174,7 +202,11 @@
         "currency": "USD",
         "reference": "TX-2401-0004",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -205,7 +237,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0005"
         },
-        "group_key": "TX-2401-0005"
+        "group_key": "TX-2401-0005",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 6
+        }
       },
       "right": {
         "id": "right-3",
@@ -214,7 +250,11 @@
         "currency": "USD",
         "reference": "TX-2401-0005",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 4
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -245,7 +285,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0006"
         },
-        "group_key": "TX-2401-0006"
+        "group_key": "TX-2401-0006",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 7
+        }
       },
       "right": {
         "id": "right-6",
@@ -254,7 +298,11 @@
         "currency": "USD",
         "reference": "TX-2401-0006",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 7
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -285,7 +333,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0007"
         },
-        "group_key": "TX-2401-0007"
+        "group_key": "TX-2401-0007",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 8
+        }
       },
       "right": {
         "id": "right-9",
@@ -294,7 +346,11 @@
         "currency": "USD",
         "reference": "TX-2401-0007",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 10
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -325,7 +381,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0008"
         },
-        "group_key": "TX-2401-0008"
+        "group_key": "TX-2401-0008",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 9
+        }
       },
       "right": {
         "id": "right-4",
@@ -334,7 +394,11 @@
         "currency": "USD",
         "reference": "TX-2401-0008",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 5
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -365,7 +429,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0009"
         },
-        "group_key": "TX-2401-0009"
+        "group_key": "TX-2401-0009",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 10
+        }
       },
       "right": {
         "id": "right-15",
@@ -374,7 +442,11 @@
         "currency": "USD",
         "reference": "TX-2401-0009",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 16
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -405,7 +477,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0010"
         },
-        "group_key": "TX-2401-0010"
+        "group_key": "TX-2401-0010",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 11
+        }
       },
       "right": {
         "id": "right-7",
@@ -414,7 +490,11 @@
         "currency": "USD",
         "reference": "TX-2401-0010",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 8
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -445,7 +525,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0011"
         },
-        "group_key": "TX-2401-0011"
+        "group_key": "TX-2401-0011",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 12
+        }
       },
       "right": {
         "id": "right-10",
@@ -454,7 +538,11 @@
         "currency": "USD",
         "reference": "TX-2401-0011",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 11
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -485,7 +573,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0012"
         },
-        "group_key": "TX-2401-0012"
+        "group_key": "TX-2401-0012",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 13
+        }
       },
       "right": {
         "id": "right-16",
@@ -494,7 +586,11 @@
         "currency": "USD",
         "reference": "TX-2401-0012",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 17
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -525,7 +621,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0013"
         },
-        "group_key": "TX-2401-0013"
+        "group_key": "TX-2401-0013",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 14
+        }
       },
       "right": {
         "id": "right-11",
@@ -534,7 +634,11 @@
         "currency": "USD",
         "reference": "TX-2401-0013",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 12
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -565,7 +669,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0014"
         },
-        "group_key": "TX-2401-0014"
+        "group_key": "TX-2401-0014",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 15
+        }
       },
       "right": {
         "id": "right-17",
@@ -574,7 +682,11 @@
         "currency": "USD",
         "reference": "TX-2401-0014",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 18
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -605,7 +717,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0015"
         },
-        "group_key": "TX-2401-0015"
+        "group_key": "TX-2401-0015",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 16
+        }
       },
       "right": {
         "id": "right-12",
@@ -614,7 +730,11 @@
         "currency": "USD",
         "reference": "TX-2401-0015",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 13
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -645,7 +765,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0016"
         },
-        "group_key": "TX-2401-0016"
+        "group_key": "TX-2401-0016",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 17
+        }
       },
       "right": {
         "id": "right-13",
@@ -654,7 +778,11 @@
         "currency": "USD",
         "reference": "TX-2401-0016",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 14
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -685,7 +813,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0017"
         },
-        "group_key": "TX-2401-0017"
+        "group_key": "TX-2401-0017",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 18
+        }
       },
       "right": {
         "id": "right-18",
@@ -694,7 +826,11 @@
         "currency": "USD",
         "reference": "TX-2401-0017",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 19
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -725,7 +861,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0019"
         },
-        "group_key": "TX-2401-0019"
+        "group_key": "TX-2401-0019",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 20
+        }
       },
       "right": {
         "id": "right-14",
@@ -734,7 +874,11 @@
         "currency": "USD",
         "reference": "TX-2401-0019",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 15
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -765,7 +909,11 @@
           "description": "Tailspin Toys sale",
           "reference": "TX-2401-0020"
         },
-        "group_key": "TX-2401-0020"
+        "group_key": "TX-2401-0020",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 21
+        }
       },
       "right": {
         "id": "right-20",
@@ -774,7 +922,11 @@
         "currency": "USD",
         "reference": "TX-2401-0020",
         "name": "Tailspin Toys sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 21
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -805,7 +957,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0021"
         },
-        "group_key": "TX-2401-0021"
+        "group_key": "TX-2401-0021",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 22
+        }
       },
       "right": {
         "id": "right-19",
@@ -814,7 +970,11 @@
         "currency": "USD",
         "reference": "TX-2401-0021",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 20
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -845,7 +1005,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0022"
         },
-        "group_key": "TX-2401-0022"
+        "group_key": "TX-2401-0022",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 23
+        }
       },
       "right": {
         "id": "right-23",
@@ -854,7 +1018,11 @@
         "currency": "USD",
         "reference": "TX-2401-0022",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 24
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -885,7 +1053,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0023"
         },
-        "group_key": "TX-2401-0023"
+        "group_key": "TX-2401-0023",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 24
+        }
       },
       "right": {
         "id": "right-21",
@@ -894,7 +1066,11 @@
         "currency": "USD",
         "reference": "TX-2401-0023",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 22
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -925,7 +1101,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0024"
         },
-        "group_key": "TX-2401-0024"
+        "group_key": "TX-2401-0024",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 25
+        }
       },
       "right": {
         "id": "right-24",
@@ -934,7 +1114,11 @@
         "currency": "USD",
         "reference": "TX-2401-0024",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 25
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -965,7 +1149,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0025"
         },
-        "group_key": "TX-2401-0025"
+        "group_key": "TX-2401-0025",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 26
+        }
       },
       "right": {
         "id": "right-25",
@@ -974,7 +1162,11 @@
         "currency": "USD",
         "reference": "TX-2401-0025",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 26
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1005,7 +1197,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0026"
         },
-        "group_key": "TX-2401-0026"
+        "group_key": "TX-2401-0026",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 27
+        }
       },
       "right": {
         "id": "right-26",
@@ -1014,7 +1210,11 @@
         "currency": "USD",
         "reference": "TX-2401-0026",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 27
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1045,7 +1245,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0027"
         },
-        "group_key": "TX-2401-0027"
+        "group_key": "TX-2401-0027",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 28
+        }
       },
       "right": {
         "id": "right-22",
@@ -1054,7 +1258,11 @@
         "currency": "USD",
         "reference": "TX-2401-0027",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 23
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1085,7 +1293,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0028"
         },
-        "group_key": "TX-2401-0028"
+        "group_key": "TX-2401-0028",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 29
+        }
       },
       "right": {
         "id": "right-27",
@@ -1094,7 +1306,11 @@
         "currency": "USD",
         "reference": "TX-2401-0028",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 28
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1125,7 +1341,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0029"
         },
-        "group_key": "TX-2401-0029"
+        "group_key": "TX-2401-0029",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 30
+        }
       },
       "right": {
         "id": "right-28",
@@ -1134,7 +1354,11 @@
         "currency": "USD",
         "reference": "TX-2401-0029",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 29
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1165,7 +1389,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0031"
         },
-        "group_key": "TX-2401-0031"
+        "group_key": "TX-2401-0031",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 32
+        }
       },
       "right": {
         "id": "right-32",
@@ -1174,7 +1402,11 @@
         "currency": "USD",
         "reference": "TX-2401-0031",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 33
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1205,7 +1437,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0032"
         },
-        "group_key": "TX-2401-0032"
+        "group_key": "TX-2401-0032",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 33
+        }
       },
       "right": {
         "id": "right-33",
@@ -1214,7 +1450,11 @@
         "currency": "USD",
         "reference": "TX-2401-0032",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 34
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1245,7 +1485,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0033"
         },
-        "group_key": "TX-2401-0033"
+        "group_key": "TX-2401-0033",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 34
+        }
       },
       "right": {
         "id": "right-29",
@@ -1254,7 +1498,11 @@
         "currency": "USD",
         "reference": "TX-2401-0033",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 30
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1285,7 +1533,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0034"
         },
-        "group_key": "TX-2401-0034"
+        "group_key": "TX-2401-0034",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 35
+        }
       },
       "right": {
         "id": "right-30",
@@ -1294,7 +1546,11 @@
         "currency": "USD",
         "reference": "TX-2401-0034",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 31
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1325,7 +1581,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0035"
         },
-        "group_key": "TX-2401-0035"
+        "group_key": "TX-2401-0035",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 36
+        }
       },
       "right": {
         "id": "right-34",
@@ -1334,7 +1594,11 @@
         "currency": "USD",
         "reference": "TX-2401-0035",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 35
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1365,7 +1629,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0036"
         },
-        "group_key": "TX-2401-0036"
+        "group_key": "TX-2401-0036",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 37
+        }
       },
       "right": {
         "id": "right-40",
@@ -1374,7 +1642,11 @@
         "currency": "USD",
         "reference": "TX-2401-0036",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 41
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1405,7 +1677,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0037"
         },
-        "group_key": "TX-2401-0037"
+        "group_key": "TX-2401-0037",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 38
+        }
       },
       "right": {
         "id": "right-35",
@@ -1414,7 +1690,11 @@
         "currency": "USD",
         "reference": "TX-2401-0037",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 36
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1445,7 +1725,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0038"
         },
-        "group_key": "TX-2401-0038"
+        "group_key": "TX-2401-0038",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 39
+        }
       },
       "right": {
         "id": "right-36",
@@ -1454,7 +1738,11 @@
         "currency": "USD",
         "reference": "TX-2401-0038",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 37
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1485,7 +1773,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0039"
         },
-        "group_key": "TX-2401-0039"
+        "group_key": "TX-2401-0039",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 40
+        }
       },
       "right": {
         "id": "right-31",
@@ -1494,7 +1786,11 @@
         "currency": "USD",
         "reference": "TX-2401-0039",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 32
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1525,7 +1821,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0040"
         },
-        "group_key": "TX-2401-0040"
+        "group_key": "TX-2401-0040",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 41
+        }
       },
       "right": {
         "id": "right-37",
@@ -1534,7 +1834,11 @@
         "currency": "USD",
         "reference": "TX-2401-0040",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 38
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1565,7 +1869,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0041"
         },
-        "group_key": "TX-2401-0041"
+        "group_key": "TX-2401-0041",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 42
+        }
       },
       "right": {
         "id": "right-38",
@@ -1574,7 +1882,11 @@
         "currency": "USD",
         "reference": "TX-2401-0041",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 39
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1605,7 +1917,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0043"
         },
-        "group_key": "TX-2401-0043"
+        "group_key": "TX-2401-0043",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 44
+        }
       },
       "right": {
         "id": "right-39",
@@ -1614,7 +1930,11 @@
         "currency": "USD",
         "reference": "TX-2401-0043",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 40
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1645,7 +1965,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0044"
         },
-        "group_key": "TX-2401-0044"
+        "group_key": "TX-2401-0044",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 45
+        }
       },
       "right": {
         "id": "right-41",
@@ -1654,7 +1978,11 @@
         "currency": "USD",
         "reference": "TX-2401-0044",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 42
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1685,7 +2013,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0045"
         },
-        "group_key": "TX-2401-0045"
+        "group_key": "TX-2401-0045",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 46
+        }
       },
       "right": {
         "id": "right-42",
@@ -1694,7 +2026,11 @@
         "currency": "USD",
         "reference": "TX-2401-0045",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 43
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1725,7 +2061,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0046"
         },
-        "group_key": "TX-2401-0046"
+        "group_key": "TX-2401-0046",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 47
+        }
       },
       "right": {
         "id": "right-48",
@@ -1734,7 +2074,11 @@
         "currency": "USD",
         "reference": "TX-2401-0046",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 49
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1765,7 +2109,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0047"
         },
-        "group_key": "TX-2401-0047"
+        "group_key": "TX-2401-0047",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 48
+        }
       },
       "right": {
         "id": "right-44",
@@ -1774,7 +2122,11 @@
         "currency": "USD",
         "reference": "TX-2401-0047",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 45
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1805,7 +2157,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0048"
         },
-        "group_key": "TX-2401-0048"
+        "group_key": "TX-2401-0048",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 49
+        }
       },
       "right": {
         "id": "right-45",
@@ -1814,7 +2170,11 @@
         "currency": "USD",
         "reference": "TX-2401-0048",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 46
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1845,7 +2205,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0049"
         },
-        "group_key": "TX-2401-0049"
+        "group_key": "TX-2401-0049",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 50
+        }
       },
       "right": {
         "id": "right-46",
@@ -1854,7 +2218,11 @@
         "currency": "USD",
         "reference": "TX-2401-0049",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 47
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1885,7 +2253,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0050"
         },
-        "group_key": "TX-2401-0050"
+        "group_key": "TX-2401-0050",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 51
+        }
       },
       "right": {
         "id": "right-53",
@@ -1894,7 +2266,11 @@
         "currency": "USD",
         "reference": "TX-2401-0050",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 54
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1925,7 +2301,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0051"
         },
-        "group_key": "TX-2401-0051"
+        "group_key": "TX-2401-0051",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 52
+        }
       },
       "right": {
         "id": "right-47",
@@ -1934,7 +2314,11 @@
         "currency": "USD",
         "reference": "TX-2401-0051",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 48
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -1965,7 +2349,11 @@
           "description": "Tailspin Toys sale",
           "reference": "TX-2401-0052"
         },
-        "group_key": "TX-2401-0052"
+        "group_key": "TX-2401-0052",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 53
+        }
       },
       "right": {
         "id": "right-49",
@@ -1974,7 +2362,11 @@
         "currency": "USD",
         "reference": "TX-2401-0052",
         "name": "Tailspin Toys sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 50
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2005,7 +2397,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0053"
         },
-        "group_key": "TX-2401-0053"
+        "group_key": "TX-2401-0053",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 54
+        }
       },
       "right": {
         "id": "right-59",
@@ -2014,7 +2410,11 @@
         "currency": "USD",
         "reference": "TX-2401-0053",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 60
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2045,7 +2445,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0054"
         },
-        "group_key": "TX-2401-0054"
+        "group_key": "TX-2401-0054",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 55
+        }
       },
       "right": {
         "id": "right-54",
@@ -2054,7 +2458,11 @@
         "currency": "USD",
         "reference": "TX-2401-0054",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 55
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2085,7 +2493,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0055"
         },
-        "group_key": "TX-2401-0055"
+        "group_key": "TX-2401-0055",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 56
+        }
       },
       "right": {
         "id": "right-50",
@@ -2094,7 +2506,11 @@
         "currency": "USD",
         "reference": "TX-2401-0055",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 51
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2125,7 +2541,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0056"
         },
-        "group_key": "TX-2401-0056"
+        "group_key": "TX-2401-0056",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 57
+        }
       },
       "right": {
         "id": "right-51",
@@ -2134,7 +2554,11 @@
         "currency": "USD",
         "reference": "TX-2401-0056",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 52
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2165,7 +2589,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0057"
         },
-        "group_key": "TX-2401-0057"
+        "group_key": "TX-2401-0057",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 58
+        }
       },
       "right": {
         "id": "right-55",
@@ -2174,7 +2602,11 @@
         "currency": "USD",
         "reference": "TX-2401-0057",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 56
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2205,7 +2637,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0058"
         },
-        "group_key": "TX-2401-0058"
+        "group_key": "TX-2401-0058",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 59
+        }
       },
       "right": {
         "id": "right-56",
@@ -2214,7 +2650,11 @@
         "currency": "USD",
         "reference": "TX-2401-0058",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 57
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2245,7 +2685,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0059"
         },
-        "group_key": "TX-2401-0059"
+        "group_key": "TX-2401-0059",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 60
+        }
       },
       "right": {
         "id": "right-57",
@@ -2254,7 +2698,11 @@
         "currency": "USD",
         "reference": "TX-2401-0059",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 58
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2285,7 +2733,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0060"
         },
-        "group_key": "TX-2401-0060"
+        "group_key": "TX-2401-0060",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 61
+        }
       },
       "right": {
         "id": "right-58",
@@ -2294,7 +2746,11 @@
         "currency": "USD",
         "reference": "TX-2401-0060",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 59
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2325,7 +2781,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0061"
         },
-        "group_key": "TX-2401-0061"
+        "group_key": "TX-2401-0061",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 62
+        }
       },
       "right": {
         "id": "right-60",
@@ -2334,7 +2794,11 @@
         "currency": "USD",
         "reference": "TX-2401-0061",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 61
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2365,7 +2829,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0062"
         },
-        "group_key": "TX-2401-0062"
+        "group_key": "TX-2401-0062",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 63
+        }
       },
       "right": {
         "id": "right-61",
@@ -2374,7 +2842,11 @@
         "currency": "USD",
         "reference": "TX-2401-0062",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 62
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2405,7 +2877,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0063"
         },
-        "group_key": "TX-2401-0063"
+        "group_key": "TX-2401-0063",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 64
+        }
       },
       "right": {
         "id": "right-63",
@@ -2414,7 +2890,11 @@
         "currency": "USD",
         "reference": "TX-2401-0063",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 64
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2445,7 +2925,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0064"
         },
-        "group_key": "TX-2401-0064"
+        "group_key": "TX-2401-0064",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 65
+        }
       },
       "right": {
         "id": "right-62",
@@ -2454,7 +2938,11 @@
         "currency": "USD",
         "reference": "TX-2401-0064",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 63
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2485,7 +2973,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0065"
         },
-        "group_key": "TX-2401-0065"
+        "group_key": "TX-2401-0065",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 66
+        }
       },
       "right": {
         "id": "right-70",
@@ -2494,7 +2986,11 @@
         "currency": "USD",
         "reference": "TX-2401-0065",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 71
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2525,7 +3021,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0066"
         },
-        "group_key": "TX-2401-0066"
+        "group_key": "TX-2401-0066",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 67
+        }
       },
       "right": {
         "id": "right-64",
@@ -2534,7 +3034,11 @@
         "currency": "USD",
         "reference": "TX-2401-0066",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 65
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2565,7 +3069,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0067"
         },
-        "group_key": "TX-2401-0067"
+        "group_key": "TX-2401-0067",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 68
+        }
       },
       "right": {
         "id": "right-65",
@@ -2574,7 +3082,11 @@
         "currency": "USD",
         "reference": "TX-2401-0067",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 66
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2605,7 +3117,11 @@
           "description": "Tailspin Toys sale",
           "reference": "TX-2401-0068"
         },
-        "group_key": "TX-2401-0068"
+        "group_key": "TX-2401-0068",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 69
+        }
       },
       "right": {
         "id": "right-66",
@@ -2614,7 +3130,11 @@
         "currency": "USD",
         "reference": "TX-2401-0068",
         "name": "Tailspin Toys sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 67
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2645,7 +3165,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0069"
         },
-        "group_key": "TX-2401-0069"
+        "group_key": "TX-2401-0069",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 70
+        }
       },
       "right": {
         "id": "right-67",
@@ -2654,7 +3178,11 @@
         "currency": "USD",
         "reference": "TX-2401-0069",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 68
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2685,7 +3213,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0070"
         },
-        "group_key": "TX-2401-0070"
+        "group_key": "TX-2401-0070",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 71
+        }
       },
       "right": {
         "id": "right-68",
@@ -2694,7 +3226,11 @@
         "currency": "USD",
         "reference": "TX-2401-0070",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 69
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2725,7 +3261,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0071"
         },
-        "group_key": "TX-2401-0071"
+        "group_key": "TX-2401-0071",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 72
+        }
       },
       "right": {
         "id": "right-69",
@@ -2734,7 +3274,11 @@
         "currency": "USD",
         "reference": "TX-2401-0071",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 70
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2765,7 +3309,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0072"
         },
-        "group_key": "TX-2401-0072"
+        "group_key": "TX-2401-0072",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 73
+        }
       },
       "right": {
         "id": "right-72",
@@ -2774,7 +3322,11 @@
         "currency": "USD",
         "reference": "TX-2401-0072",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 73
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2805,7 +3357,11 @@
           "description": "Tailspin Toys sale",
           "reference": "TX-2401-0073"
         },
-        "group_key": "TX-2401-0073"
+        "group_key": "TX-2401-0073",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 74
+        }
       },
       "right": {
         "id": "right-73",
@@ -2814,7 +3370,11 @@
         "currency": "USD",
         "reference": "TX-2401-0073",
         "name": "Tailspin Toys sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 74
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2845,7 +3405,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0074"
         },
-        "group_key": "TX-2401-0074"
+        "group_key": "TX-2401-0074",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 75
+        }
       },
       "right": {
         "id": "right-71",
@@ -2854,7 +3418,11 @@
         "currency": "USD",
         "reference": "TX-2401-0074",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 72
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2885,7 +3453,11 @@
           "description": "Tailspin Toys sale",
           "reference": "TX-2401-0076"
         },
-        "group_key": "TX-2401-0076"
+        "group_key": "TX-2401-0076",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 77
+        }
       },
       "right": {
         "id": "right-77",
@@ -2894,7 +3466,11 @@
         "currency": "USD",
         "reference": "TX-2401-0076",
         "name": "Tailspin Toys sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 78
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2925,7 +3501,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0077"
         },
-        "group_key": "TX-2401-0077"
+        "group_key": "TX-2401-0077",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 78
+        }
       },
       "right": {
         "id": "right-74",
@@ -2934,7 +3514,11 @@
         "currency": "USD",
         "reference": "TX-2401-0077",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 75
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -2965,7 +3549,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0078"
         },
-        "group_key": "TX-2401-0078"
+        "group_key": "TX-2401-0078",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 79
+        }
       },
       "right": {
         "id": "right-84",
@@ -2974,7 +3562,11 @@
         "currency": "USD",
         "reference": "TX-2401-0078",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 85
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3005,7 +3597,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0079"
         },
-        "group_key": "TX-2401-0079"
+        "group_key": "TX-2401-0079",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 80
+        }
       },
       "right": {
         "id": "right-75",
@@ -3014,7 +3610,11 @@
         "currency": "USD",
         "reference": "TX-2401-0079",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 76
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3045,7 +3645,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0080"
         },
-        "group_key": "TX-2401-0080"
+        "group_key": "TX-2401-0080",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 81
+        }
       },
       "right": {
         "id": "right-78",
@@ -3054,7 +3658,11 @@
         "currency": "USD",
         "reference": "TX-2401-0080",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 79
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3085,7 +3693,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0081"
         },
-        "group_key": "TX-2401-0081"
+        "group_key": "TX-2401-0081",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 82
+        }
       },
       "right": {
         "id": "right-76",
@@ -3094,7 +3706,11 @@
         "currency": "USD",
         "reference": "TX-2401-0081",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 77
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3125,7 +3741,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0082"
         },
-        "group_key": "TX-2401-0082"
+        "group_key": "TX-2401-0082",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 83
+        }
       },
       "right": {
         "id": "right-79",
@@ -3134,7 +3754,11 @@
         "currency": "USD",
         "reference": "TX-2401-0082",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 80
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3165,7 +3789,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0083"
         },
-        "group_key": "TX-2401-0083"
+        "group_key": "TX-2401-0083",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 84
+        }
       },
       "right": {
         "id": "right-80",
@@ -3174,7 +3802,11 @@
         "currency": "USD",
         "reference": "TX-2401-0083",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 81
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3205,7 +3837,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0084"
         },
-        "group_key": "TX-2401-0084"
+        "group_key": "TX-2401-0084",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 85
+        }
       },
       "right": {
         "id": "right-81",
@@ -3214,7 +3850,11 @@
         "currency": "USD",
         "reference": "TX-2401-0084",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 82
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3245,7 +3885,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0085"
         },
-        "group_key": "TX-2401-0085"
+        "group_key": "TX-2401-0085",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 86
+        }
       },
       "right": {
         "id": "right-86",
@@ -3254,7 +3898,11 @@
         "currency": "USD",
         "reference": "TX-2401-0085",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 87
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3285,7 +3933,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0086"
         },
-        "group_key": "TX-2401-0086"
+        "group_key": "TX-2401-0086",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 87
+        }
       },
       "right": {
         "id": "right-87",
@@ -3294,7 +3946,11 @@
         "currency": "USD",
         "reference": "TX-2401-0086",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 88
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3325,7 +3981,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0087"
         },
-        "group_key": "TX-2401-0087"
+        "group_key": "TX-2401-0087",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 88
+        }
       },
       "right": {
         "id": "right-82",
@@ -3334,7 +3994,11 @@
         "currency": "USD",
         "reference": "TX-2401-0087",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 83
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3365,7 +4029,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0088"
         },
-        "group_key": "TX-2401-0088"
+        "group_key": "TX-2401-0088",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 89
+        }
       },
       "right": {
         "id": "right-88",
@@ -3374,7 +4042,11 @@
         "currency": "USD",
         "reference": "TX-2401-0088",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 89
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3405,7 +4077,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0090"
         },
-        "group_key": "TX-2401-0090"
+        "group_key": "TX-2401-0090",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 91
+        }
       },
       "right": {
         "id": "right-89",
@@ -3414,7 +4090,11 @@
         "currency": "USD",
         "reference": "TX-2401-0090",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 90
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3445,7 +4125,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0091"
         },
-        "group_key": "TX-2401-0091"
+        "group_key": "TX-2401-0091",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 92
+        }
       },
       "right": {
         "id": "right-94",
@@ -3454,7 +4138,11 @@
         "currency": "USD",
         "reference": "TX-2401-0091",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 95
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3485,7 +4173,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0092"
         },
-        "group_key": "TX-2401-0092"
+        "group_key": "TX-2401-0092",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 93
+        }
       },
       "right": {
         "id": "right-95",
@@ -3494,7 +4186,11 @@
         "currency": "USD",
         "reference": "TX-2401-0092",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 96
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3525,7 +4221,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0093"
         },
-        "group_key": "TX-2401-0093"
+        "group_key": "TX-2401-0093",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 94
+        }
       },
       "right": {
         "id": "right-85",
@@ -3534,7 +4234,11 @@
         "currency": "USD",
         "reference": "TX-2401-0093",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 86
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3565,7 +4269,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0094"
         },
-        "group_key": "TX-2401-0094"
+        "group_key": "TX-2401-0094",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 95
+        }
       },
       "right": {
         "id": "right-90",
@@ -3574,7 +4282,11 @@
         "currency": "USD",
         "reference": "TX-2401-0094",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 91
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3605,7 +4317,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0095"
         },
-        "group_key": "TX-2401-0095"
+        "group_key": "TX-2401-0095",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 96
+        }
       },
       "right": {
         "id": "right-96",
@@ -3614,7 +4330,11 @@
         "currency": "USD",
         "reference": "TX-2401-0095",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 97
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3645,7 +4365,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0096"
         },
-        "group_key": "TX-2401-0096"
+        "group_key": "TX-2401-0096",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 97
+        }
       },
       "right": {
         "id": "right-91",
@@ -3654,7 +4378,11 @@
         "currency": "USD",
         "reference": "TX-2401-0096",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 92
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3685,7 +4413,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0097"
         },
-        "group_key": "TX-2401-0097"
+        "group_key": "TX-2401-0097",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 98
+        }
       },
       "right": {
         "id": "right-92",
@@ -3694,7 +4426,11 @@
         "currency": "USD",
         "reference": "TX-2401-0097",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 93
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3725,7 +4461,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0098"
         },
-        "group_key": "TX-2401-0098"
+        "group_key": "TX-2401-0098",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 99
+        }
       },
       "right": {
         "id": "right-93",
@@ -3734,7 +4474,11 @@
         "currency": "USD",
         "reference": "TX-2401-0098",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 94
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3765,7 +4509,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0099"
         },
-        "group_key": "TX-2401-0099"
+        "group_key": "TX-2401-0099",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 100
+        }
       },
       "right": {
         "id": "right-97",
@@ -3774,7 +4522,11 @@
         "currency": "USD",
         "reference": "TX-2401-0099",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 98
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3805,7 +4557,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0100"
         },
-        "group_key": "TX-2401-0100"
+        "group_key": "TX-2401-0100",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 101
+        }
       },
       "right": {
         "id": "right-98",
@@ -3814,7 +4570,11 @@
         "currency": "USD",
         "reference": "TX-2401-0100",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 99
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3845,7 +4605,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0101"
         },
-        "group_key": "TX-2401-0101"
+        "group_key": "TX-2401-0101",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 102
+        }
       },
       "right": {
         "id": "right-104",
@@ -3854,7 +4618,11 @@
         "currency": "USD",
         "reference": "TX-2401-0101",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 105
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3885,7 +4653,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0102"
         },
-        "group_key": "TX-2401-0102"
+        "group_key": "TX-2401-0102",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 103
+        }
       },
       "right": {
         "id": "right-99",
@@ -3894,7 +4666,11 @@
         "currency": "USD",
         "reference": "TX-2401-0102",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 100
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3925,7 +4701,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0103"
         },
-        "group_key": "TX-2401-0103"
+        "group_key": "TX-2401-0103",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 104
+        }
       },
       "right": {
         "id": "right-100",
@@ -3934,7 +4714,11 @@
         "currency": "USD",
         "reference": "TX-2401-0103",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 101
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -3965,7 +4749,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0105"
         },
-        "group_key": "TX-2401-0105"
+        "group_key": "TX-2401-0105",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 106
+        }
       },
       "right": {
         "id": "right-106",
@@ -3974,7 +4762,11 @@
         "currency": "USD",
         "reference": "TX-2401-0105",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 107
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4005,7 +4797,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0106"
         },
-        "group_key": "TX-2401-0106"
+        "group_key": "TX-2401-0106",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 107
+        }
       },
       "right": {
         "id": "right-107",
@@ -4014,7 +4810,11 @@
         "currency": "USD",
         "reference": "TX-2401-0106",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 108
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4045,7 +4845,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0107"
         },
-        "group_key": "TX-2401-0107"
+        "group_key": "TX-2401-0107",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 108
+        }
       },
       "right": {
         "id": "right-101",
@@ -4054,7 +4858,11 @@
         "currency": "USD",
         "reference": "TX-2401-0107",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 102
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4085,7 +4893,11 @@
           "description": "Northwind Traders sale",
           "reference": "TX-2401-0108"
         },
-        "group_key": "TX-2401-0108"
+        "group_key": "TX-2401-0108",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 109
+        }
       },
       "right": {
         "id": "right-108",
@@ -4094,7 +4906,11 @@
         "currency": "USD",
         "reference": "TX-2401-0108",
         "name": "Northwind Traders sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 109
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4125,7 +4941,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0109"
         },
-        "group_key": "TX-2401-0109"
+        "group_key": "TX-2401-0109",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 110
+        }
       },
       "right": {
         "id": "right-102",
@@ -4134,7 +4954,11 @@
         "currency": "USD",
         "reference": "TX-2401-0109",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 103
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4165,7 +4989,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0110"
         },
-        "group_key": "TX-2401-0110"
+        "group_key": "TX-2401-0110",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 111
+        }
       },
       "right": {
         "id": "right-111",
@@ -4174,7 +5002,11 @@
         "currency": "USD",
         "reference": "TX-2401-0110",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 112
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4205,7 +5037,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0111"
         },
-        "group_key": "TX-2401-0111"
+        "group_key": "TX-2401-0111",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 112
+        }
       },
       "right": {
         "id": "right-109",
@@ -4214,7 +5050,11 @@
         "currency": "USD",
         "reference": "TX-2401-0111",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 110
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4245,7 +5085,11 @@
           "description": "Lucerne Publishing sale",
           "reference": "TX-2401-0112"
         },
-        "group_key": "TX-2401-0112"
+        "group_key": "TX-2401-0112",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 113
+        }
       },
       "right": {
         "id": "right-112",
@@ -4254,7 +5098,11 @@
         "currency": "USD",
         "reference": "TX-2401-0112",
         "name": "Lucerne Publishing sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 113
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4285,7 +5133,11 @@
           "description": "Proseware Cafe sale",
           "reference": "TX-2401-0113"
         },
-        "group_key": "TX-2401-0113"
+        "group_key": "TX-2401-0113",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 114
+        }
       },
       "right": {
         "id": "right-113",
@@ -4294,7 +5146,11 @@
         "currency": "USD",
         "reference": "TX-2401-0113",
         "name": "Proseware Cafe sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 114
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4325,7 +5181,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0114"
         },
-        "group_key": "TX-2401-0114"
+        "group_key": "TX-2401-0114",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 115
+        }
       },
       "right": {
         "id": "right-103",
@@ -4334,7 +5194,11 @@
         "currency": "USD",
         "reference": "TX-2401-0114",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 104
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4365,7 +5229,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0115"
         },
-        "group_key": "TX-2401-0115"
+        "group_key": "TX-2401-0115",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 116
+        }
       },
       "right": {
         "id": "right-114",
@@ -4374,7 +5242,11 @@
         "currency": "USD",
         "reference": "TX-2401-0115",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 115
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4405,7 +5277,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0116"
         },
-        "group_key": "TX-2401-0116"
+        "group_key": "TX-2401-0116",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 117
+        }
       },
       "right": {
         "id": "right-116",
@@ -4414,7 +5290,11 @@
         "currency": "USD",
         "reference": "TX-2401-0116",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 117
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4445,7 +5325,11 @@
           "description": "Fabrikam Goods sale",
           "reference": "TX-2401-0117"
         },
-        "group_key": "TX-2401-0117"
+        "group_key": "TX-2401-0117",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 118
+        }
       },
       "right": {
         "id": "right-110",
@@ -4454,7 +5338,11 @@
         "currency": "USD",
         "reference": "TX-2401-0117",
         "name": "Fabrikam Goods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 111
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4485,7 +5373,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0118"
         },
-        "group_key": "TX-2401-0118"
+        "group_key": "TX-2401-0118",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 119
+        }
       },
       "right": {
         "id": "right-118",
@@ -4494,7 +5386,11 @@
         "currency": "USD",
         "reference": "TX-2401-0118",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 119
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4525,7 +5421,11 @@
           "description": "Coho Vineyard sale",
           "reference": "TX-2401-0119"
         },
-        "group_key": "TX-2401-0119"
+        "group_key": "TX-2401-0119",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 120
+        }
       },
       "right": {
         "id": "right-119",
@@ -4534,7 +5434,11 @@
         "currency": "USD",
         "reference": "TX-2401-0119",
         "name": "Coho Vineyard sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 120
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4565,7 +5469,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0120"
         },
-        "group_key": "TX-2401-0120"
+        "group_key": "TX-2401-0120",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 121
+        }
       },
       "right": {
         "id": "right-117",
@@ -4574,7 +5482,11 @@
         "currency": "USD",
         "reference": "TX-2401-0120",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 118
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -4606,7 +5518,11 @@
         "description": "Wingtip Gifts sale",
         "reference": "TX-2401-0018"
       },
-      "group_key": "TX-2401-0018"
+      "group_key": "TX-2401-0018",
+      "location": {
+        "file": "inputs/left.csv",
+        "row": 19
+      }
     },
     {
       "id": "left-89",
@@ -4623,7 +5539,11 @@
         "description": "Tailspin Toys sale",
         "reference": "TX-2401-0089"
       },
-      "group_key": "TX-2401-0089"
+      "group_key": "TX-2401-0089",
+      "location": {
+        "file": "inputs/left.csv",
+        "row": 90
+      }
     }
   ],
   "unmatched_right": [
@@ -4634,7 +5554,11 @@
       "currency": "USD",
       "reference": "TX-2401-0999",
       "name": "Unidentified card settlement",
-      "source": "right"
+      "source": "right",
+      "location": {
+        "file": "inputs/right.csv",
+        "row": 84
+      }
     }
   ],
   "amount_diff": [
@@ -4654,7 +5578,11 @@
           "description": "Contoso Retail sale",
           "reference": "TX-2401-0042"
         },
-        "group_key": "TX-2401-0042"
+        "group_key": "TX-2401-0042",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 43
+        }
       },
       "right": {
         "id": "right-43",
@@ -4663,7 +5591,11 @@
         "currency": "USD",
         "reference": "TX-2401-0042",
         "name": "Contoso Retail sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 44
+        }
       },
       "diff_minor": 2500,
       "match": {
@@ -4694,7 +5626,11 @@
           "description": "Wingtip Gifts sale",
           "reference": "TX-2401-0104"
         },
-        "group_key": "TX-2401-0104"
+        "group_key": "TX-2401-0104",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 105
+        }
       },
       "right": {
         "id": "right-105",
@@ -4703,7 +5639,11 @@
         "currency": "USD",
         "reference": "TX-2401-0104",
         "name": "Wingtip Gifts sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 106
+        }
       },
       "diff_minor": 4075,
       "match": {
@@ -4736,7 +5676,11 @@
           "description": "Adventure Works sale",
           "reference": "TX-2401-0030"
         },
-        "group_key": "TX-2401-0030"
+        "group_key": "TX-2401-0030",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 31
+        }
       },
       "right": {
         "id": "right-52",
@@ -4745,7 +5689,11 @@
         "currency": "USD",
         "reference": "TX-2401-0030",
         "name": "Adventure Works sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 53
+        }
       },
       "days_diff": 6,
       "match": {
@@ -4776,7 +5724,11 @@
           "description": "Litware Foods sale",
           "reference": "TX-2401-0075"
         },
-        "group_key": "TX-2401-0075"
+        "group_key": "TX-2401-0075",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 76
+        }
       },
       "right": {
         "id": "right-115",
@@ -4785,7 +5737,11 @@
         "currency": "USD",
         "reference": "TX-2401-0075",
         "name": "Litware Foods sale settlement",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 116
+        }
       },
       "days_diff": 9,
       "match": {

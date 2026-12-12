@@ -91,6 +91,10 @@
         "date": "2024-02-07T00:00:00Z",
         "group_key": "CN-1005",
         "id": "left-5",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 6
+        },
         "name": "Credit note refund",
         "raw": {
           "amount": "(45.00)",
@@ -110,6 +114,10 @@
         "currency": "USD",
         "date": "2024-02-09T00:00:00Z",
         "id": "right-6",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 7
+        },
         "name": "Account fee",
         "reference": "BANK-CHG",
         "source": "right"
@@ -126,6 +134,10 @@
           "date": "2024-02-06T00:00:00Z",
           "group_key": "INV-1004",
           "id": "left-4",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 5
+          },
           "name": "Project milestone",
           "raw": {
             "amount": "15,000.00",
@@ -153,6 +165,10 @@
           "currency": "USD",
           "date": "2024-02-06T00:00:00Z",
           "id": "right-4",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 5
+          },
           "name": "Wire in",
           "reference": "INV-1004",
           "source": "right"

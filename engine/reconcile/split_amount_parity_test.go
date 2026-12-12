@@ -85,7 +85,8 @@ func TestSplitAmountLedgerMatchesSingleColumnLedger(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return buf.String()
+		// The two ledgers are different files; every other byte must match.
+		return strings.ReplaceAll(buf.String(), ledgerPath, "LEDGER")
 	}
 
 	for _, partitioned := range []bool{false, true} {
@@ -93,7 +94,7 @@ func TestSplitAmountLedgerMatchesSingleColumnLedger(t *testing.T) {
 			want := run(t, singleLedger, singleCfg, partitioned)
 			got := run(t, splitLedger, splitCfg, partitioned)
 			if got != want {
-				t.Fatalf("split ledger result differs from single-column ledger\nsplit:\n%s\nsingle:\n%s", got, want)
+				t.Fatalf("split ledger result differs from single-column ledger\nsplit:\n%.2000s\nsingle:\n%.2000s", got, want)
 			}
 			for _, event := range []string{`"type":"match"`, `"type":"amount_diff"`, `"type":"unmatched_left"`, `"type":"unmatched_right"`} {
 				if !strings.Contains(got, event) {

@@ -67,6 +67,14 @@ func (in *CSVInput) Read() ([]string, error) {
 	return record, nil
 }
 
+// Line returns the 1-based line where the record last returned by Read
+// starts. Quoted fields spanning lines and skipped blank lines make it
+// differ from the record's position.
+func (in *CSVInput) Line() int {
+	line, _ := in.reader.FieldPos(0)
+	return line
+}
+
 // Close closes the underlying file.
 func (in *CSVInput) Close() error { return in.file.Close() }
 

@@ -39,7 +39,11 @@
           "description": "Card sale",
           "reference": "STRIPE-7"
         },
-        "group_key": "STRIPE-7"
+        "group_key": "STRIPE-7",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "stripe-1",
@@ -48,7 +52,11 @@
         "currency": "USD",
         "reference": "STRIPE-7",
         "name": "Stripe payout",
-        "source": "stripe"
+        "source": "stripe",
+        "location": {
+          "file": "inputs/stripe.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -79,7 +87,11 @@
           "description": "Wallet sale",
           "reference": "PAYPAL-7"
         },
-        "group_key": "PAYPAL-7"
+        "group_key": "PAYPAL-7",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "paypal-1",
@@ -88,7 +100,11 @@
         "currency": "USD",
         "reference": "PAYPAL-7",
         "name": "PayPal payout",
-        "source": "paypal"
+        "source": "paypal",
+        "location": {
+          "file": "inputs/paypal.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",

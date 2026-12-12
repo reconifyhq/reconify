@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
@@ -25,6 +24,9 @@ type groupedPartitionFiles struct {
 	data  []string
 	rows  []string
 	count int
+	// input is the original file the partitions were staged from; restored
+	// rows report it as their location.
+	input string
 }
 
 func partitionCSVWithSidecars(ctx context.Context, source, input string, filter *parser.RowFilter, keyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, error) {
@@ -169,10 +171,8 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 		if err := writers[p].Write(record); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}
-		if _, err := rowWriters[p].WriteString(strconv.Itoa(rowNum - 1)); err != nil {
-			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
-		}
-		if err := rowWriters[p].WriteByte('\n'); err != nil {
+		origin := newPartitionRow(rowNum-1, r.Line())
+		if err := origin.write(rowWriters[p]); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}
 		if duplicateKeyCol != "" {
@@ -186,10 +186,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 			if err := duplicateWriters[duplicatePart].Write(record); err != nil {
 				return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 			}
-			if _, err := duplicateRowWriters[duplicatePart].WriteString(strconv.Itoa(rowNum - 1)); err != nil {
-				return groupedPartitionFiles{}, groupedPartitionFiles{}, err
-			}
-			if err := duplicateRowWriters[duplicatePart].WriteByte('\n'); err != nil {
+			if err := origin.write(duplicateRowWriters[duplicatePart]); err != nil {
 				return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 			}
 		}
@@ -218,11 +215,12 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 			}
 		}
 	}
-	main := groupedPartitionFiles{data: dataPaths, rows: rowPaths, count: rows}
+	locationFile := parser.LocationFile(ctx, input)
+	main := groupedPartitionFiles{data: dataPaths, rows: rowPaths, count: rows, input: locationFile}
 	if duplicateKeyCol == "" {
 		return main, groupedPartitionFiles{}, nil
 	}
-	return main, groupedPartitionFiles{data: duplicateDataPaths, rows: duplicateRowPaths, count: rows}, nil
+	return main, groupedPartitionFiles{data: duplicateDataPaths, rows: duplicateRowPaths, count: rows, input: locationFile}, nil
 }
 
 func csvColumnIndex(header []string, keyCol string) int {

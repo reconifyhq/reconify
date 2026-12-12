@@ -28,6 +28,7 @@ type diskIndex struct {
 	getSQL    *sql.Stmt
 	usedBits  []uint64
 	tmpDir    string
+	origins   locationOrigins
 }
 
 const diskIndexBatchSize = 10_000
@@ -79,6 +80,9 @@ func NewDiskIndex(spillDir string) (RightIndex, error) {
 			currency  TEXT,
 			name      TEXT,
 			source    TEXT,
+			origin    INTEGER NOT NULL DEFAULT -1,
+			loc_row   INTEGER NOT NULL DEFAULT 0,
+			loc_line  INTEGER NOT NULL DEFAULT 0,
 			used      INTEGER NOT NULL DEFAULT 0
 		);
 	`); err != nil {
@@ -93,7 +97,7 @@ func NewDiskIndex(spillDir string) (RightIndex, error) {
 	}
 
 	getSQL, err := db.Prepare(`
-		SELECT rowid, id, date_unix, amount, currency, name, source
+		SELECT rowid, id, date_unix, amount, currency, name, source, origin, loc_row, loc_line
 		FROM tx
 		WHERE ref = ?;
 	`)
@@ -116,8 +120,8 @@ func (d *diskIndex) Add(tx Transaction) error {
 			return fmt.Errorf("begin disk index insert transaction: %w", err)
 		}
 		insertSQL, err := insertTx.Prepare(`
-			INSERT INTO tx (ref, id, date_unix, amount, currency, name, source, used)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 0);
+			INSERT INTO tx (ref, id, date_unix, amount, currency, name, source, origin, loc_row, loc_line, used)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0);
 		`)
 		if err != nil {
 			_ = insertTx.Rollback()
@@ -135,6 +139,9 @@ func (d *diskIndex) Add(tx Transaction) error {
 		tx.Currency,
 		tx.Name,
 		tx.Source,
+		originID(d.origins.intern(tx.Location)),
+		tx.Location.Row,
+		tx.Location.Line,
 	); err != nil {
 		return fmt.Errorf("disk index insert: %w", err)
 	}
@@ -185,9 +192,11 @@ func (d *diskIndex) Get(ref string) (buckets []*bucket, err error) {
 	buckets = make([]*bucket, 0, 1)
 	for rows.Next() {
 		b := &bucket{}
-		if err := rows.Scan(&b.rowID, &b.id, &b.dateUnix, &b.amount, &b.currency, &b.name, &b.source); err != nil {
+		var origin int64
+		if err := rows.Scan(&b.rowID, &b.id, &b.dateUnix, &b.amount, &b.currency, &b.name, &b.source, &origin, &b.row, &b.line); err != nil {
 			return nil, fmt.Errorf("disk index get scan: %w", err)
 		}
+		b.origin = d.origins.byID(origin)
 		if d.isUsed(b.rowID) {
 			continue
 		}
@@ -236,7 +245,7 @@ func (d *diskIndex) IterateUnused(fn func(tx Transaction) error) (err error) {
 		return err
 	}
 	rows, err := d.db.Query(`
-		SELECT rowid, ref, id, date_unix, amount, currency, name, source
+		SELECT rowid, ref, id, date_unix, amount, currency, name, source, origin, loc_row, loc_line
 		FROM tx
 		ORDER BY rowid;
 	`)
@@ -259,8 +268,11 @@ func (d *diskIndex) IterateUnused(fn func(tx Transaction) error) (err error) {
 			currency string
 			name     string
 			source   string
+			origin   int64
+			locRow   int64
+			locLine  int64
 		)
-		if err := rows.Scan(&rowID, &ref, &id, &dateUnix, &amount, &currency, &name, &source); err != nil {
+		if err := rows.Scan(&rowID, &ref, &id, &dateUnix, &amount, &currency, &name, &source, &origin, &locRow, &locLine); err != nil {
 			return fmt.Errorf("iterate unused scan: %w", err)
 		}
 		if d.isUsed(rowID) {
@@ -274,6 +286,7 @@ func (d *diskIndex) IterateUnused(fn func(tx Transaction) error) (err error) {
 			Reference: ref,
 			Name:      name,
 			Source:    source,
+			Location:  (&bucket{origin: d.origins.byID(origin), row: locRow, line: locLine}).location(),
 		}); err != nil {
 			return err
 		}

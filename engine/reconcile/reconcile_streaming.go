@@ -115,13 +115,17 @@ func legacyProgressSink(progress ProgressFunc) TelemetrySink {
 type streamingDuplicateOptions struct {
 	rightRepresentativeRows    map[int]struct{}
 	leftRepresentativeRows     map[int]struct{}
-	rightPartitionOriginalRows []int
-	leftPartitionOriginalRows  []int
+	rightPartitionOriginalRows []partitionRow
+	leftPartitionOriginalRows  []partitionRow
+	// rightPartitionInput and leftPartitionInput are the original files the
+	// partitions were staged from.
+	rightPartitionInput string
+	leftPartitionInput  string
 }
 
-func partitionOriginalRow(originalRows []int, rowNum int) int {
+func partitionOriginalRow(originalRows []partitionRow, rowNum int) int {
 	if rowNum > 0 && rowNum <= len(originalRows) {
-		return originalRows[rowNum-1]
+		return originalRows[rowNum-1].Row
 	}
 	return rowNum
 }
@@ -255,7 +259,7 @@ func reconcileStreamingWithOptions(
 
 	if err := ParseEach(ctx, rightSource, rightPath, rightCfgNoRaw, func(tx Transaction, rowNum int) error {
 		totalRight++
-		restorePartitionTransactionID(&tx, rightSource, duplicateOptions.rightPartitionOriginalRows, rowNum)
+		restorePartitionTransaction(&tx, rightSource, duplicateOptions.rightPartitionInput, duplicateOptions.rightPartitionOriginalRows, rowNum)
 		if err := cc.Observe(rightSource, tx); err != nil {
 			return err
 		}
@@ -444,7 +448,7 @@ func reconcileStreamingWithOptions(
 
 	if err := ParseEach(ctx, leftSource, leftPath, leftCfg, func(ltx Transaction, rowNum int) error {
 		totalLeft++
-		restorePartitionTransactionID(&ltx, leftSource, duplicateOptions.leftPartitionOriginalRows, rowNum)
+		restorePartitionTransaction(&ltx, leftSource, duplicateOptions.leftPartitionInput, duplicateOptions.leftPartitionOriginalRows, rowNum)
 		if err := cc.Observe(leftSource, ltx); err != nil {
 			return err
 		}
@@ -758,11 +762,13 @@ func reconcileStreamingWithOptions(
 	return nil
 }
 
-func restorePartitionTransactionID(tx *Transaction, source string, originalRows []int, rowNum int) {
-	if len(originalRows) == 0 {
+// restorePartitionTransaction gives a row parsed from a partition spill file
+// the ID and location of its original input row.
+func restorePartitionTransaction(tx *Transaction, source, input string, originalRows []partitionRow, rowNum int) {
+	if rowNum <= 0 || rowNum > len(originalRows) {
 		return
 	}
-	tx.ID = fmt.Sprintf("%s-%d", source, partitionOriginalRow(originalRows, rowNum))
+	originalRows[rowNum-1].restore(tx, source, input)
 }
 
 // matchByNameTokensStreaming runs the Jaccard secondary pass on pre-buffered

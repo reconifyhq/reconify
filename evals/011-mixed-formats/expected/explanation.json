@@ -91,6 +91,10 @@
         "date": "2024-01-10T00:00:00Z",
         "group_key": "INV-2005",
         "id": "left-5",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 6
+        },
         "name": "Courier fees",
         "raw": {
           "Amount": "75.25",
@@ -110,6 +114,10 @@
         "currency": "USD",
         "date": "2024-01-12T08:30:00Z",
         "id": "right-5",
+        "location": {
+          "file": "inputs/right.json",
+          "row": 5
+        },
         "name": "UNREFERENCED CREDIT",
         "reference": "BANK-7731",
         "source": "right"
@@ -126,6 +134,10 @@
           "date": "2024-01-09T00:00:00Z",
           "group_key": "INV-2004",
           "id": "left-4",
+          "location": {
+            "file": "inputs/left.csv",
+            "row": 5
+          },
           "name": "Platform subscription",
           "raw": {
             "Amount": "2150.00",
@@ -153,6 +165,10 @@
           "currency": "USD",
           "date": "2024-01-09T11:12:59Z",
           "id": "right-4",
+          "location": {
+            "file": "inputs/right.json",
+            "row": 4
+          },
           "name": "INITECH PAYMENT",
           "reference": "INV-2004",
           "source": "right"

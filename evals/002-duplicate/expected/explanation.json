@@ -91,6 +91,10 @@
         "date": "2024-01-01T00:00:00Z",
         "group_key": "PAY-002",
         "id": "left-2",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        },
         "name": "Customer payment",
         "raw": {
           "amount": "100.00",
@@ -115,6 +119,10 @@
             "date": "2024-01-01T00:00:00Z",
             "group_key": "PAY-002",
             "id": "left-1",
+            "location": {
+              "file": "inputs/left.csv",
+              "row": 2
+            },
             "name": "Customer payment",
             "raw": {
               "amount": "100.00",
@@ -132,6 +140,10 @@
             "date": "2024-01-01T00:00:00Z",
             "group_key": "PAY-002",
             "id": "left-2",
+            "location": {
+              "file": "inputs/left.csv",
+              "row": 3
+            },
             "name": "Customer payment",
             "raw": {
               "amount": "100.00",

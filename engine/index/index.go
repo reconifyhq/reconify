@@ -30,6 +30,9 @@ type bucket struct {
 	currency string
 	name     string
 	source   string
+	origin   *locationOrigin // shared file and sheet of the row's input
+	row      int64
+	line     int64
 	used     bool
 }
 
@@ -44,6 +47,7 @@ func (b *bucket) toTransaction(ref string) Transaction {
 		Reference: ref,
 		Name:      b.name,
 		Source:    b.source,
+		Location:  b.location(),
 	}
 }
 
@@ -87,7 +91,8 @@ type RightIndex interface {
 
 // memoryIndex is the default in-memory RightIndex implementation.
 //
-// Memory: each bucket stores 4 strings + 2 int64s + 1 bool. Reference and Raw
+// Memory: each bucket stores 4 strings, a shared origin pointer, 4 int64s,
+// and 1 bool. Reference and Raw
 // are not stored per-bucket (Reference is the map key; Raw is stripped at Add).
 // Date is stored as int64 Unix nanos — no *Location pointer.
 // At 20M right-side rows, expect 4–6 GB depending on average string lengths.
@@ -95,8 +100,9 @@ type RightIndex interface {
 // Documented limit: if the right side does not fit in RAM, implement RightIndex
 // backed by SQLite, mmap, or another disk store and pass it to ReconcileStreaming.
 type memoryIndex struct {
-	data map[string][]*bucket
-	seq  int64 // last insertion sequence handed out; stored in bucket.rowID
+	data    map[string][]*bucket
+	seq     int64 // last insertion sequence handed out; stored in bucket.rowID
+	origins locationOrigins
 }
 
 // MemoryIndex names the in-memory implementation for callers that need to
@@ -121,6 +127,9 @@ func (m *memoryIndex) Add(tx Transaction) error {
 		currency: tx.Currency,
 		name:     tx.Name,
 		source:   tx.Source,
+		origin:   m.origins.intern(tx.Location),
+		row:      int64(tx.Location.Row),
+		line:     int64(tx.Location.Line),
 	}
 	m.data[tx.Reference] = append(m.data[tx.Reference], b)
 	return nil

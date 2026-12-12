@@ -25,6 +25,25 @@ type Transaction struct {
 	// configured logical names. It is nil for sources without financials.
 	Financials      map[string]int64 `json:"financials,omitempty"`
 	FinancialChecks []FinancialCheck `json:"financial_checks,omitempty"`
+	// Location is where the row was read from. Parsers always set it; it is
+	// omitted only for transactions built outside a parser.
+	Location Location `json:"location,omitzero"`
+}
+
+// Location identifies the physical row a transaction was read from, so a
+// reviewer can open the file at that row. The transaction ID stays an opaque
+// stable key and must not be parsed for this.
+type Location struct {
+	// File is the input path as configured or passed on the command line.
+	File string `json:"file"`
+	// Sheet is the worksheet name for XLSX inputs.
+	Sheet string `json:"sheet,omitempty"`
+	// Row is the 1-based physical row, counting the header as row 1 for
+	// CSV and XLSX. For JSON and NDJSON it is the 1-based object position.
+	Row int `json:"row"`
+	// Line is the 1-based CSV line where the record starts, set only when it
+	// differs from Row (quoted fields spanning lines, or blank lines).
+	Line int `json:"line,omitempty"`
 }
 
 // FinancialCheck is a source-local expectation evaluated during parsing.

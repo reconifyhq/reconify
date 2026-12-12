@@ -91,6 +91,10 @@
         "date": "2024-01-02T00:00:00Z",
         "group_key": "PAY-002",
         "id": "left-2",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        },
         "name": "Second payment",
         "raw": {
           "amount": "75.00",
@@ -110,6 +114,10 @@
         "currency": "USD",
         "date": "2024-01-02T00:00:00Z",
         "id": "right-2",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        },
         "name": "Second payment",
         "reference": "ORPHAN-9",
         "source": "right"

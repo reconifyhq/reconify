@@ -22,7 +22,10 @@ import (
 //	total_left, total_right, matched, unmatched_left, unmatched_right,
 //	amount_diff_count, timing_diff_count, duplicate_count, match_rate_pct,
 //	matched_amount_left, matched_amount_right, unmatched_amount_left,
-//	unmatched_amount_right, amount_diff_total, total_discrepancy, reconciled_rate_pct
+//	unmatched_amount_right, amount_diff_total, total_discrepancy, reconciled_rate_pct,
+//	financial_field, financial_actual, financial_expected, financial_diff_minor, financial_status,
+//	left_file, left_sheet, left_row, left_line,
+//	right_file, right_sheet, right_row, right_line
 //
 // Unused columns for a given event type are empty string.
 // CSVWriter does not implement RunInfoSetter — audit users should use json formats.
@@ -39,6 +42,26 @@ var csvHeader = []string{
 	"matched_amount_left", "matched_amount_right", "unmatched_amount_left",
 	"unmatched_amount_right", "amount_diff_total", "total_discrepancy", "reconciled_rate_pct",
 	"financial_field", "financial_actual", "financial_expected", "financial_diff_minor", "financial_status",
+	"left_file", "left_sheet", "left_row", "left_line",
+	"right_file", "right_sheet", "right_row", "right_line",
+}
+
+// Column offsets of the appended location columns.
+const (
+	csvLeftLocation  = 39
+	csvRightLocation = 43
+)
+
+// txLocation fills the file, sheet, row, and line columns starting at col.
+func txLocation(row []string, col int, loc Location) {
+	row[col] = SanitizeCSVField(loc.File)
+	row[col+1] = SanitizeCSVField(loc.Sheet)
+	if loc.Row > 0 {
+		row[col+2] = fmtInt(loc.Row)
+	}
+	if loc.Line > 0 {
+		row[col+3] = fmtInt(loc.Line)
+	}
 }
 
 type csvWriter struct {
@@ -96,6 +119,7 @@ func txLeft(row []string, tx Transaction) {
 	row[4] = SanitizeCSVField(tx.Reference)
 	row[5] = SanitizeCSVField(tx.Name)
 	row[6] = SanitizeCSVField(tx.Currency)
+	txLocation(row, csvLeftLocation, tx.Location)
 }
 
 func txRight(row []string, tx Transaction) {
@@ -105,6 +129,7 @@ func txRight(row []string, tx Transaction) {
 	row[10] = SanitizeCSVField(tx.Reference)
 	row[11] = SanitizeCSVField(tx.Name)
 	row[12] = SanitizeCSVField(tx.Currency)
+	txLocation(row, csvRightLocation, tx.Location)
 }
 
 func (c *csvWriter) WriteMatch(pair MatchedPair) error {

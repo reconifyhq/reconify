@@ -45,7 +45,11 @@
           "description": "Annual license",
           "reference": "INV-1001"
         },
-        "group_key": "INV-1001"
+        "group_key": "INV-1001",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "right": {
         "id": "right-1",
@@ -54,7 +58,11 @@
         "currency": "USD",
         "reference": "INV-1001",
         "name": "Wire in",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 2
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -85,7 +93,11 @@
           "description": "Credit note refund",
           "reference": "CN-1002"
         },
-        "group_key": "CN-1002"
+        "group_key": "CN-1002",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 3
+        }
       },
       "right": {
         "id": "right-2",
@@ -94,7 +106,11 @@
         "currency": "USD",
         "reference": "CN-1002",
         "name": "Wire out",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 3
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -125,7 +141,11 @@
           "description": "Credit note refund",
           "reference": "CN-1003"
         },
-        "group_key": "CN-1003"
+        "group_key": "CN-1003",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 4
+        }
       },
       "right": {
         "id": "right-3",
@@ -134,7 +154,11 @@
         "currency": "USD",
         "reference": "CN-1003",
         "name": "Wire out",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 4
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -165,7 +189,11 @@
           "description": "Support plan",
           "reference": "INV-1006"
         },
-        "group_key": "INV-1006"
+        "group_key": "INV-1006",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 7
+        }
       },
       "right": {
         "id": "right-5",
@@ -174,7 +202,11 @@
         "currency": "USD",
         "reference": "INV-1006",
         "name": "Wire in",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 6
+        }
       },
       "match": {
         "pass": "reference_one_to_one",
@@ -206,7 +238,11 @@
         "description": "Credit note refund",
         "reference": "CN-1005"
       },
-      "group_key": "CN-1005"
+      "group_key": "CN-1005",
+      "location": {
+        "file": "inputs/left.csv",
+        "row": 6
+      }
     }
   ],
   "unmatched_right": [
@@ -217,7 +253,11 @@
       "currency": "USD",
       "reference": "BANK-CHG",
       "name": "Account fee",
-      "source": "right"
+      "source": "right",
+      "location": {
+        "file": "inputs/right.csv",
+        "row": 7
+      }
     }
   ],
   "amount_diff": [
@@ -237,7 +277,11 @@
           "description": "Project milestone",
           "reference": "INV-1004"
         },
-        "group_key": "INV-1004"
+        "group_key": "INV-1004",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 5
+        }
       },
       "right": {
         "id": "right-4",
@@ -246,7 +290,11 @@
         "currency": "USD",
         "reference": "INV-1004",
         "name": "Wire in",
-        "source": "right"
+        "source": "right",
+        "location": {
+          "file": "inputs/right.csv",
+          "row": 5
+        }
       },
       "diff_minor": 1000,
       "match": {

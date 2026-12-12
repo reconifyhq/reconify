@@ -52,7 +52,11 @@
           "description": "Full invoice",
           "reference": "INV-005"
         },
-        "group_key": "INV-005"
+        "group_key": "INV-005",
+        "location": {
+          "file": "inputs/left.csv",
+          "row": 2
+        }
       },
       "rights": [
         {
@@ -70,7 +74,11 @@
             "description": "Installment 1",
             "reference": "INV-005"
           },
-          "group_key": "Installment 1"
+          "group_key": "Installment 1",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 2
+          }
         },
         {
           "id": "right-2",
@@ -87,7 +95,11 @@
             "description": "Installment 2",
             "reference": "INV-005"
           },
-          "group_key": "Installment 2"
+          "group_key": "Installment 2",
+          "location": {
+            "file": "inputs/right.csv",
+            "row": 3
+          }
         }
       ],
       "match": {
