@@ -185,6 +185,73 @@
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "INPUT_STATEMENT_INVALID"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "category": {
+                    "const": "input"
+                  },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "detail": {
+                        "type": "string",
+                        "description": "Human-readable description of the problem."
+                      },
+                      "file": {
+                        "type": "string",
+                        "description": "Input file path."
+                      },
+                      "format": {
+                        "type": "string",
+                        "description": "Statement parser type.",
+                        "enum": [
+                          "ofx",
+                          "camt053",
+                          "mt940"
+                        ]
+                      },
+                      "line": {
+                        "type": "integer",
+                        "description": "1-based line where the problem was found, when known."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "description": "Why the file was refused.",
+                        "enum": [
+                          "malformed",
+                          "doctype_forbidden",
+                          "depth_exceeded",
+                          "unsupported_document",
+                          "charset_unsupported"
+                        ]
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "Source name, or the file path when the file was read without a source mapping."
+                      }
+                    },
+                    "required": [
+                      "format",
+                      "source",
+                      "file",
+                      "reason",
+                      "detail"
+                    ]
+                  }
+                }
+              }
             }
           ]
         }

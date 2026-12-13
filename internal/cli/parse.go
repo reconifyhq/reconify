@@ -23,7 +23,8 @@ func newParseCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "parse",
 		Short: "Parse an input file according to source configuration",
-		Long: `Parse a CSV, JSON, or XLSX input file using a configured source parser.
+		Long: `Parse a CSV, JSON, XLSX, or bank statement (OFX, camt.053, MT940) input file
+using a configured source parser.
 Streams parsed transactions to stdout in the requested format.
 
 Formats:

@@ -47,7 +47,7 @@ type Transaction struct {
 
 | Field | Required | Description |
 |---|---|---|
-| `type` | no | `csv`, `json`, `xlsx`, or `auto`; empty defaults to extension inference |
+| `type` | no | `csv`, `json`, `xlsx`, `ofx`, `camt053`, `mt940`, or `auto`; empty defaults to extension inference. The bank statement types need no column mapping |
 | `sheet` | no | XLSX sheet name; defaults to the first sheet |
 | `date_col` | yes | column name for the transaction date |
 | `date_layout` | yes | Go time layout, e.g. `2006-01-02` |

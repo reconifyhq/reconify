@@ -2,7 +2,7 @@
 
 This directory contains the Reconify documentation website. It is a Fumadocs app built on Next.js and reads Markdown/MDX from `content/docs`.
 
-Reconify is an open-source reconciliation engine for financial data. It parses CSV, JSON/NDJSON, and XLSX files from multiple sources, normalizes transactions, and matches them using configurable rules.
+Reconify is an open-source reconciliation engine for financial data. It parses CSV, JSON/NDJSON, and XLSX files and OFX, camt.053, and MT940 bank statements from multiple sources, normalizes transactions, and matches them using configurable rules.
 
 The canonical public CLI documentation lives under `content/docs/cli`. The SaaS
 developer-docs site mirrors this tree with the repository sync command documented

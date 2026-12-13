@@ -30,7 +30,8 @@ type Source struct {
 	Parser      ParserCfg `yaml:"parser"`
 }
 
-// ParserCfg defines source parsing configuration for CSV, JSON, and XLSX files.
+// ParserCfg defines source parsing configuration for CSV, JSON, XLSX, and
+// bank statement (OFX, camt.053, MT940) files.
 type ParserCfg struct {
 	Type string `yaml:"type"`
 	// Delimiter is the field separator of a delimited (CSV-family) source:
@@ -39,8 +40,8 @@ type ParserCfg struct {
 	// and first lines, and every other delimited file is comma-separated.
 	// It is ignored for JSON and XLSX sources.
 	Delimiter  string `yaml:"delimiter,omitempty"`
-	DateCol    string `yaml:"date_col"`
-	DateLayout string `yaml:"date_layout"`
+	DateCol    string `yaml:"date_col,omitempty"`
+	DateLayout string `yaml:"date_layout,omitempty"`
 	TZ         string `yaml:"tz"`
 	// AmountCol is the signed amount column. It is mutually exclusive with
 	// DebitCol/CreditCol, which describe ledger-style split amount columns.
@@ -102,6 +103,9 @@ type ParserCfg struct {
 	// balances, or both. When set, the summary reports opening, movement,
 	// and closing balance for the source and cross-checks them.
 	Balance *BalanceCfg `yaml:"balance,omitempty"`
+	// Statement holds options for the bank statement types (ofx, camt053,
+	// mt940).
+	Statement *StatementCfg `yaml:"statement,omitempty"`
 }
 
 // BalanceCfg declares the statement balances of one source's input. At least
@@ -472,15 +476,17 @@ type IndexCfg struct {
 type LimitsCfg struct {
 	// MaxInputBytes caps the on-disk size of each input file, checked before parsing.
 	MaxInputBytes *int64 `yaml:"max_input_bytes,omitempty"`
-	// MaxRows caps the data rows (excluding the header) read from each input file.
+	// MaxRows caps the data rows (excluding the header) read from each input
+	// file; for bank statements, the entries.
 	MaxRows *int64 `yaml:"max_rows,omitempty"`
 	// MaxColumns caps header columns, fields per CSV record, keys per JSON row
 	// object, and cells per XLSX row.
 	MaxColumns *int64 `yaml:"max_columns,omitempty"`
-	// MaxCellBytes caps one CSV field, JSON string or scalar value, or XLSX cell.
+	// MaxCellBytes caps one CSV field, JSON string or scalar value, XLSX cell,
+	// or bank statement text run or tag.
 	MaxCellBytes *int64 `yaml:"max_cell_bytes,omitempty"`
 	// MaxRowBytes caps one CSV record (including quoted line breaks), one JSON
-	// row object, or the cells of one XLSX row.
+	// row object, the cells of one XLSX row, or one bank statement entry.
 	MaxRowBytes *int64 `yaml:"max_row_bytes,omitempty"`
 	// XLSX holds limits that only apply to XLSX/XLSM workbooks.
 	XLSX XLSXLimitsCfg `yaml:"xlsx,omitempty"`
@@ -509,6 +515,7 @@ func Load(path string) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse YAML: %w", err)
 	}
+	cfg.applyStatementDefaults()
 
 	return &cfg, nil
 }
@@ -695,9 +702,19 @@ func validateSource(name string, source Source) []error {
 
 	parser := source.Parser
 	switch strings.ToLower(strings.TrimSpace(parser.Type)) {
-	case "", "auto", "csv", "json", "xlsx":
+	case "", "auto", "csv", "json", "xlsx", ParserTypeOFX, ParserTypeCAMT053, ParserTypeMT940:
 	default:
-		errs = append(errs, fmt.Errorf("sources.%s.parser.type: must be one of [csv, json, xlsx, auto] (got %q)", name, parser.Type))
+		errs = append(errs, fmt.Errorf("sources.%s.parser.type: must be one of [csv, json, xlsx, ofx, camt053, mt940, auto] (got %q)", name, parser.Type))
+	}
+
+	statementType := source.StatementType()
+	if statementType != "" {
+		errs = append(errs, validateStatementSource(name, statementType, parser)...)
+		// The format fixes the layout; fill the column mapping so the shared
+		// checks below see what the parser will use.
+		parser = parser.WithStatementDefaults()
+	} else if parser.Statement != nil {
+		errs = append(errs, fmt.Errorf("sources.%s.parser.statement: only applies to ofx, camt053, and mt940 sources", name))
 	}
 
 	if parser.DateCol == "" {

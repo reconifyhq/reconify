@@ -39,6 +39,8 @@ func RawRowsEach(
 		return rawJSONRowsEach(ctx, filePath, limit, fn)
 	case "xlsx":
 		return rawXLSXRowsEach(ctx, filePath, cfg, limit, fn)
+	case config.ParserTypeOFX, config.ParserTypeCAMT053, config.ParserTypeMT940:
+		return rawStatementRowsEach(ctx, parserType, filePath, cfg, limit, fn)
 	default:
 		return nil, false, fmt.Errorf("unsupported parser type %q", parserType)
 	}

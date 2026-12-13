@@ -24,13 +24,16 @@ const (
 // preserves the historical unbounded behaviour.
 //
 //   - MaxInputBytes: on-disk size of the file, checked before parsing.
-//   - MaxRows: data rows (the header row is not counted).
+//   - MaxRows: data rows (the header row is not counted); for bank
+//     statements, entries.
 //   - MaxColumns: header columns, fields in any CSV record, keys in any JSON
 //     row object, and cells in any XLSX row.
 //   - MaxCellBytes: decoded size of any one CSV field, JSON string or scalar
-//     value, or XLSX cell.
+//     value, or XLSX cell; for bank statements, any run of text or one tag as
+//     written in the file, and any statement field.
 //   - MaxRowBytes: size of one CSV record (including quoted line breaks), one
-//     raw JSON row object, or the cells of one XLSX row.
+//     raw JSON row object, or the cells of one XLSX row; for bank statements,
+//     one entry as written in the file.
 //   - XLSXMaxUnzipBytes: total uncompressed size of an XLSX/XLSM archive.
 //   - XLSXMaxXMLBytes: largest worksheet or shared-strings part held in memory;
 //     larger parts are extracted to a temporary file instead. It must not

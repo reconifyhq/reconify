@@ -1,0 +1,74 @@
+---
+title: Bank Statements
+description: Reconcile OFX, ISO 20022 camt.053, and MT940 bank statements without converting them or mapping columns.
+---
+
+Banks export statements as OFX or QFX (US and UK), ISO 20022 camt.053 XML (Europe), and SWIFT MT940. Reconify reads all three directly, with no column mapping: each entry is read into the same fixed fields, whatever the format.
+
+```yaml
+version: 1
+sources:
+  bank:
+    file_pattern: statements/2026-11.xml
+    parser:
+      type: camt053          # or ofx, mt940
+  ledger:
+    file_pattern: ledger.csv
+    parser:
+      type: csv
+      date_col: date
+      date_layout: "2006-01-02"
+      amount_col: amount
+      ref_col: reference
+      multiplier: 100
+pairs:
+  bank_vs_ledger:
+    left: bank
+    right: ledger
+    date_window: 3d
+```
+
+`.ofx`, `.qfx`, `.sta`, `.mt940`, and `.940` files are recognized by extension, so `type` can be left out for them. Write `type: camt053` for a camt.053 `.xml` file. Without a config at all, `reconify reconcile --auto statement.xml ledger.csv --format json` and `reconify config infer` recognize all three.
+
+## What is matched
+
+By default the date is the booking date, the amount is signed (money in positive), and the reference is:
+
+- OFX: the `FITID`
+- camt.053: the `EndToEndId`, else the bank's `AcctSvcrRef`
+- MT940: the customer reference of the `:61:` line, else the bank reference
+
+To match on another field, point a column key at it: `ref_col: entry_reference`, `date_col: value_date`, or `name_col: description`. `reconify capabilities` lists every field under `parser.statement_fields`, and `reconify inspect statement.xml` shows their values. The [parser reference](/docs/cli/reference/parsers#bank-statements) maps each field to its source element in every format.
+
+The default `multiplier` is `100`. Set `multiplier: 1` for a JPY account or `1000` for a KWD account.
+
+## Balances
+
+The statement's own balances are checked against its entries without any configuration. camt.053 `OPBD` and `CLBD`, and MT940 `:60F:` and `:62F:`, give the opening and closing balance. `summary.balances[]` reports them with the movement of the entries, and a `balance_mismatch` warning flags a statement whose entries do not add up, which usually means the export is incomplete. OFX states only a closing balance (`LEDGERBAL`), so set `balance: {opening_minor: ...}` to check an OFX statement.
+
+camt.053 statements can include pending entries (`status: PDNG`) that the booked balances leave out. To reconcile and check booked entries only, filter on the status:
+
+```yaml
+parser:
+  type: camt053
+  filter:
+    - column: status
+      equals: BOOK
+```
+
+## Batched payments
+
+A camt.053 entry can bundle several transactions, such as a salary run or a supplier batch, booked as one amount. By default it is one row, matching the single line on the bank statement. To match each payment against the ledger, split it:
+
+```yaml
+parser:
+  type: camt053
+  statement:
+    split_batches: true
+```
+
+Each transaction detail becomes its own row with its own amount, `end_to_end_id`, and counterparty, and `batch_entry` holds the entry's position, so `group_col: batch_entry` groups the payments of one batch back together. If the details' amounts do not add up to the entry, the entry fails with `ROW_PARSE_ERROR`, or is skipped and listed under `on_row_error: skip`.
+
+## Untrusted files
+
+Statement files are parsed as untrusted input. A file that declares a `DOCTYPE` or XML entities is refused, which rules out entity expansion and external entity attacks, and the [input limits](/docs/cli/reference/config#input-limits) apply. A file that is not a readable statement, for example a camt.052 report or a truncated download, fails with `INPUT_STATEMENT_INVALID` (exit `2`), whose `details.reason` and `details.line` say what and where.

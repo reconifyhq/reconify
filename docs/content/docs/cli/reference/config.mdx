@@ -31,11 +31,11 @@ sources:
 
 | Field | Required | Description |
 |---|---|---|
-| `type` | yes | Parser type: `csv`, `json`, `xlsx`, or `auto`. `auto` reads `.csv`, `.tsv`, and `.txt` as `csv`. |
+| `type` | yes | Parser type: `csv`, `json`, `xlsx`, `ofx`, `camt053`, `mt940`, or `auto`. `auto` reads `.csv`, `.tsv`, and `.txt` as `csv`, `.ofx` and `.qfx` as `ofx`, and `.sta`, `.mt940`, and `.940` as `mt940`. The bank statement types need no column mapping; see [Parsers](./parsers#bank-statements). |
 | `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"`, or `"\|"`. Unset: tab for `.tsv`, detected for `.txt`, comma otherwise. See [Parsers](./parsers#delimiters). |
-| `date_col` | yes | Column that contains the transaction date. |
-| `date_layout` | yes | Go time layout, such as `2006-01-02`. |
-| `amount_col` | yes, unless split | Column that contains the signed amount. |
+| `date_col` | yes | Column that contains the transaction date. Bank statements default to `date`. |
+| `date_layout` | yes | Go time layout, such as `2006-01-02`. Not used by bank statements. |
+| `amount_col` | yes, unless split | Column that contains the signed amount. Bank statements always read `amount`. |
 | `debit_col`, `credit_col` | no | Split debit and credit columns, used together instead of `amount_col`. See [Parsers](./parsers#split-debit-and-credit-columns). |
 | `sign` | no | `debit_positive` (default) or `credit_positive`; only with `debit_col`/`credit_col`. |
 | `filter` | no | Row conditions (`column` plus one of `equals`, `in`, `prefix`); only matching rows are kept. See [Parsers](./parsers#row-filters). |
@@ -44,7 +44,8 @@ sources:
 | `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code is ignored and a column mixing currencies fails with `INPUT_MIXED_CURRENCY`. See [Parsers](./parsers#currency-symbols-in-amounts). |
 | `on_row_error` | no | `fail` (default) stops at the first row whose date, amount, or financial column is empty or unparseable, with `ROW_PARSE_ERROR`. `skip` leaves such rows out of matching and lists them in `summary.inputs[].skipped_rows`. |
 | `skip_blank_amount` | no | `true` leaves out rows whose amount (`amount_col`, or both `debit_col` and `credit_col`) is blank, such as draft invoices and memo lines, while other bad rows still follow `on_row_error`. Skipped rows are reported like `on_row_error: skip`. |
-| `balance` | no | Statement balances: `running_col` (balance after each row), `opening_minor`, and `closing_minor` (minor units). The summary reports `balances` with opening, movement, and closing and a `match`/`diff` check. See [Parsers](./parsers#statement-balances). |
+| `balance` | no | Statement balances: `running_col` (balance after each row), `opening_minor`, and `closing_minor` (minor units). The summary reports `balances` with opening, movement, and closing and a `match`/`diff` check. Bank statement sources report the balances their file states without it. See [Parsers](./parsers#statement-balances). |
+| `statement` | no | Bank statement options. `split_batches: true` (camt053 only) makes each transaction detail of a batched entry its own row. See [Parsers](./parsers#bank-statements). |
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |
 | `ref_col` | no | Reference or transaction ID column. |
 | `group_col` | no | Duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use when rows share an identifier, such as an invoice number, but each has a unique matching reference. |
@@ -257,10 +258,10 @@ Use it when files come from untrusted users.
 ```yaml
 limits:
   max_input_bytes: 104857600   # on-disk size, checked before parsing
-  max_rows: 1000000            # data rows, excluding the header
+  max_rows: 1000000            # data rows, excluding the header; statement entries
   max_columns: 512             # header, CSV record, JSON object keys, XLSX row
-  max_cell_bytes: 65536        # one CSV field, JSON string or scalar, XLSX cell
-  max_row_bytes: 1048576       # one CSV record, JSON row object, or XLSX row
+  max_cell_bytes: 65536        # one CSV field, JSON string or scalar, XLSX cell, statement text or tag
+  max_row_bytes: 1048576       # one CSV record, JSON row object, XLSX row, or statement entry
   xlsx:
     max_unzip_bytes: 536870912 # total uncompressed size of the workbook archive
     max_xml_bytes: 16777216    # largest worksheet or shared-strings part kept in memory
@@ -290,7 +291,11 @@ checked on the byte stream, so an oversized field or record stops reading before
 it is buffered. XLSX `max_unzip_bytes` and `max_sheets` are checked from the zip
 central directory before any part is inflated, then passed to excelize as well.
 `max_xml_bytes` does not reject a file: worksheets larger than it are extracted
-to a temporary file instead of memory.
+to a temporary file instead of memory. Bank statements (OFX, camt.053, MT940)
+are checked on the byte stream too: `max_cell_bytes` stops a run of text or a
+tag before it is buffered, `max_row_bytes` bounds one entry, and `max_rows`
+counts entries. A statement that declares a `DOCTYPE` or entities is always
+refused with `INPUT_STATEMENT_INVALID`, whatever the limits.
 
 A breach fails with exit code `2` and diagnostic `INPUT_LIMIT_EXCEEDED`
 (category `input`). Its `details` hold `limit`, `value`, `max`, `source`,

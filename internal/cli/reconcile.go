@@ -295,9 +295,10 @@ Formats:
 					setter.SetInputSummaries(inputSummaryProvider(inputStats, pair.Left, leftPath, counterparts, rightPaths))
 				}
 			}
-			// When a source declares parser.balance, its movement is tallied
-			// while it is parsed and the summary reports its balances.
-			if runReportsBalances(cfg, pair.Left, counterparts) {
+			// When a source declares parser.balance or is a bank statement,
+			// its movement is tallied while it is parsed and the summary
+			// reports its balances.
+			if runReportsBalances(cfg, pair.Left, leftPath, counterparts, rightPaths) {
 				inputStats, _ := parser.InputStatsFrom(ctx)
 				if inputStats == nil {
 					inputStats = parser.NewInputStats()
@@ -773,30 +774,39 @@ func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, count
 }
 
 // runReportsBalances reports whether any source in the run configures
-// parser.balance.
-func runReportsBalances(cfg *config.Config, left string, counterparts []string) bool {
-	for _, name := range append([]string{left}, counterparts...) {
-		if cfg.Sources[name].Parser.Balance != nil {
+// parser.balance or reads a bank statement.
+func runReportsBalances(cfg *config.Config, left, leftPath string, counterparts []string, rightPaths map[string]string) bool {
+	for i, name := range append([]string{left}, counterparts...) {
+		if sourceReportsBalance(cfg.Sources[name], inputPath(i, leftPath, name, rightPaths)) {
 			return true
 		}
 	}
 	return false
 }
 
+// sourceReportsBalance reports whether a source's balances are reported:
+// it configures parser.balance, or its input is a bank statement (ofx,
+// camt053, mt940), whose balances need no configuration.
+func sourceReportsBalance(source config.Source, path string) bool {
+	if source.Parser.Balance != nil || source.StatementType() != "" {
+		return true
+	}
+	parserType, err := parser.ResolveParserType(path, source.Parser)
+	return err == nil && config.IsStatementType(parserType)
+}
+
 // balanceSummaryProvider reports the balances of the sources that configure
-// parser.balance, the left source first, then counterparts in pair order.
-// Sources whose input was not read to the end are omitted.
+// parser.balance or read a bank statement, the left source first, then
+// counterparts in pair order. Sources whose input was not read to the end are
+// omitted.
 func balanceSummaryProvider(cfg *config.Config, stats *parser.InputStats, left, leftPath string, counterparts []string, rightPaths map[string]string) func() []engine.BalanceSummary {
 	return func() []engine.BalanceSummary {
 		sources := append([]string{left}, counterparts...)
 		var out []engine.BalanceSummary
 		for i, source := range sources {
 			balanceCfg := cfg.Sources[source].Parser.Balance
-			if balanceCfg == nil {
-				continue
-			}
 			count, ok := stats.Lookup(source, inputPath(i, leftPath, source, rightPaths))
-			if !ok || count.Balance == nil {
+			if !ok || count.Balance == nil || balanceCfg == nil && !count.Balance.Statement {
 				continue
 			}
 			out = append(out, count.Balance.BalanceSummary(source, balanceCfg))

@@ -91,7 +91,8 @@ Installed binaries expose the same document with `reconify schema capabilities`.
 ## Inspect
 
 `reconify inspect FILE` prints a JSON document to stdout using the `reconify.engine.profile.v1`
-schema. It deterministically profiles a CSV, JSON, NDJSON, XLSX, or XLSM file's format, per-column
+schema. It deterministically profiles a CSV, JSON, NDJSON, XLSX, or XLSM file, or an OFX, camt.053, or
+MT940 bank statement (as its fixed statement fields), with its format, per-column
 type inference, date layouts, and amount formats **before** a `reconify.yaml` mapping exists. It does
 not propose a column mapping or config; `config infer` (AP-6) builds on this profile to do that.
 
@@ -273,6 +274,12 @@ with these clarified applications:
   only, `parser.skip_blank_amount: true`) instead leaves such rows out of matching and lists them in
   `summary.inputs[].skipped_rows`, with the count in `rows_skipped`; `explain` reports a `skipped_rows`
   finding.
+- A bank statement file (`ofx`, `camt053`, `mt940`) that cannot be read as a whole returns exit code `2`
+  with diagnostic code `INPUT_STATEMENT_INVALID` (category `input`) and legacy code `config_error`.
+  `details` carries `format`, `source`, `file`, `line` when known, `detail`, and `reason`: `malformed`,
+  `doctype_forbidden` (the file declares a DOCTYPE or entities, refused to rule out entity expansion),
+  `depth_exceeded`, `unsupported_document` (not a statement of the format), or `charset_unsupported`. One
+  entry that does not parse is `ROW_PARSE_ERROR` instead, with `row` the entry's position.
 - `verify` returns exit code `0` when every check passes or is skipped. Any failing check returns exit
   code `2` with legacy code `config_error`: `CONFIG_INVALID` when the config is invalid, otherwise
   `VERIFICATION_FAILED` (category `verification`). The checklist is still written to stdout.

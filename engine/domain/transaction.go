@@ -39,10 +39,12 @@ type Location struct {
 	// Sheet is the worksheet name for XLSX inputs.
 	Sheet string `json:"sheet,omitempty"`
 	// Row is the 1-based physical row, counting the header as row 1 for
-	// CSV and XLSX. For JSON and NDJSON it is the 1-based object position.
+	// CSV and XLSX. For JSON and NDJSON it is the 1-based object position;
+	// for bank statements (OFX, camt.053, MT940) the 1-based entry position.
 	Row int `json:"row"`
 	// Line is the 1-based CSV line where the record starts, set only when it
-	// differs from Row (quoted fields spanning lines, or blank lines).
+	// differs from Row (quoted fields spanning lines, or blank lines). For
+	// bank statements it is the line the entry starts on.
 	Line int `json:"line,omitempty"`
 }
 
@@ -303,13 +305,17 @@ const (
 	BalanceReasonOpeningUnknown  = "opening_unknown"
 	BalanceReasonClosingUnknown  = "closing_unknown"
 	BalanceReasonMixedCurrencies = "mixed_currencies"
+	// BalanceReasonMultipleAccounts means a bank statement file covers more
+	// than one account, so its balances cannot be added up into one.
+	BalanceReasonMultipleAccounts = "multiple_accounts"
 )
 
 // Where a balance came from, reported in BalanceSummary.OpeningFrom and
 // ClosingFrom.
 const (
-	BalanceFromConfig  = "config"
-	BalanceFromRunning = "running_balance"
+	BalanceFromConfig    = "config"
+	BalanceFromRunning   = "running_balance"
+	BalanceFromStatement = "statement"
 )
 
 // BalanceSummary is the statement balance of one source's input for the
@@ -324,7 +330,8 @@ type BalanceSummary struct {
 	// entered matching.
 	Rows int `json:"rows"`
 	// OpeningMinor is the balance before the first row of the period, from
-	// parser.balance.opening_minor or derived from the running balance.
+	// parser.balance.opening_minor, the bank statement file (camt.053 OPBD or
+	// PRCD, MT940 :60F:), or derived from the running balance.
 	OpeningMinor *int64 `json:"opening_minor,omitempty"`
 	OpeningFrom  string `json:"opening_from,omitempty"`
 	// MovementMinor is the sum of the signed amounts of the rows that entered
@@ -332,7 +339,8 @@ type BalanceSummary struct {
 	// to parse are not in it.
 	MovementMinor int64 `json:"movement_minor"`
 	// ClosingMinor is the balance stated at the end of the period, from
-	// parser.balance.closing_minor or the newest running balance.
+	// parser.balance.closing_minor, the bank statement file (camt.053 CLBD,
+	// MT940 :62F:, OFX LEDGERBAL), or the newest running balance.
 	ClosingMinor *int64 `json:"closing_minor,omitempty"`
 	ClosingFrom  string `json:"closing_from,omitempty"`
 	// ComputedClosingMinor is OpeningMinor + MovementMinor, set when the

@@ -37,6 +37,18 @@ what you changed.
 Apply these rules together with the schema:
 
 - Resolve `file_pattern` relative to the config file.
+- Bank statements need no column mapping. For an OFX/QFX, ISO 20022 camt.053, or MT940 file, set
+  only `parser.type` (`ofx`, `camt053`, `mt940`; the `parser.input_types` entry in `capabilities`
+  lists them and their extensions). Each entry is read into fixed fields listed under
+  `parser.statement_fields`, and `inspect` shows their values. Point a `*_col` key at another of
+  those fields only when the default does not match the other source (for example
+  `ref_col: end_to_end_id` or `date_col: value_date`); delimiter, date layout, and decimal keys are
+  rejected. camt.053 marks pending entries `status: PDNG`; add
+  `filter: [{column: status, equals: BOOK}]` when the user wants booked entries only. When one
+  camt.053 entry is a batch the other source lists payment by payment, set
+  `parser.statement.split_batches: true`. A file that is not a readable statement fails with
+  `INPUT_STATEMENT_INVALID`; report `details.reason` and `details.line` and ask for a fresh export.
+  Never strip a DOCTYPE to get past `doctype_forbidden` without the user's say-so.
 - Read the field separator from the profile. A profile with `delimiter` (`;`, a tab, or `|`) needs
   `parser.delimiter` set to that value; write a tab as `"\t"` and a pipe as `"|"`. A `.tsv` source
   defaults to tab and a `.csv` source to comma, so a semicolon `.csv` without `delimiter` fails.
@@ -73,6 +85,9 @@ Apply these rules together with the schema:
   header gives the opening and closing balances, set them too. Movement leaves out rows dropped by
   `filter` or `on_row_error: skip`, so such a source reports `diff` whenever rows were dropped;
   explain it with `summary.inputs`.
+  Statement files (`ofx`, `camt053`, `mt940`) report their own balances without a `parser.balance`
+  block (`opening_from: statement`); OFX states only a closing balance, so set `opening_minor` to
+  check it. A statement holding several accounts is `unchecked` with reason `multiple_accounts`.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.

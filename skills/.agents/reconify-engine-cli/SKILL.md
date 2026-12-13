@@ -36,6 +36,7 @@ envelope and nothing else. Branch on `diagnostic.code`, then read `details`:
 | `USAGE_ERROR` | 2 | The command line is wrong, not the config. Apply `details.did_you_mean` when present, otherwise run the command named in `suggestions` (`reconify COMMAND --help`); `details.usage` is the usage line. |
 | `INPUT_LIMIT_EXCEEDED` | 2 | The input breached a safety limit: `details.limit` (for example `max_rows` or `xlsx.max_unzip_bytes`), `details.value`, `details.max`, `details.source`. Report it; only the user may raise or disable a limit (`limits` in `reconify.yaml`, or `--max-rows`-style flags). `reconify capabilities` lists every limit and its `--agent` default. |
 | `INPUT_MIXED_CURRENCY` | 2 | One amount column mixes currency symbols or codes: `details.source`, `details.column`, `details.row` (header is row 1), `details.first`, `details.found`. Ask the user which currency applies and split the file or map `currency_col`; do not strip symbols yourself. |
+| `INPUT_STATEMENT_INVALID` | 2 | An `ofx`, `camt053`, or `mt940` file is not a readable statement: `details.format`, `details.file`, `details.line`, `details.reason` (`malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document`, `charset_unsupported`). Report it and ask for a fresh export from the bank; a `doctype_forbidden` file was refused on purpose, so do not edit it to get past the check without the user's say-so. |
 | `ROW_PARSE_ERROR` | 2 | One row's date, amount, or financial cell is empty or does not parse: `details.source`, `details.row` (header is row 1), `details.sheet` for XLSX, `details.column`, `details.value`, `details.reason`. If many rows fail, fix the mapping or `date_layout`. If the row is not a transaction (a draft, a memo line), ask the user before setting `parser.on_row_error: skip`, then report `summary.inputs[].skipped_rows`. |
 | `VERIFICATION_FAILED` | 2 | Read the failing checks in the `verify` output on stdout. |
 
@@ -43,7 +44,8 @@ A usage error is never an Engine fault: do not retry it unchanged or report it a
 
 ## Shortcuts
 
-`reconify inspect INPUT` detects the separator of a `.csv`, `.tsv`, or `.txt` file and reports a
+`reconify inspect INPUT` also reads OFX/QFX, camt.053, and MT940 bank statements, which need no
+column mapping, and shows their fixed fields. It detects the separator of a `.csv`, `.tsv`, or `.txt` file and reports a
 non-comma one as `delimiter`; `reconify inspect INPUT --delimiter ";"` overrides detection.
 `reconify config infer LEFT RIGHT` takes the two files positionally; `--left`/`--right` remain
 valid, and mixing the two forms is a `USAGE_ERROR`. `reconcile` and `verify` default `--pair` when

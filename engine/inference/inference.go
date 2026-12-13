@@ -183,6 +183,12 @@ func draftSource(ctx context.Context, name, filePath string, opts Options) (*sou
 		return nil, err
 	}
 	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats, read: read, delimiter: delimiter}
+	if config.IsStatementType(p.Format) {
+		// A bank statement's fields are fixed by its format.
+		d.date = fixedRole("date", config.StatementFieldDate, p.Format)
+		d.amount = fixedRole("amount", config.StatementFieldAmount, p.Format)
+		return d, nil
+	}
 	d.date = rankTyped("date", p.Columns)
 	d.amount = rankAmount(p.Columns)
 	split, err := detectSplit(ctx, absPath, read, p.Columns)
@@ -229,6 +235,9 @@ func (d *sourceDraft) valueColumns() []string {
 // finish ranks the reference with the cross-file overlap evidence, builds the
 // parser config, and validates it on the sample.
 func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (schemas.InferredSource, config.ParserCfg, error) {
+	if config.IsStatementType(d.format) {
+		return d.finishStatement(ctx)
+	}
 	reference := rankReference(d.columns, d.stats, overlap)
 	cfg := config.ParserCfg{Type: "auto", Delimiter: d.delimiter, DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
 	amountRoles := []schemas.InferredRole{d.amount}
@@ -257,6 +266,33 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors), validation.Truncated)
 	}
 	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings, Currency: currency}, cfg, nil
+}
+
+// fixedRole is a mapping a bank statement format fixes: certain, and
+// unrivalled.
+func fixedRole(role, column, format string) schemas.InferredRole {
+	return schemas.InferredRole{
+		Role: role, Column: column, Confidence: 1, Lead: 1,
+		Alternatives: []schemas.MappingCandidate{{Column: column, Confidence: 1}},
+		Reasons:      []string{fmt.Sprintf("fixed by the %s statement format", format)},
+	}
+}
+
+// finishStatement proposes a bank statement source: its type alone, since
+// the format fixes the date, amount, currency, reference, and counterparty
+// fields. The fixed mappings are still checked on the sample so a statement
+// whose entries do not parse is not reported ready.
+func (d *sourceDraft) finishStatement(ctx context.Context) (schemas.InferredSource, config.ParserCfg, error) {
+	cfg := config.ParserCfg{Type: d.format, Multiplier: 100}
+	validation, err := sample.Validate(ctx, d.path, cfg.WithStatementDefaults(), sampleLimit)
+	if err != nil {
+		return schemas.InferredSource{}, config.ParserCfg{}, err
+	}
+	mappings := []schemas.InferredRole{d.date, d.amount, fixedRole("reference", config.StatementFieldReference, d.format)}
+	for i := range mappings {
+		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors), validation.Truncated)
+	}
+	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
 }
 
 // rankAmount ranks single amount columns. Identifier-like headers (account

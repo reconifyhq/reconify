@@ -89,6 +89,42 @@ func rowParseDiagnosticRule() *jsonschema.Schema {
 	}
 }
 
+// statementDiagnosticRule pins the details contract of
+// INPUT_STATEMENT_INVALID: the statement format, source, file, the line when
+// known, why the file was refused, and a detail message.
+func statementDiagnosticRule() *jsonschema.Schema {
+	str := func(description string) *jsonschema.Schema {
+		return &jsonschema.Schema{Type: "string", Description: description}
+	}
+	return &jsonschema.Schema{
+		If: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{"code": {Const: jsonschema.Ptr[any]("INPUT_STATEMENT_INVALID")}},
+			Required:   []string{"code"},
+		},
+		Then: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{
+				"category": {Const: jsonschema.Ptr[any]("input")},
+				"details": {
+					Type: "object",
+					Properties: map[string]*jsonschema.Schema{
+						"format": {Type: "string", Description: "Statement parser type.", Enum: []any{"ofx", "camt053", "mt940"}},
+						"source": str("Source name, or the file path when the file was read without a source mapping."),
+						"file":   str("Input file path."),
+						"line":   {Type: "integer", Description: "1-based line where the problem was found, when known."},
+						"reason": {
+							Type:        "string",
+							Description: "Why the file was refused.",
+							Enum:        []any{"malformed", "doctype_forbidden", "depth_exceeded", "unsupported_document", "charset_unsupported"},
+						},
+						"detail": str("Human-readable description of the problem."),
+					},
+					Required: []string{"format", "source", "file", "reason", "detail"},
+				},
+			},
+		},
+	}
+}
+
 // GenerateDiagnosticSchema constructs the published schema for structured
 // Engine command failures.
 func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
@@ -141,7 +177,7 @@ func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
 		property.Types = nil
 		property.Type = "array"
 	}
-	diagnosticPayload.AllOf = append(diagnosticPayload.AllOf, inputLimitDiagnosticRule(), rowParseDiagnosticRule())
+	diagnosticPayload.AllOf = append(diagnosticPayload.AllOf, inputLimitDiagnosticRule(), rowParseDiagnosticRule(), statementDiagnosticRule())
 
 	return &jsonschema.Schema{
 		ID:          diagnosticSchemaID,
