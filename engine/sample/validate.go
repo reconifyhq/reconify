@@ -36,7 +36,13 @@ type Result struct {
 
 // Validate checks up to limit raw rows against cfg. A non-positive limit scans
 // every row. Invalid rows are collected so callers can report all sample errors.
+// A bank statement (ofx, camt053, mt940) is checked with its fixed layout.
 func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit int) (Result, error) {
+	if parserType, err := parser.ResolveParserType(filePath, cfg); err == nil && config.IsStatementType(parserType) {
+		// A bank statement's layout is fixed; check its rows the way the
+		// parser reads them.
+		cfg = cfg.WithStatementDefaults()
+	}
 	loc := time.UTC
 	if cfg.TZ != "" {
 		var err error

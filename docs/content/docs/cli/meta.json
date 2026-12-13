@@ -36,6 +36,7 @@
     "mini-guides/bank-vs-ledger",
     "mini-guides/stripe-exports",
     "mini-guides/excel-workbooks",
+    "mini-guides/bank-statements",
     "mini-guides/debug-column-mapping",
     "mini-guides/date-timezone-handling",
     "mini-guides/minor-units-and-tolerances",

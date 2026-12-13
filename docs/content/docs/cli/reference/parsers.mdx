@@ -7,10 +7,13 @@ description: Parser types, fields, defaults, and format behavior.
 
 | Type | Files |
 |---|---|
-| `auto` or empty | Infer from `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. |
+| `auto` or empty | Infer from `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`, `.ofx`, `.qfx`, `.sta`, `.mt940`, `.940`, and `.xml` holding a camt.053 statement. |
 | `csv` | Delimited files with a header row: comma, semicolon, tab, or pipe. See [Delimiters](#delimiters). |
 | `json` | JSON arrays and NDJSON objects. |
 | `xlsx` | Modern Excel workbooks. |
+| `ofx` | OFX 1.x (SGML) and 2.x (XML) bank and credit card statements, including Quicken `.qfx`. See [Bank statements](#bank-statements). |
+| `camt053` | ISO 20022 camt.053 bank-to-customer statements, any message version. |
+| `mt940` | SWIFT MT940 statements, with or without SWIFT block headers. |
 
 Legacy `.xls` files are not supported.
 
@@ -18,11 +21,11 @@ Legacy `.xls` files are not supported.
 
 | Field | Required | Description |
 |---|---|---|
-| `type` | no | `csv`, `json`, `xlsx`, or `auto`. |
+| `type` | no | `csv`, `json`, `xlsx`, `ofx`, `camt053`, `mt940`, or `auto`. |
 | `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"` (tab), or `"\|"`. See [Delimiters](#delimiters). |
 | `sheet` | no | XLSX sheet name; first sheet is used when omitted. |
-| `date_col` | yes | Date column/key. |
-| `date_layout` | yes | Go time layout, for example `2006-01-02`. |
+| `date_col` | yes | Date column/key. Optional for bank statements. |
+| `date_layout` | yes | Go time layout, for example `2006-01-02`. Not used by bank statements. |
 | `tz` | no | Timezone for parsing dates; default behavior is UTC. |
 | `amount_col` | yes, unless split | Signed amount column/key. Mutually exclusive with `debit_col`/`credit_col`. |
 | `debit_col` | with `credit_col` | Debit column of a split-amount export. See [Split debit and credit columns](#split-debit-and-credit-columns). |
@@ -30,7 +33,7 @@ Legacy `.xls` files are not supported.
 | `sign` | no | Split-amount sign: `debit_positive` (default) or `credit_positive`. Only valid with `debit_col` and `credit_col`. |
 | `decimal` | no | Decimal separator; must be one character or empty. |
 | `thousands` | no | Thousands separator; must be one character or empty. |
-| `multiplier` | yes | Converts parsed amount to minor units. Must be greater than zero. |
+| `multiplier` | yes | Converts parsed amount to minor units. Must be greater than zero. Bank statements default to `100`. |
 | `currency_col` | no | Currency code column/key. |
 | `name_col` | no | Description, merchant, or account name column/key. |
 | `ref_col` | no | Reference, transaction ID, or order ID column/key. |
@@ -38,6 +41,7 @@ Legacy `.xls` files are not supported.
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `on_row_error` | no | `fail` (default) or `skip`. See [Rows that fail to parse](#rows-that-fail-to-parse). |
+| `statement` | no | Bank statement options: `split_batches` (camt053 only). See [Bank statements](#bank-statements). |
 | `skip_blank_amount` | no | `true` skips only rows with a blank amount. See [Rows that fail to parse](#rows-that-fail-to-parse). |
 | `balance` | no | Statement balances: `running_col`, `opening_minor`, `closing_minor`. See [Statement balances](#statement-balances). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
@@ -213,7 +217,7 @@ Set at least one field. `running_col` is parsed like the amount (`decimal`, `tho
 
 A running balance alone checks only the rows between the first and last row that carry a balance: rows missing in between show as a `diff`, but an export cut short at either end still agrees with itself, because the derived opening or closing balance moves with it. To catch truncation, also set `opening_minor` and `closing_minor` from the statement header.
 
-The summary gains `balances`, one entry per source with `parser.balance`, the left source first:
+The summary gains `balances`, one entry per source with `parser.balance` or a [bank statement](#bank-statements) type, the left source first:
 
 ```json
 {"source": "bank", "rows": 2, "opening_minor": 100000, "opening_from": "running_balance",
@@ -222,11 +226,70 @@ The summary gains `balances`, one entry per source with `parser.balance`, the le
  "running_order": "oldest_first"}
 ```
 
-`movement_minor` is the sum of the signed amounts of the rows that entered matching; rows excluded by a `filter` or skipped under `on_row_error` are not in it. `computed_closing_minor` is opening + movement, and `difference_minor` is closing - computed. `status` is `match`, `diff`, or `unchecked`, with a `reason` (`opening_unknown`, `closing_unknown`, or `mixed_currencies` when rows carry more than one currency). A balance that is not known is left out of the entry, never reported as zero. All amounts are integer minor units.
+`movement_minor` is the sum of the signed amounts of the rows that entered matching; rows excluded by a `filter` or skipped under `on_row_error` are not in it. `computed_closing_minor` is opening + movement, and `difference_minor` is closing - computed. `status` is `match`, `diff`, or `unchecked`, with a `reason` (`opening_unknown`, `closing_unknown`, `mixed_currencies` when rows carry more than one currency, or `multiple_accounts` when a bank statement file covers several accounts). A balance that is not known is left out of the entry, never reported as zero. All amounts are integer minor units.
 
 A `diff` usually means rows are missing, filtered, or skipped, or the export was truncated. A source with a `filter` or `on_row_error: skip` therefore reports a `diff` whenever rows were left out; compare it with `summary.inputs`. `reconcile` prints a `balance_mismatch` warning on stderr, the table summary adds `balances=bank:diff(-3050)`, and `reconify explain` reports a `balance_mismatch` finding. With `--format csv`, each entry is a `balance` event before the `summary` row, with its `source` and the `balance_opening_minor`, `balance_movement_minor`, `balance_closing_minor`, `balance_computed_closing_minor`, `balance_difference_minor`, `balance_status`, and `balance_reason` columns; an unknown balance is an empty cell. Balances are the same in every backend, including partitioned runs.
 
 A balance `diff` does not change the exit code: `--fail-if-exceptions` and `--fail-if-unmatched` ignore it. To gate a job on it, check that every `summary.balances[].status` is `match`.
+
+## Bank statements
+
+`ofx`, `camt053`, and `mt940` sources need no column mapping. The parser reads every entry of the statement into the same fixed fields, so a source can be as short as:
+
+```yaml
+sources:
+  bank:
+    file_pattern: statements/2026-11.xml
+    parser:
+      type: camt053
+```
+
+`.ofx`, `.qfx`, `.sta`, `.mt940`, and `.940` files are recognized by extension with `type: auto`. A `.xml` file can be anything, so write `type: camt053` in the config; `inspect` and `config infer` recognize a camt.053 `.xml` from its root element.
+
+| Field | OFX | camt.053 | MT940 |
+|---|---|---|---|
+| `date` | `DTPOSTED` | `BookgDt` (else `ValDt`) | `:61:` entry date (else value date) |
+| `value_date` | `DTUSER` | `ValDt` | `:61:` value date |
+| `amount` | `TRNAMT`, signed | `Amt`, negative when `CdtDbtInd` is `DBIT` | `:61:` amount, negative for `D` and `RC` |
+| `currency` | `CURRENCY/CURSYM`, else `CURDEF` | `Amt@Ccy` | `:60F:` currency |
+| `reference` | `FITID` | `EndToEndId` (unless `NOTPROVIDED`), else `AcctSvcrRef`, else `NtryRef` | customer reference (unless `NONREF`), else bank reference |
+| `counterparty` | `NAME`, else `PAYEE/NAME` | `Cdtr` of a debit, `Dbtr` of a credit | `:86:` `?32`+`?33` or `/NAME/` |
+| `counterparty_account` | `BANKACCTTO/ACCTID` | `CdtrAcct`/`DbtrAcct` IBAN or other ID | `:86:` `?31` or `/IBAN/` |
+| `description` | `MEMO` | `RmtInf/Ustrd`, else `AddtlTxInf`, else `AddtlNtryInf` | `:86:` purpose (`?20`-`?29`, `?60`-`?63`, `/REMI/`) or text |
+| `type` | `TRNTYPE` | `BkTxCd` (`PMNT/RCDT/ESCT`, or proprietary) | `:61:` transaction type (`NTRF`) |
+| `status` | | `Sts` (`BOOK`, `PDNG`, `INFO`) | |
+| `reversal` | | `RvslInd` (`true`/`false`) | `RC`/`RD` mark |
+| `account` | `ACCTID` | `Acct` IBAN or other ID | `:25:` |
+| `statement_id` | | `Stmt/Id` | `:28C:`, else `:20:` |
+| `entry_reference` | `REFNUM` | `AcctSvcrRef`, else `NtryRef` | bank reference (after `//`) |
+| `end_to_end_id` | | `EndToEndId` | |
+| `fitid` | `FITID` | | |
+| `check_number` | `CHECKNUM` | `ChqNb` | |
+| `customer_reference` | | | `:61:` customer reference |
+| `bank_reference` | | | `:61:` bank reference |
+| `batch_entry` | | position of the `Ntry` | |
+
+`date_col`, `amount_col`, `currency_col`, `ref_col`, and `name_col` default to `date`, `amount`, `currency`, `reference`, and `counterparty`, and `multiplier` to `100` (set `1` for JPY, `1000` for KWD). Set any of them to another field to match on it, for example `ref_col: end_to_end_id` or `date_col: value_date`; `group_col` and `filter` columns name fields too. Dates are the calendar date written in the file; OFX time and offset are not applied. Settings that describe a file layout (`delimiter`, `sheet`, `date_layout`, `decimal`, `thousands`, `debit_col`, `credit_col`, `sign`, `financials`, `balance.running_col`) are rejected, because the format fixes them.
+
+Each entry is one row, and `Location.row` is its position in the file (`line` is the line it starts on). A camt.053 entry (`Ntry`) can bundle several transactions, such as a batch of outgoing payments. By default it is one row with the booked amount. With `statement: {split_batches: true}` each transaction detail (`TxDtls`) is its own row, with its own amount, reference, and counterparty, and `batch_entry` holding the entry's position. The details' amounts must add up to the entry; an entry whose details do not, or lack an amount, is a `ROW_PARSE_ERROR` (column `TxDtls/Amt`) that `on_row_error` decides.
+
+Every entry is read, booked or not. camt.053 marks pending entries `PDNG` in `status`; to reconcile booked entries only, add `filter: [{column: status, equals: BOOK}]`.
+
+### Statement balances from the file
+
+A statement's own balances are reported in `summary.balances[]` without any `balance` block, with `opening_from` and `closing_from` set to `statement`:
+
+| Format | Opening | Closing |
+|---|---|---|
+| camt.053 | `OPBD`, else `PRCD` | `CLBD` |
+| MT940 | `:60F:` / `:60M:` | `:62F:` / `:62M:` |
+| OFX | none | `LEDGERBAL` |
+
+A file of several statements or pages for one account spans them all: the earliest dated opening and the latest dated closing are used. A file that covers more than one account reports `status: unchecked` with `reason: multiple_accounts`. OFX states no opening balance, so set `balance.opening_minor` to check it. Balances in a `balance` block win over the file's. Pending entries count in the movement like any other row, so filter them out when the statement's booked balances should agree.
+
+### Hostile and malformed files
+
+Statement files are parsed as untrusted input. A file that declares a `DOCTYPE` or entities is refused outright, which rules out entity expansion ("billion laughs") and external entity attacks; elements may nest at most 64 levels; and the [input limits](./config#input-limits) apply: `max_input_bytes` before reading, `max_rows` to entries, `max_cell_bytes` to any run of text or tag before it is buffered, and `max_row_bytes` to one entry. A file that cannot be read as a statement fails with `INPUT_STATEMENT_INVALID` (exit `2`), whose `details.reason` is `malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document` (for example a camt.052 report or a pain.001 payment file), or `charset_unsupported`. XML may be UTF-8, ISO-8859-1, or Windows-1252; OFX and MT940 text that is not UTF-8 is read as Windows-1252. A UTF-8 byte order mark is ignored, and a file that starts with a UTF-16 byte order mark is read as UTF-16. One entry that does not parse, such as an MT940 `:61:` line, is a `ROW_PARSE_ERROR` instead.
 
 ## Split debit and credit columns
 

@@ -54,14 +54,14 @@ var inputLimitSpecs = []inputLimitSpec{
 	},
 	{
 		key: parser.LimitMaxCellBytes, flag: "max-cell-bytes", agentDefault: 1 << 20,
-		usage:      "Reject a CSV field, JSON value, or XLSX cell larger than this many bytes (0 = no limit)",
+		usage:      "Reject a CSV field, JSON value, XLSX cell, or bank statement text or tag larger than this many bytes (0 = no limit)",
 		fromConfig: func(l config.LimitsCfg) *int64 { return l.MaxCellBytes },
 		set:        func(l *parser.InputLimits, v int64) { l.MaxCellBytes = v },
 		get:        func(l parser.InputLimits) int64 { return l.MaxCellBytes },
 	},
 	{
 		key: parser.LimitMaxRowBytes, flag: "max-row-bytes", agentDefault: 16 << 20,
-		usage:      "Reject a CSV record, JSON row object, or XLSX row larger than this many bytes (0 = no limit)",
+		usage:      "Reject a CSV record, JSON row object, XLSX row, or bank statement entry larger than this many bytes (0 = no limit)",
 		fromConfig: func(l config.LimitsCfg) *int64 { return l.MaxRowBytes },
 		set:        func(l *parser.InputLimits, v int64) { l.MaxRowBytes = v },
 		get:        func(l parser.InputLimits) int64 { return l.MaxRowBytes },

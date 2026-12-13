@@ -240,6 +240,11 @@ func promptConfigInitSource(cmd *cobra.Command, headers []string, source *config
 	}
 
 	source.ParserType = parserTypeForInit(source.FilePath)
+	if config.IsStatementType(source.ParserType) {
+		// A bank statement's fields are fixed: there is nothing to map.
+		cmd.PrintErrf("Source %q is a %s bank statement; no column mapping is needed.\n", source.Name, source.ParserType)
+		return nil
+	}
 	source.DateCol = guessHeader(headers, "date", "posted", "created")
 	source.AmountCol = guessHeader(headers, "amount", "value", "total")
 	source.CurrencyCol = guessHeader(headers, "currency", "currency_code", "ccy")
@@ -451,6 +456,13 @@ func normalizeInitSourceAnswers(source configInitSourceAnswers) configInitSource
 }
 
 func sourceConfigFromInitAnswers(source configInitSourceAnswers, timezone string) config.Source {
+	if config.IsStatementType(source.ParserType) {
+		// The format fixes the column mapping; Load fills it in.
+		return config.Source{
+			FilePattern: source.FilePath,
+			Parser:      config.ParserCfg{Type: source.ParserType, TZ: timezone},
+		}
+	}
 	return config.Source{
 		FilePattern: source.FilePath,
 		Parser: config.ParserCfg{
@@ -507,7 +519,15 @@ func ensureCanWriteConfigInit(outPath string, force bool) error {
 }
 
 func parserTypeForInit(filePath string) string {
+	if statementType := config.StatementTypeForPath(filePath); statementType != "" {
+		return statementType
+	}
 	switch strings.ToLower(filepath.Ext(filePath)) {
+	case ".xml":
+		if typ, err := parser.ResolveParserType(filePath, config.ParserCfg{}); err == nil {
+			return typ
+		}
+		return "auto"
 	case ".csv", ".tsv", ".txt":
 		return "csv"
 	case ".json", ".ndjson":
@@ -521,7 +541,7 @@ func parserTypeForInit(filePath string) string {
 
 func usesDelimitedSeparators(parserType string) bool {
 	switch strings.ToLower(strings.TrimSpace(parserType)) {
-	case "json", "xlsx":
+	case "json", "xlsx", config.ParserTypeOFX, config.ParserTypeCAMT053, config.ParserTypeMT940:
 		return false
 	default:
 		return true

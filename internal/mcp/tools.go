@@ -202,7 +202,7 @@ func toolCatalogue() []*tool {
 		{
 			Name:  "inspect_file",
 			Title: "Inspect an input file",
-			Description: "Deterministically profile one input file (CSV, TSV, XLSX, ...) before writing a config: detected format, " +
+			Description: "Deterministically profile one input file (CSV, TSV, XLSX, JSON, or an OFX, camt.053, or MT940 bank statement) before writing a config: detected format, " +
 				"delimiter, headers, per-column types, date layouts, amount formats, and representative raw values. " +
 				"Scans the first 1,000 rows unless full is true. Use it on each side of a reconciliation before infer_config or hand-writing reconify.yaml.",
 			InputSchema: objectSchema([]string{"path"}, map[string]any{

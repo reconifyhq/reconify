@@ -163,6 +163,10 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "An input file does not match its configured source mapping.",
 		},
+		diagnosticCodeInputStatementInvalid: {
+			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
+			Description: "A bank statement file (ofx, camt053, mt940) cannot be read as a whole. details.reason is malformed, doctype_forbidden (a DOCTYPE or entity declaration, refused to rule out entity expansion), depth_exceeded, unsupported_document (not a statement of the configured format), or charset_unsupported; details name the format, source, file, line when known, and a detail message. A single entry that does not parse is ROW_PARSE_ERROR instead.",
+		},
 		diagnosticCodeRowParseError: {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "A data row's configured date, amount, or financial column is empty or does not parse. details name the source, file, row (1-based, header is row 1), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
@@ -253,6 +257,15 @@ func capabilityParser() *schemas.ParserCapabilities {
 		},
 		RowFilterOperators: []string{"equals", "in", "prefix"},
 		Delimiters:         append([]string(nil), config.Delimiters...),
+		InputTypes: []schemas.InputTypeCapability{
+			{Type: "csv", Extensions: []string{".csv", ".tsv", ".txt"}, ColumnMapping: "required", Description: "Delimited text; see delimiters."},
+			{Type: "json", Extensions: []string{".json", ".ndjson"}, ColumnMapping: "required", Description: "A JSON array of objects, or one object per line (NDJSON)."},
+			{Type: "xlsx", Extensions: []string{".xlsx", ".xlsm"}, ColumnMapping: "required", Description: "An Excel workbook; parser.sheet picks the worksheet."},
+			{Type: config.ParserTypeOFX, Extensions: []string{".ofx", ".qfx"}, ColumnMapping: "optional", Description: "OFX 1.x (SGML) or 2.x (XML) bank or credit card statement. One row per STMTTRN; LEDGERBAL is the closing balance."},
+			{Type: config.ParserTypeCAMT053, Extensions: []string{".xml"}, ColumnMapping: "optional", Description: "ISO 20022 camt.053 statement, any version. One row per Ntry, or per TxDtls with parser.statement.split_batches; OPBD (else PRCD) and CLBD are the opening and closing balances. A .xml file is read as camt053 only when its root is a camt.053 Document."},
+			{Type: config.ParserTypeMT940, Extensions: []string{".sta", ".mt940", ".940"}, ColumnMapping: "optional", Description: "SWIFT MT940 statement. One row per :61: line, with its :86: information; :60F:/:60M: and :62F:/:62M: are the opening and closing balances."},
+		},
+		StatementFields: append([]string(nil), config.StatementFields...),
 	}
 }
 

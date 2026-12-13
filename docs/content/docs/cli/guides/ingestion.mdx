@@ -1,6 +1,6 @@
 ---
 title: Ingestion
-description: Configure how Reconify parses CSV, JSON, NDJSON, and XLSX source files into its normalized transaction model.
+description: Configure how Reconify parses CSV, JSON, NDJSON, XLSX, and bank statement (OFX, camt.053, MT940) source files into its normalized transaction model.
 ---
 
 Reconify can't match transactions until it understands what your source files look like. The `parser` block in each source definition is where you map your file's column names and number formats to Reconify's normalized transaction model. Getting this right means Reconify reads your amounts, dates, and references correctly. Mistakes here show up as timing differences or unmatched rows, not parse errors.
@@ -53,8 +53,11 @@ parser:
 | `json` | JSON array of objects. |
 | `ndjson` | One JSON object per line. |
 | `xlsx` | Excel workbook (`.xlsx` or `.xlsm`). |
+| `ofx` | OFX or QFX bank or credit card statement. No column mapping needed. |
+| `camt053` | ISO 20022 camt.053 XML bank statement. No column mapping needed. |
+| `mt940` | SWIFT MT940 bank statement. No column mapping needed. |
 
-`auto` infers from extension: `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. Legacy `.xls` files are not supported. Save them as `.xlsx` or `.csv` first.
+`auto` infers from extension: `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`, `.ofx`, `.qfx`, `.sta`, `.mt940`, `.940`. Write `type: camt053` for camt.053 `.xml` files. See [Bank statements](/docs/cli/mini-guides/bank-statements). Legacy `.xls` files are not supported. Save them as `.xlsx` or `.csv` first.
 
 Semicolon-, tab-, and pipe-separated files are read as they are with `delimiter`:
 

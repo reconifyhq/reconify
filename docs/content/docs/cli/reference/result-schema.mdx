@@ -81,12 +81,14 @@ and writes one `skipped_row` event per listed row before the `summary` row,
 with the row's location in the `left_*` columns for the left source and in the
 `right_*` columns for a counterpart.
 
-When a source configures `parser.balance`, the summary carries `balances`, one
-entry per such source (the left source first), with `opening_minor`,
-`movement_minor`, `closing_minor`, `computed_closing_minor`, `difference_minor`,
-`opening_from` and `closing_from` (`config` or `running_balance`), `rows`,
+When a source configures `parser.balance` or reads a bank statement (`ofx`,
+`camt053`, `mt940`), the summary carries `balances`, one entry per such source
+(the left source first), with `opening_minor`, `movement_minor`,
+`closing_minor`, `computed_closing_minor`, `difference_minor`, `opening_from`
+and `closing_from` (`config`, `statement`, or `running_balance`), `rows`,
 `currency`, `running_order`, and `status` (`match`, `diff`, or `unchecked`, with
-a `reason`). Balances that are not known are omitted, not zero. Each
+a `reason`: `opening_unknown`, `closing_unknown`, `mixed_currencies`, or
+`multiple_accounts`). Balances that are not known are omitted, not zero. Each
 counterpart's `by_source` summary carries the left source's entry and its own.
 The `csv` format writes one `balance` event per entry before the `summary` row,
 with `source` and the appended `balance_opening_minor`, `balance_movement_minor`,

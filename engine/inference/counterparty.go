@@ -179,7 +179,11 @@ func InferSource(ctx context.Context, path string, opts Options) (schemas.Inferr
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}
 	validation := source.Validation
-	counterparty := setReadiness(rankCounterparty(draft.columns, stats), validation.SuccessfulRows, validation.ParseErrorCount, validation.Truncated)
+	ranked := rankCounterparty(draft.columns, stats)
+	if config.IsStatementType(draft.format) {
+		ranked = fixedRole("counterparty", config.StatementFieldCounterparty, draft.format)
+	}
+	counterparty := setReadiness(ranked, validation.SuccessfulRows, validation.ParseErrorCount, validation.Truncated)
 	source.Mappings = append(source.Mappings, counterparty)
 	if counterparty.Ready {
 		cfg.NameCol = counterparty.Column

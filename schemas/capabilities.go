@@ -39,6 +39,24 @@ type ParserCapabilities struct {
 	// Delimiters lists the values accepted by parser.delimiter for csv
 	// sources, comma (the default) first.
 	Delimiters []string `json:"delimiters,omitempty"`
+	// InputTypes lists the parser.type values, the file extensions auto
+	// detects as each, and whether the type needs a column mapping.
+	InputTypes []InputTypeCapability `json:"input_types,omitempty"`
+	// StatementFields lists the fields every bank statement type (ofx,
+	// camt053, mt940) reads each entry into; their column mapping keys
+	// default to these and may name any of them.
+	StatementFields []string `json:"statement_fields,omitempty"`
+}
+
+// InputTypeCapability describes one parser.type value.
+type InputTypeCapability struct {
+	Type string `json:"type"`
+	// Extensions are the file extensions parser.type auto reads as Type.
+	Extensions []string `json:"extensions"`
+	// ColumnMapping is "required" when the source must map date_col,
+	// date_layout, and an amount, or "optional" when the format fixes them.
+	ColumnMapping string `json:"column_mapping"`
+	Description   string `json:"description"`
 }
 
 // AmountModeCapability describes one amount mapping mode and its config keys.

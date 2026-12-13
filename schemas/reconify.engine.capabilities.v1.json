@@ -307,6 +307,51 @@
               "items": {
                 "type": "string"
               }
+            },
+            "input_types": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "extensions": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "column_mapping": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "extensions",
+                  "column_mapping",
+                  "description"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "statement_fields": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [

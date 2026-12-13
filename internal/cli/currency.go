@@ -34,14 +34,17 @@ func mixedCurrencyErr(err error) *Error {
 }
 
 // inputDataErr returns the structured diagnostic for a parser error that is a
-// known input problem (a limit breach, mixed currencies, or a row that failed
-// to parse), or nil.
+// known input problem (a limit breach, mixed currencies, an unreadable bank
+// statement, or a row that failed to parse), or nil.
 func inputDataErr(err error) *Error {
 	if limitErr := inputLimitErr(err); limitErr != nil {
 		return limitErr
 	}
 	if mixed := mixedCurrencyErr(err); mixed != nil {
 		return mixed
+	}
+	if stmt := statementErr(err); stmt != nil {
+		return stmt
 	}
 	return rowParseErr(err)
 }

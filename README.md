@@ -221,7 +221,9 @@ See [examples/reconify.yaml](examples/reconify.yaml) for a larger configuration 
 
 ## Inputs and normalization
 
-Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files. Set `type: auto` or omit `type` to infer the parser from the file extension; `.csv`, `.tsv`, and `.txt` are read as CSV. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
+Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files, and OFX, ISO 20022 camt.053, and MT940 bank statements. Set `type: auto` or omit `type` to infer the parser from the file extension; `.csv`, `.tsv`, and `.txt` are read as CSV, `.ofx` and `.qfx` as `ofx`, and `.sta`, `.mt940`, and `.940` as `mt940`. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
+
+Bank statements need no column mapping. `type: ofx`, `type: camt053`, or `type: mt940` reads every entry into fixed fields (`date`, `value_date`, `amount`, `currency`, `reference`, `counterparty`, `description`, `status`, `account`, and more), maps `date`, `amount`, `currency`, `reference`, and `counterparty` by default, and reports the balances the file states (camt.053 `OPBD`/`CLBD`, MT940 `:60F:`/`:62F:`, OFX `LEDGERBAL`) under `balances` without a `parser.balance` block. Point `ref_col` at another field, such as `end_to_end_id`, to match on it. Statement files are parsed as untrusted input: one that declares a `DOCTYPE` or entities is refused with `INPUT_STATEMENT_INVALID`, and the input limits below apply. See the [parser reference](docs/content/docs/cli/reference/parsers.mdx#bank-statements).
 
 CSV sources may be separated by commas, semicolons, tabs, or pipes. Set `delimiter: ";"` for the semicolon exports of French and German banks and accounting tools (where `,` is the decimal separator), `delimiter: "\t"` for tabs, or `delimiter: "|"`. When `delimiter` is unset, `.tsv` files are tab-separated, `.txt` files have their separator detected from the header and first lines, and every other file, `.csv` included, stays comma-separated. `reconify inspect` detects and reports the separator of any delimited file, and `config infer` writes it into the proposed parser.
 
@@ -363,8 +365,8 @@ limits:
   max_input_bytes: 104857600   # 100 MiB on disk, checked before parsing
   max_rows: 1000000            # data rows, excluding the header
   max_columns: 512             # header, CSV record, JSON object keys, XLSX row
-  max_cell_bytes: 65536        # one CSV field, JSON value, or XLSX cell
-  max_row_bytes: 1048576       # one CSV record, JSON row object, or XLSX row
+  max_cell_bytes: 65536        # one CSV field, JSON value, XLSX cell, or statement text
+  max_row_bytes: 1048576       # one CSV record, JSON row object, XLSX row, or statement entry
   xlsx:
     max_unzip_bytes: 536870912 # total uncompressed workbook size (zip bombs)
     max_xml_bytes: 16777216    # largest worksheet held in memory; larger ones spill to a temp file

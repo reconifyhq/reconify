@@ -33,6 +33,14 @@ type BalanceCount struct {
 	RunningOpening int64
 	RunningClosing int64
 	RunningOrder   string
+	// Statement is set for a bank statement source (ofx, camt053, mt940),
+	// whose balances are reported without parser.balance. StatementOpening
+	// and StatementClosing are the balances the file states, nil when it
+	// states none, and Accounts counts the distinct accounts it covers.
+	Statement        bool
+	StatementOpening *int64
+	StatementClosing *int64
+	Accounts         int
 }
 
 // balancePoint is one row that carried a running balance.
@@ -187,9 +195,55 @@ func (n *rowNormalizer) runningBalance(values map[string]string, fileRowNum int)
 	return nil
 }
 
+// setStatement records the balances a bank statement file states. Of the
+// opening balances the earliest dated one is used, and of the closing
+// balances the latest, so a file of several statements or pages for one
+// account spans them all; equal dates keep file order. A file covering more
+// than one account keeps no balance, as its balances cannot be added up.
+func (t *balanceTally) setStatement(balances []statementBalance, accounts accountSet, multiplier int64, format, source, file string) error {
+	t.count.Statement = true
+	for _, b := range balances {
+		accounts.add(b.account)
+	}
+	t.count.Accounts = len(accounts)
+	if len(accounts) > 1 {
+		return nil
+	}
+	var opening, closing *statementBalance
+	for i := range balances {
+		b := &balances[i]
+		if b.opening {
+			if opening == nil || b.date != "" && opening.date != "" && b.date < opening.date {
+				opening = b
+			}
+			continue
+		}
+		if closing == nil || b.date == "" || closing.date == "" || b.date >= closing.date {
+			closing = b
+		}
+	}
+	parse := func(b *statementBalance) (*int64, error) {
+		if b == nil {
+			return nil, nil
+		}
+		v, err := parseAmount(b.amount, ".", "", multiplier)
+		if err != nil {
+			return nil, &StatementError{Format: format, Source: source, File: file, Line: b.line,
+				Reason: StatementReasonMalformed, Detail: fmt.Sprintf("balance amount %q: %v", b.amount, err)}
+		}
+		return &v, nil
+	}
+	var err error
+	if t.count.StatementOpening, err = parse(opening); err != nil {
+		return err
+	}
+	t.count.StatementClosing, err = parse(closing)
+	return err
+}
+
 // BalanceSummary combines the tallied count with the source's configured
-// balances into the reported summary. Explicit balances win over running
-// ones.
+// balances into the reported summary. Explicit balances win over those a
+// bank statement file states, which win over running ones.
 func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) BalanceSummary {
 	s := BalanceSummary{
 		Source:        source,
@@ -204,6 +258,8 @@ func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) Bala
 	switch {
 	case cfg != nil && cfg.OpeningMinor != nil:
 		s.OpeningMinor, s.OpeningFrom = new(*cfg.OpeningMinor), BalanceFromConfig
+	case c.StatementOpening != nil:
+		s.OpeningMinor, s.OpeningFrom = new(*c.StatementOpening), BalanceFromStatement
 	case c.HasRunning:
 		s.OpeningMinor, s.OpeningFrom = new(c.RunningOpening), BalanceFromRunning
 		usedRunning = true
@@ -211,6 +267,8 @@ func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) Bala
 	switch {
 	case cfg != nil && cfg.ClosingMinor != nil:
 		s.ClosingMinor, s.ClosingFrom = new(*cfg.ClosingMinor), BalanceFromConfig
+	case c.StatementClosing != nil:
+		s.ClosingMinor, s.ClosingFrom = new(*c.StatementClosing), BalanceFromStatement
 	case c.HasRunning:
 		s.ClosingMinor, s.ClosingFrom = new(c.RunningClosing), BalanceFromRunning
 		usedRunning = true
@@ -224,6 +282,8 @@ func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) Bala
 		}
 	}
 	switch {
+	case c.Accounts > 1:
+		s.Status, s.Reason = BalanceUnchecked, BalanceReasonMultipleAccounts
 	case c.MixedCurrencies:
 		s.Status, s.Reason = BalanceUnchecked, BalanceReasonMixedCurrencies
 	case s.ComputedClosingMinor == nil:

@@ -29,6 +29,10 @@ For delimited files (.csv, .tsv, .txt) the field separator is detected from the
 header and first lines among comma, semicolon, tab, and pipe, and reported as
 "delimiter" when it is not a comma. Use --delimiter to override detection.
 
+Bank statements (OFX/QFX, camt.053 XML, MT940 .sta) are profiled as their fixed
+statement fields (date, amount, currency, reference, counterparty, ...); they
+need no column mapping.
+
 Scans up to 1,000 rows by default. Use --full for an exact scan.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

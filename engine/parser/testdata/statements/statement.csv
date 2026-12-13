@@ -1,0 +1,6 @@
+date,amount,currency,reference,counterparty
+2026-11-02,1500.00,EUR,INV-1001,ACME GmbH
+2026-11-02,-250.00,EUR,PO-2002,Office Supplies AG
+2026-11-03,-80.50,EUR,TEL-3003,Telecom SE
+2026-11-04,320.25,EUR,INV-1004,Beta & Co Ltd
+2026-11-05,-45.00,EUR,FEE-5005,Bank fees

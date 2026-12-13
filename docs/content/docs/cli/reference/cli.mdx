@@ -47,7 +47,7 @@ reconify inspect data/bank.csv --format json
 Prints the versioned `reconify.engine.profile.v1` document to stdout: file format,
 the detected `delimiter` of a non-comma delimited file, scan bounds, and per-column
 type inference (date layouts, amount formats, sample values). Supports CSV (comma,
-semicolon, tab, or pipe; `.csv`, `.tsv`, `.txt`), JSON, NDJSON, XLSX, and XLSM. Does not require or propose a
+semicolon, tab, or pipe; `.csv`, `.tsv`, `.txt`), JSON, NDJSON, XLSX, and XLSM, and OFX, camt.053, and MT940 bank statements (profiled as their fixed statement fields). Does not require or propose a
 `reconify.yaml` column mapping. See [`reference/agent-protocol`](/docs/cli/reference/agent-protocol#inspect)
 for the full schema shape.
 
@@ -67,7 +67,7 @@ Interactively creates a `reconify.yaml` configuration from sample input files. T
 The wizard prompts for:
 
 - Output path and timezone.
-- Left and right source names, plus a sample file path for each. Parser type is inferred from the file extension: `.csv`/`.tsv`/`.txt` → `csv`, `.json`/`.ndjson` → `json`, `.xlsx`/`.xlsm` → `xlsx`, otherwise `auto`. The separator of a delimited file is detected and written as `delimiter` unless the extension implies it.
+- Left and right source names, plus a sample file path for each. Parser type is inferred from the file extension: `.csv`/`.tsv`/`.txt` → `csv`, `.json`/`.ndjson` → `json`, `.xlsx`/`.xlsm` → `xlsx`, `.ofx`/`.qfx` → `ofx`, `.sta`/`.mt940`/`.940` → `mt940`, a camt.053 `.xml` → `camt053`, otherwise `auto`. Bank statement sources skip the column prompts. The separator of a delimited file is detected and written as `delimiter` unless the extension implies it.
 - Column mapping for date, amount, currency, name, and reference per source, with defaults auto-guessed from header names (for example, a header containing "date", "amount", "reference"). CSV sources also prompt for decimal and thousands separators; JSON, NDJSON, and XLSX sources omit those CSV-only fields.
 - Pair name (defaults to `<left>_vs_<right>`), date window (default `1d`), amount tolerance in minor units (default `0`), and name matching mode (`tokens` or `none`).
 

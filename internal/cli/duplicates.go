@@ -204,6 +204,9 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 		if limitErr := inputLimitErr(err); limitErr != nil {
 			return limitErr
 		}
+		if stmtErr := statementErr(err); stmtErr != nil {
+			return stmtErr
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
