@@ -48,16 +48,35 @@ var (
 	identifierSubstrings = []string{"compte", "account", "acct", "iban"}
 )
 
+// Option adjusts how a proposal is written without changing how it is inferred.
+type Option func(*options)
+
+type options struct {
+	leftPattern, rightPattern string
+}
+
+// WithFilePatterns sets the file_pattern written for each source. Inference
+// reads the files at the paths it is given; the pattern is what a saved config
+// will later resolve, so it must make sense from the config's own directory.
+// Without this option each pattern is the path exactly as it was passed.
+func WithFilePatterns(left, right string) Option {
+	return func(o *options) { o.leftPattern, o.rightPattern = left, right }
+}
+
 // Infer returns a proposal for exactly two input files.
-func Infer(ctx context.Context, leftPath, rightPath string) (schemas.ConfigProposal, error) {
-	proposal, _, err := InferWithConfig(ctx, leftPath, rightPath)
+func Infer(ctx context.Context, leftPath, rightPath string, opts ...Option) (schemas.ConfigProposal, error) {
+	proposal, _, err := InferWithConfig(ctx, leftPath, rightPath, opts...)
 	return proposal, err
 }
 
 // InferWithConfig returns the proposal and the in-memory config that
 // produced its YAML. Callers that execute the proposal can therefore use the
 // same config representation without reparsing or reconstructing defaults.
-func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.ConfigProposal, *config.Config, error) {
+func InferWithConfig(ctx context.Context, leftPath, rightPath string, opts ...Option) (schemas.ConfigProposal, *config.Config, error) {
+	o := options{leftPattern: leftPath, rightPattern: rightPath}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	leftDraft, err := draftSource(ctx, "left", leftPath)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
@@ -79,8 +98,8 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.C
 		return schemas.ConfigProposal{}, nil, err
 	}
 	cfg := &config.Config{Version: 1, Sources: map[string]config.Source{
-		"left":  {FilePattern: left.File, Parser: leftCfg},
-		"right": {FilePattern: right.File, Parser: rightCfg},
+		"left":  {FilePattern: o.leftPattern, Parser: leftCfg},
+		"right": {FilePattern: o.rightPattern, Parser: rightCfg},
 	}, Pairs: map[string]config.Pair{
 		"left_to_right": {Left: "left", Right: "right", DateWindow: "1d", AmountToleranceMinor: 0, NameMode: "none"},
 	}}

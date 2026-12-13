@@ -197,6 +197,13 @@ Without `--out`, `needs_input` is a successful proposal. With `--out`, Reconify
 only writes a ready YAML config; ambiguous inference returns exit code `2` and
 leaves no output file.
 
+The proposed `file_pattern` values are portable: a file inside the config's
+directory is written relative to it (`file_pattern: bank.csv`), so the config keeps
+working when the directory moves. The config directory is the `--out` file's
+directory, or the working directory when `--out` is not set. A file outside that
+directory is written as an absolute path, because `reconcile` resolves relative
+patterns against the config directory and rejects any that leave it.
+
 | Flag | Required | Description |
 |---|---|---|
 | `--left` | yes | Left input file. |
