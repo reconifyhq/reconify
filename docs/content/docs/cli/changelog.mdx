@@ -3,6 +3,22 @@ title: Changelog
 description: Current notable Reconify changes, separated from planned upcoming behavior.
 ---
 
+## 0.9.0 - 2026-12-13
+
+The 0.9.0 release adds `reconify three-way`, which matches purchase order, goods receipt, and invoice
+lines (MCP tool `three_way_match`), and `reconify duplicates`, which finds the same payment made twice
+in one file (MCP tool `find_duplicates`). OFX, camt.053, and MT940 bank statements are read without a
+column mapping, and their stated balances are checked. Any source can declare balances with
+`parser.balance`. Sources can also map split `debit_col` and `credit_col` columns, filter rows with
+`parser.filter`, use semicolon-, tab-, or pipe-separated files, and skip unparseable rows with
+`parser.on_row_error: skip`. Amounts may carry a currency symbol or code. Every matched pair reports how
+it was made in a `match` object, and every transaction reports its file, sheet, and row in `location`.
+
+`config infer` is stronger on real exports: it is `ready` for small files read in full, finds the
+reference from values shared with the other file, proposes split columns and their sign, and no longer
+reads day-first dates month first when every day is 12 or less. A row that fails to parse now exits `2`
+with `ROW_PARSE_ERROR` instead of an internal error.
+
 ## 0.8.0 - 2026-12-12
 
 The 0.8.0 release ships the Agent Protocol work: `reconify mcp`, a stdio MCP server (`reconify-engine`);

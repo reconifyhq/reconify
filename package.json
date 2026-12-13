@@ -1,6 +1,6 @@
 {
   "name": "@reconifyhq/skills",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Install Reconify Engine skills and compatibility adapters for coding agents",
   "bin": {
     "reconify-skills": "scripts/install-skills.js"
