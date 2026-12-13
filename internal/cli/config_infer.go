@@ -19,6 +19,11 @@ func newConfigInferCmd() *cobra.Command {
 		Long: `Infer date, amount, and reference mappings from two input files without prompts.
 The command prints reconify.engine.config-proposal.v1 JSON. It returns needs_input
 instead of guessing whenever confidence or sample-row gates are not satisfied.
+A file read in full with fewer than 100 rows is judged on every row and, when
+confident, returns ready with a small_sample warning.
+
+Each file_pattern is the path as given. With --out it is relative to the output
+file's directory (absolute when the input lies outside that directory).
 
 The input files may be given positionally (infer LEFT RIGHT) or with --left and
 --right. Mixing the two forms is a usage error.`,
@@ -53,7 +58,13 @@ The input files may be given positionally (infer LEFT RIGHT) or with --left and
 			if err != nil {
 				return err
 			}
-			proposal, err := inference.Infer(ctx, left, right)
+			// file_pattern is written as given, or relative to the saved
+			// config's directory so the config survives a directory move.
+			opts := inference.Options{}
+			if out != "" {
+				opts.PatternDir = filepath.Dir(out)
+			}
+			proposal, _, err := inference.InferWithOptions(ctx, left, right, opts)
 			if err != nil {
 				return inputErrFrom(err, fmt.Sprintf("infer config: %v", err), diagnosticCodeInputMismatch)
 			}

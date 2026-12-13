@@ -23,8 +23,8 @@ assumption for a safe default, and ask the user whenever plausible readings woul
 matching outcomes. Use `inspect` evidence for column mappings and `config schema` for YAML shape;
 examples and memory are not config sources.
 
-For a first draft from two files with at least 100 rows each, `reconify config infer LEFT RIGHT` is a
-fast path; confirm its proposal against `inspect` evidence, then validate and run `check-source` as
+For a first draft from two files, `reconify config infer LEFT RIGHT` is a fast path (a
+`small_sample` warning means a file under 100 rows was judged on every row); confirm its proposal against `inspect` evidence, then validate and run `check-source` as
 the end-to-end workflow requires. A single pair keeps later commands short because `--pair` can be
 omitted, though naming the pair keeps the workspace interface stable.
 

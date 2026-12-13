@@ -143,6 +143,38 @@
           "items": {
             "type": "string"
           }
+        },
+        "warnings": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "successful_rows": {
+                "type": "integer"
+              },
+              "target_rows": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "code",
+              "source",
+              "message"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

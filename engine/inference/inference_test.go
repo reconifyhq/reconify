@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/xuri/excelize/v2"
+
+	"github.com/reconifyhq/reconify/schemas"
 )
 
 func inferenceCSV(t *testing.T, headers string, refHeader string) string {
@@ -365,11 +367,11 @@ func TestInferReferenceFromCrossSourceOverlap(t *testing.T) {
 
 func TestReferenceOverlapIgnoresSharedLowCardinalityAndMoney(t *testing.T) {
 	bank, ledger := referencePairCSVs(t, "Doc")
-	leftDraft, err := draftSource(context.Background(), "left", bank)
+	leftDraft, err := draftSource(context.Background(), "left", bank, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rightDraft, err := draftSource(context.Background(), "right", ledger)
+	rightDraft, err := draftSource(context.Background(), "right", ledger, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,5 +408,234 @@ func TestInferUnknownReferenceStaysUnreadyWithoutOverlap(t *testing.T) {
 	}
 	if got.Status != "needs_input" {
 		t.Fatalf("status = %q, want needs_input when no reference evidence exists", got.Status)
+	}
+}
+
+// splitLedgerXLSX writes testdata/small/ledger_split_nov_rows.csv as an .xlsx
+// workbook, the shape of a ledger exported from accounting software.
+func splitLedgerXLSX(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "small", "ledger_split_nov_rows.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := excelize.NewFile()
+	defer func() { _ = book.Close() }()
+	for r, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		for c, value := range strings.Split(line, ",") {
+			cell, _ := excelize.CoordinatesToCellName(c+1, r+1)
+			if err := book.SetCellValue("Sheet1", cell, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	path := filepath.Join(t.TempDir(), "ledger_nov.xlsx")
+	if err := book.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestInferSmallFilesReadInFull covers the #159 pairs: files under 100 rows,
+// read in full, whose mappings are unambiguous. Confidence is judged on every
+// row, so they are ready with a small_sample warning per source.
+func TestInferSmallFilesReadInFull(t *testing.T) {
+	small := func(name string) string { return filepath.Join("testdata", "small", name) }
+	tests := []struct {
+		name               string
+		left, right        func(t *testing.T) string
+		leftRows, rightRow int
+		leftRef, rightRef  string
+		leftAmount         string
+		rightSplit         [2]string
+	}{
+		{
+			name:     "french bank vs ledger",
+			left:     func(*testing.T) string { return small("fr_bank_nov.csv") },
+			right:    func(*testing.T) string { return small("fr_grand_livre_nov.csv") },
+			leftRows: 15, rightRow: 15,
+			leftRef: "Reference", rightRef: "Piece", leftAmount: "Montant",
+		},
+		{
+			name:     "chase vs quickbooks gl",
+			left:     func(*testing.T) string { return small("chase_checking_nov.csv") },
+			right:    func(*testing.T) string { return small("quickbooks_gl_nov.csv") },
+			leftRows: 30, rightRow: 29,
+			leftRef: "Check or Slip #", rightRef: "Num", leftAmount: "Amount",
+		},
+		{
+			name:     "bank csv vs debit credit ledger xlsx",
+			left:     func(*testing.T) string { return small("bank_signed_nov.csv") },
+			right:    splitLedgerXLSX,
+			leftRows: 12, rightRow: 12,
+			leftRef: "reference", rightRef: "Reference", leftAmount: "amount",
+			rightSplit: [2]string{"Debit", "Credit"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, cfg, err := InferWithConfig(context.Background(), tt.left(t), tt.right(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != "ready" {
+				t.Fatalf("status = %q, reasons %v, mappings %+v / %+v", got.Status, got.Reasons, got.Sources[0].Mappings, got.Sources[1].Mappings)
+			}
+			left, right := cfg.Sources["left"].Parser, cfg.Sources["right"].Parser
+			if left.RefCol != tt.leftRef || right.RefCol != tt.rightRef {
+				t.Fatalf("ref_col = %q / %q, want %q / %q", left.RefCol, right.RefCol, tt.leftRef, tt.rightRef)
+			}
+			if left.AmountCol != tt.leftAmount {
+				t.Fatalf("left amount_col = %q, want %q", left.AmountCol, tt.leftAmount)
+			}
+			if tt.rightSplit[0] != "" && (right.DebitCol != tt.rightSplit[0] || right.CreditCol != tt.rightSplit[1]) {
+				t.Fatalf("right split = %q/%q, want %v", right.DebitCol, right.CreditCol, tt.rightSplit)
+			}
+			want := map[string]int{"left": tt.leftRows, "right": tt.rightRow}
+			if len(got.Warnings) != 2 {
+				t.Fatalf("warnings = %+v, want one small_sample per source", got.Warnings)
+			}
+			for _, w := range got.Warnings {
+				if w.Code != "small_sample" || w.SuccessfulRows != want[w.Source] || w.TargetRows != 100 {
+					t.Fatalf("warning = %+v, want small_sample with %d rows", w, want[w.Source])
+				}
+			}
+			for _, source := range got.Sources {
+				if source.Validation.Truncated || source.Validation.SuccessfulRows != want[source.Name] {
+					t.Fatalf("%s validation = %+v", source.Name, source.Validation)
+				}
+				for _, mapping := range source.Mappings {
+					if !mapping.Ready || len(mapping.Reasons) != 0 {
+						t.Fatalf("%s %s = %+v, want ready without reasons", source.Name, mapping.Role, mapping)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A small file read in full is still needs_input when a mapping is
+// genuinely ambiguous: the row-count relief never lowers the confidence gates.
+func TestInferSmallFileWithAmbiguousReferenceNeedsInput(t *testing.T) {
+	write := func(prefix string) string {
+		var data strings.Builder
+		data.WriteString("date,amount,external_key\n")
+		for i := 0; i < 20; i++ {
+			fmt.Fprintf(&data, "2024-01-%02d,%d.00,%s%03d\n", i+1, i+1, prefix, i)
+		}
+		path := filepath.Join(t.TempDir(), "input.csv")
+		if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	got, err := Infer(context.Background(), write("REF-"), write("OTHER-"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "needs_input" {
+		t.Fatalf("status = %q, want needs_input", got.Status)
+	}
+	for _, reason := range got.Reasons {
+		if strings.Contains(reason, "successfully parsed sample rows") {
+			t.Fatalf("a file read in full must not report a row shortfall: %v", got.Reasons)
+		}
+	}
+	if len(got.Warnings) != 2 {
+		t.Fatalf("warnings = %+v, want small_sample for both sources", got.Warnings)
+	}
+}
+
+func TestInferAtSampleTargetHasNoWarning(t *testing.T) {
+	path := inferenceCSV(t, "date,amount,reference", "reference")
+	got, err := Infer(context.Background(), path, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "ready" || len(got.Warnings) != 0 {
+		t.Fatalf("status = %q, warnings %+v, want ready without warnings", got.Status, got.Warnings)
+	}
+}
+
+func TestSetReadinessRowGate(t *testing.T) {
+	confident := schemas.InferredRole{Role: "date", Confidence: 1, Lead: 1}
+	tests := []struct {
+		name       string
+		successful int
+		truncated  bool
+		want       bool
+	}{
+		{"at target", 100, true, true},
+		{"small full scan", 12, false, true},
+		{"small truncated scan keeps the target", 12, true, false},
+		{"empty file", 0, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := setReadiness(confident, tt.successful, 0, tt.truncated)
+			if got.Ready != tt.want {
+				t.Fatalf("ready = %v, want %v (reasons %v)", got.Ready, tt.want, got.Reasons)
+			}
+			if !tt.want && !strings.Contains(strings.Join(got.Reasons, ";"), "fewer than 100") {
+				t.Fatalf("reasons = %v, want the row shortfall", got.Reasons)
+			}
+		})
+	}
+	if got := setReadiness(schemas.InferredRole{Confidence: 0.85, Lead: 1}, 12, 0, false); got.Ready {
+		t.Fatal("a small full scan must still meet the 0.90 confidence gate")
+	}
+}
+
+func TestFilePattern(t *testing.T) {
+	root := t.TempDir()
+	out := filepath.Join(root, "out")
+	inside := filepath.Join(out, "data", "bank.csv")
+	outside := filepath.Join(root, "elsewhere", "bank.csv")
+	tests := []struct {
+		name, given, abs, dir, want string
+	}{
+		{"relative as given", "bank_nov.csv", filepath.Join(root, "bank_nov.csv"), "", "bank_nov.csv"},
+		{"relative cleaned", "./data/../data/bank.csv", inside, "", "data/bank.csv"},
+		{"absolute as given", inside, inside, "", inside},
+		{"relative to out dir", inside, inside, out, "data/bank.csv"},
+		{"outside out dir stays absolute", outside, outside, out, outside},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := filePattern(tt.given, tt.abs, tt.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("filePattern = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestInferWritesFilePatternAsGiven covers #160: relative inputs give
+// relative file_pattern values, never the absolute path.
+func TestInferWritesFilePatternAsGiven(t *testing.T) {
+	dir := t.TempDir()
+	src := inferenceCSV(t, "date,amount,reference", "reference")
+	data, err := os.ReadFile(src) // #nosec G304 -- test path is created above.
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.csv", "b.csv"} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil { // #nosec G703 -- test temp dir.
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	got, cfg, err := InferWithConfig(context.Background(), "a.csv", "b.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Sources["left"].FilePattern != "a.csv" || cfg.Sources["right"].FilePattern != "b.csv" {
+		t.Fatalf("file_pattern = %q / %q, want a.csv / b.csv", cfg.Sources["left"].FilePattern, cfg.Sources["right"].FilePattern)
+	}
+	if got.Sources[0].File != "a.csv" || strings.Contains(got.ProposedYAML, dir) {
+		t.Fatalf("proposal leaks the working directory:\n%s", got.ProposedYAML)
 	}
 }

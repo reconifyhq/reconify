@@ -122,7 +122,8 @@ reconify config check-source --config reconify.yaml --source SOURCE --file INPUT
 Run `check-source` for every configured source. This checkpoint is complete only when validation and
 all source checks pass against the real inputs.
 
-When both inputs have at least 100 rows, `config infer` is a fast path to a first draft:
+`config infer` is a fast path to a first draft (files under 100 rows are judged on every row and
+carry a `small_sample` warning; tell the user the mapping rests on a small file):
 
 ```bash
 reconify config infer LEFT RIGHT
