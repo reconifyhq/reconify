@@ -5,6 +5,8 @@ description: Understand and investigate duplicate references in reconciliation o
 
 Reconify groups transactions in the same source that share a non-empty reference. Only the first occurrence participates in matching. The rest of the group is emitted in output for review.
 
+To scan one file for duplicate payments without reconciling it against another, including the same payment under different references, see [Find duplicate payments](/docs/cli/guides/find-duplicates).
+
 ## Why duplicates matter
 
 A non-zero `duplicate_count` means some rows were excluded from matching before reconciliation began, which can make unmatched counts misleading. Common causes include:

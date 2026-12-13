@@ -1,0 +1,100 @@
+---
+title: Find Duplicate Payments
+description: Scan one file for the same payment made twice, by exact key or by amount, date, and counterparty name.
+---
+
+A reconciliation finds duplicates only as a side effect, by exact reference, and only inside a run against a second file. `reconify duplicates` is the standalone check: give it one file (supplier payments, a bank statement) and it reports rows that look like the same payment, including payments retyped under a different reference.
+
+## What you'll learn
+
+By the end of this guide, you know:
+
+- how to scan a file with a configured source or with `--auto`,
+- what the exact and fuzzy rules group, and what they never group,
+- how to read a group's rule, score, and row locations,
+- and how the scan stays bounded and deterministic.
+
+## Run a scan
+
+With a source from `reconify.yaml`. The source supplies the parser (`date_col`, `amount_col`, `ref_col`, `name_col`); the file you pass is the file scanned, and `file_pattern` is not used:
+
+```bash
+reconify duplicates payments.csv --config reconify.yaml --source payments
+```
+
+Without a config, `--auto` infers the columns from the file under the same confidence gates as `config infer`:
+
+```bash
+reconify duplicates payments.csv --auto --out duplicates.json
+```
+
+The report goes to stdout or `--out`; status and warnings go to stderr.
+
+## The two rules
+
+| Rule | Groups rows that | Needs |
+|---|---|---|
+| `exact` | share a non-empty key: `group_col`, else `ref_col` (`--key` overrides) | a key column |
+| `fuzzy` | have the same sign, amounts within `--amount-tolerance-minor`, dates within `--date-window`, and counterparty names at least `--name-threshold` similar | `name_col` (`--name-col` overrides) |
+
+Without `--rule`, every rule the source supports runs. A name is compared as a set of words, ignoring case and punctuation, and similarity is the share of words the two names have in common: `Acme Supplies, Ltd.` and `ACME SUPPLIES LTD` score `1`, `Globex Corporation` and `Globex Corporation Inc` score `0.67`.
+
+Fuzzy never groups:
+
+- an amount and its opposite (a payment and its refund),
+- amounts further apart than the tolerance,
+- dates further apart than the window,
+- names less similar than the threshold,
+- rows in different currencies.
+
+Every row of a fuzzy group lies within the tolerance and the window of every other row, so a payment made every day does not chain into one long group.
+
+## Read the report
+
+```json
+{
+  "schema": "reconify.engine.duplicates.v1",
+  "source": "payments",
+  "file": "payments.csv",
+  "rules": {
+    "exact": { "column": "reference" },
+    "fuzzy": { "name_column": "payee", "amount_tolerance_minor": 0, "date_window_days": 3, "name_threshold": 0.6, "max_candidates": 50 }
+  },
+  "summary": { "rows_scanned": 7, "groups": 1, "exact_groups": 0, "fuzzy_groups": 1, "duplicate_rows": 1, "duplicate_amount_minor": -125000, "candidate_limit_hits": 0 },
+  "groups": [
+    {
+      "rule": "fuzzy",
+      "score": 1,
+      "amount_delta_minor": 0,
+      "date_delta_days": 3,
+      "transactions": [
+        { "id": "payments-1", "amount": -125000, "reference": "INV-2001", "name": "Acme Supplies Ltd", "location": { "file": "payments.csv", "row": 2 } },
+        { "id": "payments-3", "amount": -125000, "reference": "PAID-INV-2001", "name": "Acme Supplies, Ltd.", "location": { "file": "payments.csv", "row": 4 } }
+      ]
+    }
+  ]
+}
+```
+
+- `rule` is `exact_key` when every row shares the key (the group carries `key`), and `fuzzy` when at least one row joined through the fuzzy rule.
+- `score` is `1` for an exact group, and the weakest name similarity among the links of a fuzzy group.
+- Each transaction carries its `location`: the file as passed, the `sheet` for XLSX, and the 1-based `row` with the header as row 1.
+- `duplicate_rows` counts rows beyond the first of each group, and `duplicate_amount_minor` sums their amounts: what was paid more than once.
+
+A group is a candidate, not a verdict. Two real payments of the same amount to the same supplier a day apart are indistinguishable from a repeat; review the rows.
+
+## Bounded and deterministic
+
+Each row is compared with at most `--max-candidates` other rows (default 50), the way the subset-sum pass bounds its search. When a row reaches the limit, `summary.candidate_limit_hits` counts it and a warning says some pairs were not compared; raise the limit or shorten the window before concluding that a file is clean. Groups are ordered by their first row and rows by file position, so the same file and flags always give the same bytes.
+
+Input limits (`--max-rows`, `--max-input-bytes`, and the `limits` block) apply as for every command that reads files.
+
+## Use it in a pipeline
+
+Finding duplicates exits `0`. To fail a job when any are found, add `--fail-if-duplicates`: the report is still written, then the command exits `4` with diagnostic code `DUPLICATES_FOUND`.
+
+```bash
+reconify duplicates payments.csv --auto --fail-if-duplicates --out duplicates.json
+```
+
+`--format csv` writes one row per grouped transaction, with the group number, rule, score, key, and location columns; `--format table` prints the same rows aligned. Agents can call the same scan through the `find_duplicates` MCP tool.

@@ -46,6 +46,7 @@ Use `make check-fast` (or `go test ./...`) for quick verification while iteratin
 - Data output goes to stdout or `--out`.
 - Status, progress, and validation messages go to stderr.
 - `parse` formats: `ndjson`, `csv`, `table`, `json`.
+- `duplicates` scans one file (a configured `--source` or `--auto`) and emits `reconify.engine.duplicates.v1` as `json`, `csv`, or `table`. Duplicates found exit `0`; `--fail-if-duplicates` exits `4` with diagnostic `DUPLICATES_FOUND`. Its fuzzy rule is bounded by `--max-candidates`. The MCP tool is `find_duplicates`.
 - `reconcile` formats: `json`, `json-stream`, `ndjson`, `csv`, `table`.
 - Prefer `ndjson` or `csv` for large reconciliation jobs.
 - `--result-mode` controls event emission: `all` (default), `exceptions_only` (suppress clean matches), `summary_only` (suppress all item events). Can also be set per-pair as `result_mode` in YAML. CLI flag overrides pair config.
