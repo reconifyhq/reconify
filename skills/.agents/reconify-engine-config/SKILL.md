@@ -47,6 +47,12 @@ Apply these rules together with the schema:
 - When a source holds rows that do not belong to the reconciliation (every account of a general
   ledger), add a `parser.filter` instead of rewriting the file. `inspect` lists `value_counts` for
   categorical columns; the run's `summary.inputs` shows how many rows were kept.
+- Amounts may carry one leading or trailing currency symbol or ISO 4217 code (`$1,234.56`,
+  `1 234,56 €`, `EUR 12,00`, `-$45.00`, `45.00-`); set `decimal` and `thousands` for the number and
+  leave the symbol alone. `inspect` reports the shared symbol as `amount_format.currency` and
+  `config infer` as `sources[].currency`; neither writes a config key. A column that mixes symbols
+  fails with `INPUT_MIXED_CURRENCY`: ask the user, then split the file or map `currency_col`. Set
+  `strict_amounts: true` only when symbols must be rejected.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.
