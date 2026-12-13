@@ -16,7 +16,9 @@ import (
 // ParseEach streams a supported input file, calling fn for each parsed transaction.
 //
 // Supported parser types are csv, json, xlsx, and auto. Empty or auto types are
-// inferred from the file extension: .csv, .json, .ndjson, .xlsx, or .xlsm.
+// inferred from the file extension: .csv, .tsv, .txt, .json, .ndjson, .xlsx,
+// or .xlsm. The csv type reads every delimited file; see ResolveDelimiter for
+// how its separator is chosen.
 func ParseEach(
 	ctx context.Context,
 	sourceName string,
@@ -65,7 +67,7 @@ func ResolveParserType(filePath string, cfg config.ParserCfg) (string, error) {
 	}
 
 	switch strings.ToLower(filepath.Ext(filePath)) {
-	case ".csv":
+	case ".csv", ".tsv", ".txt":
 		return "csv", nil
 	case ".json", ".ndjson":
 		return "json", nil
@@ -74,7 +76,7 @@ func ResolveParserType(filePath string, cfg config.ParserCfg) (string, error) {
 	case ".xls":
 		return "", fmt.Errorf("unsupported Excel format %q: legacy .xls files are not supported; save as .xlsx or .csv", filePath)
 	default:
-		return "", fmt.Errorf("cannot infer parser type for %q: supported extensions are .csv, .json, .ndjson, .xlsx, and .xlsm", filePath)
+		return "", fmt.Errorf("cannot infer parser type for %q: supported extensions are .csv, .tsv, .txt, .json, .ndjson, .xlsx, and .xlsm", filePath)
 	}
 }
 
@@ -87,7 +89,7 @@ func ReadInputHeaders(ctx context.Context, filePath string, cfg config.ParserCfg
 	}
 	switch parserType {
 	case "csv":
-		return readCSVHeaders(ctx, filePath)
+		return readCSVHeaders(ctx, filePath, cfg)
 	case "json":
 		return readJSONHeaders(ctx, filePath)
 	case "xlsx":

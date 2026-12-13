@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/reconifyhq/reconify/config"
@@ -236,7 +235,11 @@ func containsIndexPass(passes []config.PassConfig, passType string) bool {
 
 func scanCSVShape(ctx context.Context, path string, cfg config.ParserCfg) (inputShape, error) {
 	var shape inputShape
-	r, err := parser.OpenCSV(ctx, "", path)
+	delim, err := parser.ResolveDelimiter(path, cfg)
+	if err != nil {
+		return shape, err
+	}
+	r, err := parser.OpenDelimited(ctx, "", path, delim)
 	if err != nil {
 		return shape, err
 	}
@@ -293,7 +296,9 @@ func fieldLen(record []string, index int) int64 {
 	return int64(len(record[index]))
 }
 
+// isCSVPath reports whether path is read by the delimited parser: type csv,
+// or auto with a .csv, .tsv, or .txt extension.
 func isCSVPath(path string, cfg config.ParserCfg) bool {
-	typ := strings.ToLower(cfg.Type)
-	return typ == "csv" || (typ == "" && strings.EqualFold(filepath.Ext(path), ".csv")) || (typ == "auto" && strings.EqualFold(filepath.Ext(path), ".csv"))
+	typ, err := parser.ResolveParserType(path, cfg)
+	return err == nil && typ == "csv"
 }

@@ -244,11 +244,11 @@ func TestReconcilePartitionedCounterpartPassRemovesConsumedPartitions(t *testing
 	writePartitionedMultiCSV(t, left, "l1,2026-01-01,100,REF-1\nl2,2026-01-01,200,REF-2\n")
 	writePartitionedMultiCSV(t, right, "r1,2026-01-01,100,REF-1\n")
 	cfg := partitionedMultiCSVConfig()
-	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, nil, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
+	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, config.ParserCfg{}, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, nil, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
+	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, config.ParserCfg{}, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,11 +282,11 @@ func TestReconcilePartitionedGroupedCounterpartPassRemovesSortOutputs(t *testing
 	writePartitionedMultiCSV(t, left, "l1,2026-01-01,300,G1\n")
 	writePartitionedMultiCSV(t, right, "r1,2026-01-01,100,G1\nr2,2026-01-01,200,G1\n")
 	cfg := partitionedMultiCSVConfig()
-	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, nil, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
+	leftParts, err := partitionCSVWithSidecars(context.Background(), "left", left, config.ParserCfg{}, cfg.RefCol, filepath.Join(dir, "left-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, nil, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
+	rightParts, err := partitionCSVWithSidecars(context.Background(), "right", right, config.ParserCfg{}, cfg.RefCol, filepath.Join(dir, "right-parts"), 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,6 @@ package reconcile
 import (
 	"bufio"
 	"context"
-	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
@@ -153,15 +152,14 @@ func filterPartitionByManifest(ctx context.Context, source, dataPath, rowsPath, 
 	}
 	defer func() { _ = outRows.Close() }()
 
-	r := csv.NewReader(in)
-	r.TrimLeadingSpace = true
+	r := newSpillReader(in)
 	rowScanner := bufio.NewScanner(rowIn)
 	rowScanner.Buffer(make([]byte, 64<<10), 1<<20)
 	header, err := r.Read()
 	if err != nil {
 		return 0, err
 	}
-	w := csv.NewWriter(out)
+	w := newSpillWriter(out)
 	if err := w.Write(header); err != nil {
 		return 0, err
 	}
@@ -242,6 +240,7 @@ func readManifest(path string) (map[string]struct{}, error) {
 }
 
 func emitPartitionedLeft(ctx context.Context, source string, cfg config.ParserCfg, parts groupedPartitionFiles, w ResultWriter) (int, int64, error) {
+	cfg = spillParserCfg(cfg)
 	count := 0
 	var amount int64
 	for i, dataPath := range parts.data {

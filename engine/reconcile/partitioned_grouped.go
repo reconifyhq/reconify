@@ -5,7 +5,6 @@ import (
 	"bufio"
 	"container/heap"
 	"context"
-	"encoding/csv"
 	"encoding/gob"
 	"errors"
 	"fmt"
@@ -37,8 +36,7 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 	}
 	defer func() { _ = rowIn.Close() }()
 
-	r := csv.NewReader(in)
-	r.TrimLeadingSpace = true
+	r := newSpillReader(in)
 	header, err := r.Read()
 	if err != nil {
 		return "", "", err
@@ -146,7 +144,7 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 		return "", "", err
 	}
 	defer func() { _ = outRows.Close() }()
-	csvOut := csv.NewWriter(out)
+	csvOut := newSpillWriter(out)
 	if err := csvOut.Write(header); err != nil {
 		return "", "", err
 	}
@@ -322,7 +320,7 @@ func newPartitionTransactionStream(ctx context.Context, source, input, dataPath,
 		defer func() { _ = rowFile.Close() }()
 		scanner := bufio.NewScanner(rowFile)
 		scanner.Buffer(make([]byte, 64<<10), 1<<20)
-		parseErr := ParseEach(streamCtx, source, dataPath, cfg, func(tx Transaction, _ int) error {
+		parseErr := ParseEach(streamCtx, source, dataPath, spillParserCfg(cfg), func(tx Transaction, _ int) error {
 			if !scanner.Scan() {
 				if scanErr := scanner.Err(); scanErr != nil {
 					return scanErr

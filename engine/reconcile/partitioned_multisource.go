@@ -169,7 +169,7 @@ func reconcilePartitionedMultiSource(
 	}
 
 	reporter.Start("partitioning", leftSource, strings.Join(counterpartNames(counterparts), ","), nil)
-	leftParts, leftDuplicateParts, err := partitionCSVWithDuplicateSpill(ctx, leftSource, leftPath, parser.NewRowFilter(leftCfg.Filter), leftKey, duplicateSpillColumn(leftCfg), filepath.Join(spillDir, "left-original"), partitions, reporter.Progress)
+	leftParts, leftDuplicateParts, err := partitionCSVWithDuplicateSpill(ctx, leftSource, leftPath, leftCfg, leftKey, duplicateSpillColumn(leftCfg), filepath.Join(spillDir, "left-original"), partitions, reporter.Progress)
 	if err != nil {
 		return fmt.Errorf("partition left source: %w", err)
 	}
@@ -288,12 +288,11 @@ func validatePartitionedMultiSourceInputs(leftPath string, leftCfg config.Parser
 	return nil
 }
 
+// partitionedCSVPath reports whether path is read by the delimited parser:
+// type csv, or auto with a .csv, .tsv, or .txt extension.
 func partitionedCSVPath(path string, cfg config.ParserCfg) bool {
-	typ := strings.ToLower(strings.TrimSpace(cfg.Type))
-	if typ == "csv" {
-		return true
-	}
-	return (typ == "" || typ == "auto") && strings.EqualFold(filepath.Ext(path), ".csv")
+	typ, err := parser.ResolveParserType(path, cfg)
+	return err == nil && typ == "csv"
 }
 
 func partitionedMultiSourceKey(leftCfg config.ParserCfg, counterparts []PartitionedCounterpartInput, pair config.Pair) (string, error) {
@@ -358,7 +357,7 @@ func preparePartitionedCounterpart(
 	}
 	prefix := filepath.Join(spillDir, fmt.Sprintf("right-%02d", passIndex))
 	reporter.Start("counterpart_partitioning", counterpart.SourceName, counterpart.SourceName, nil)
-	parts, duplicateParts, err := partitionCSVWithDuplicateSpill(ctx, counterpart.SourceName, counterpart.RightPath, parser.NewRowFilter(cfg.Filter), rightKey, duplicateSpillColumn(cfg), prefix, partitions, reporter.Progress)
+	parts, duplicateParts, err := partitionCSVWithDuplicateSpill(ctx, counterpart.SourceName, counterpart.RightPath, cfg, rightKey, duplicateSpillColumn(cfg), prefix, partitions, reporter.Progress)
 	if err != nil {
 		return groupedPartitionFiles{}, nil, err
 	}
@@ -396,8 +395,9 @@ func reconcilePartitionedCounterpartPass(
 		return groupedPartitionFiles{}, Summary{}, fmt.Errorf("%s", reason)
 	}
 
-	leftCfgForPass := partitionedPolicyConfig(leftCfg)
-	rightCfgForPass := partitionedPolicyConfig(rightCfg)
+	// Each pass parses spill files, never the sources themselves.
+	leftCfgForPass := spillParserCfg(partitionedPolicyConfig(leftCfg))
+	rightCfgForPass := spillParserCfg(partitionedPolicyConfig(rightCfg))
 	worker := partitionedCounterpartWorker{
 		pairName:         pairName,
 		leftSource:       leftSource,
