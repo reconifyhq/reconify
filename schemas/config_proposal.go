@@ -41,6 +41,12 @@ type InferredSource struct {
 	Format     string              `json:"format"`
 	Validation InferenceValidation `json:"validation"`
 	Mappings   []InferredRole      `json:"mappings"`
+	// Currency is the ISO 4217 code of the source when its amount column
+	// carries a currency symbol or code on every sampled row and they all
+	// agree ("$" gives "USD"; "¥" is reported as written). Sources whose
+	// amounts carry no symbol omit it. It is
+	// informational: no config key records it.
+	Currency string `json:"currency,omitempty"`
 }
 
 // InferenceValidation summarizes the bounded parsing validation scan.

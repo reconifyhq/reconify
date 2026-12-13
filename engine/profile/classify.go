@@ -56,8 +56,6 @@ var booleanTokens = map[string]struct{}{
 	"true": {}, "false": {}, "yes": {}, "no": {}, "0": {}, "1": {},
 }
 
-var currencySymbols = []string{"$", "€", "£", "¥", "₹", "₩", "₦", "R$"}
-
 type classification struct {
 	inferredType string
 	ambiguous    bool
@@ -78,7 +76,7 @@ func (s *columnStats) observeValue(v string) {
 		}
 	}
 
-	stripped := stripCurrencySymbol(trimmed)
+	stripped, rawCurrency, currency := parser.SplitCurrency(trimmed)
 	for i, combo := range amountCombos {
 		if !plausibleGrouping(stripped, combo) {
 			continue
@@ -100,8 +98,14 @@ func (s *columnStats) observeValue(v string) {
 		s.sawParenNegative = true
 	}
 
-	if s.currencySymbol == "" {
-		s.currencySymbol = detectCurrencySymbol(trimmed)
+	if currency != "" {
+		s.currencyRows++
+		switch {
+		case s.currency == "":
+			s.currency, s.currencySymbol = currency, rawCurrency
+		case s.currency != currency:
+			s.mixedCurrency = true
+		}
 	}
 }
 
@@ -178,12 +182,19 @@ func bestAmountFormat(s *columnStats) (float64, *schemas.AmountFormat) {
 	if bestConf == 0 {
 		return 0, nil
 	}
-	return bestConf, &schemas.AmountFormat{
+	format := &schemas.AmountFormat{
 		Decimal:               bestCombo.decimal,
 		Thousands:             bestCombo.thousands,
 		CurrencySymbol:        s.currencySymbol,
 		ParenthesizedNegative: s.sawParenNegative,
+		MixedCurrency:         s.mixedCurrency,
 	}
+	// The source currency is only reported when every non-empty value carries
+	// the same symbol or code; a partial or mixed column proves nothing.
+	if !s.mixedCurrency && s.currencyRows == s.nonEmpty {
+		format.Currency = s.currency
+	}
+	return bestConf, format
 }
 
 // plausibleGrouping reports whether v uses combo's thousands separator the
@@ -217,32 +228,6 @@ func plausibleGrouping(v string, combo amountFormatCombo) bool {
 		}
 	}
 	return true
-}
-
-// stripCurrencySymbol removes a leading or trailing currency symbol before an
-// amount-format parse attempt; ParseAmount itself only understands digits,
-// separators, sign, and parentheses. v is expected to already be trimmed.
-func stripCurrencySymbol(v string) string {
-	for _, sym := range currencySymbols {
-		if strings.HasPrefix(v, sym) {
-			return strings.TrimSpace(strings.TrimPrefix(v, sym))
-		}
-		if strings.HasSuffix(v, sym) {
-			return strings.TrimSpace(strings.TrimSuffix(v, sym))
-		}
-	}
-	return v
-}
-
-// detectCurrencySymbol returns the currency symbol found in v (expected
-// already trimmed), or "" if none of the known symbols appear.
-func detectCurrencySymbol(v string) string {
-	for _, sym := range currencySymbols {
-		if strings.HasPrefix(v, sym) || strings.HasSuffix(v, sym) {
-			return sym
-		}
-	}
-	return ""
 }
 
 func round2(f float64) float64 {

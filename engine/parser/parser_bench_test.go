@@ -68,6 +68,44 @@ func BenchmarkParseCSVEach_100k(b *testing.B)       { benchmarkParseCSVEach(b, 1
 func BenchmarkParseCSVEach_1M(b *testing.B)         { benchmarkParseCSVEach(b, 1_000_000, false) }
 func BenchmarkParseCSVEach_1M_SkipRaw(b *testing.B) { benchmarkParseCSVEach(b, 1_000_000, true) }
 
+var benchAmountSink int64
+
+// benchmarkParseAmount parses a rotating set of cells so the branch predictor
+// sees a realistic mix instead of one constant string.
+func benchmarkParseAmount(b *testing.B, cells []string, decimal, thousands string) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	var sum int64
+	for i := 0; i < b.N; i++ {
+		v, _, err := parseAmountCurrency(cells[i%len(cells)], decimal, thousands, 100, false)
+		if err != nil {
+			b.Fatal(err)
+		}
+		sum += v
+	}
+	benchAmountSink = sum
+}
+
+func BenchmarkParseAmount_Plain(b *testing.B) {
+	benchmarkParseAmount(b, []string{"1234.56", "-45.00", "100", "0.99", "98765.43", "(12.50)", "7.5", "250000.00"}, ".", "")
+}
+
+func BenchmarkParseAmount_PlainGrouped(b *testing.B) {
+	benchmarkParseAmount(b, []string{"1,234.56", "-45.00", "100", "12,345,678.90", "0.99", "(1,250.00)"}, ".", ",")
+}
+
+func BenchmarkParseAmount_PlainDecimalComma(b *testing.B) {
+	benchmarkParseAmount(b, []string{"1 234,56", "-45,00", "100", "12 345 678,90", "0,99"}, ",", " ")
+}
+
+func BenchmarkParseAmount_Symbol(b *testing.B) {
+	benchmarkParseAmount(b, []string{"$1,234.56", "-$45.00", "$-45.00", "45.00-", "USD 12.00", "1,234.56 EUR", "£100.00", "(€1,250.00)"}, ".", ",")
+}
+
+func BenchmarkParseAmount_SymbolDecimalComma(b *testing.B) {
+	benchmarkParseAmount(b, []string{"1 234,56 €", "-45,00 €", "EUR 12,00", "€ 1 000,00"}, ",", " ")
+}
+
 // TestMemoryIndex_PerRowFootprint measures the actual heap bytes consumed per
 // indexed row. This replaces estimation with measurement.
 // Run with: go test -run TestMemoryIndex_PerRowFootprint -v ./engine/...

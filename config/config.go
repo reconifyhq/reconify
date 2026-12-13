@@ -53,8 +53,14 @@ type ParserCfg struct {
 	Thousands   string `yaml:"thousands,omitempty"`
 	Multiplier  int64  `yaml:"multiplier"`
 	CurrencyCol string `yaml:"currency_col,omitempty"`
-	NameCol     string `yaml:"name_col,omitempty"`
-	RefCol      string `yaml:"ref_col,omitempty"`
+	// StrictAmounts turns off currency-symbol handling in amount columns. By
+	// default one leading or trailing currency symbol or ISO 4217 code
+	// ("$1,234.56", "1 234,56 €", "EUR 12,00") is ignored and a column mixing
+	// currencies is an input error; with StrictAmounts such a cell is a parse
+	// error, as before.
+	StrictAmounts bool   `yaml:"strict_amounts,omitempty"`
+	NameCol       string `yaml:"name_col,omitempty"`
+	RefCol        string `yaml:"ref_col,omitempty"`
 	// GroupCol is the duplicate/grouping key column. It is independent of RefCol:
 	// RefCol is the matching key, GroupCol is the key used to detect duplicates
 	// (e.g. an invoice number shared by several installment payments that each

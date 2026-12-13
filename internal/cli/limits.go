@@ -201,7 +201,7 @@ func attributeLimitSource(err error, sourceName string) error {
 // inputErrFrom builds an input diagnostic for err, preferring
 // INPUT_LIMIT_EXCEEDED when err is a limit breach.
 func inputErrFrom(err error, msg, code string) *Error {
-	if limitErr := inputLimitErr(err); limitErr != nil {
+	if limitErr := inputDataErr(err); limitErr != nil {
 		return limitErr
 	}
 	return inputErr(ErrCodeConfig, "config_error", msg, code)

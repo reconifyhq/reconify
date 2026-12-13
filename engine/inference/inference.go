@@ -205,7 +205,9 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 	reference := rankReference(d.columns, d.stats, overlap)
 	cfg := config.ParserCfg{Type: "auto", DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
 	amountRoles := []schemas.InferredRole{d.amount}
+	var currency string
 	if d.split != nil {
+		currency = d.split.format.Currency
 		cfg.DebitCol, cfg.CreditCol = d.split.debit, d.split.credit
 		cfg.Decimal, cfg.Thousands = d.split.format.Decimal, d.split.format.Thousands
 		amountRoles = d.split.roles(d.amount)
@@ -213,6 +215,7 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 		cfg.AmountCol = d.amount.Column
 		if format := amountFormat(d.columns, d.amount.Column); format != nil {
 			cfg.Decimal, cfg.Thousands = format.Decimal, format.Thousands
+			currency = format.Currency
 		}
 	}
 	validation, err := sample.Validate(ctx, d.path, cfg, sampleLimit)
@@ -226,7 +229,7 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 	for i := range mappings {
 		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors), validation.Truncated)
 	}
-	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
+	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings, Currency: currency}, cfg, nil
 }
 
 // rankAmount ranks single amount columns. Identifier-like headers (account

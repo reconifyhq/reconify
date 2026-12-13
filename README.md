@@ -223,7 +223,7 @@ See [examples/reconify.yaml](examples/reconify.yaml) for a larger configuration 
 
 Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files. Set `type: auto` or omit `type` to infer the parser from the file extension. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
 
-Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator.
+Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator. An amount may carry one leading or trailing currency symbol (`$ € £ ¥ ₦ ₹ ₩ ₽` and others) or ISO 4217 code, with or without a space, and a sign anywhere: `$1,234.56`, `-$45.00`, `1 234,56 €`, `EUR 12,00`, `45.00-`. A column that mixes currencies (`$` on one row, `€` on another) fails with `INPUT_MIXED_CURRENCY` naming the row; set `strict_amounts: true` on the parser to reject symbols instead. `reconify inspect` and `config infer` report the shared symbol as the source `currency`.
 
 ### Financial effects and settlement checks
 
