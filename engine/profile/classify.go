@@ -25,7 +25,10 @@ const (
 // descriptive flag: AP-5 profiles facts, it never gates or decides a mapping.
 const ambiguityThreshold = 0.10
 
-// dateLayouts are tried in priority order; ties in match rate keep this order.
+// dateLayouts are tried in priority order; ties in match rate keep this order
+// for date_layout, but a tie is reported as date_layout_candidates and makes
+// the column ambiguous, because two layouts that read every value give two
+// different dates for most of them (01/02/2006 against 02/01/2006).
 var dateLayouts = []string{
 	"2006-01-02",
 	time.RFC3339,
@@ -57,11 +60,12 @@ var booleanTokens = map[string]struct{}{
 }
 
 type classification struct {
-	inferredType string
-	ambiguous    bool
-	candidates   []schemas.TypeCandidate
-	dateLayout   string
-	amountFormat *schemas.AmountFormat
+	inferredType   string
+	ambiguous      bool
+	candidates     []schemas.TypeCandidate
+	dateLayout     string
+	dateCandidates []schemas.DateLayoutCandidate
+	amountFormat   *schemas.AmountFormat
 }
 
 // observeValue applies every type-candidate probe to one non-empty value and
@@ -113,7 +117,7 @@ func (s *columnStats) observeValue(v string) {
 // counters. s.nonEmpty must be > 0 (callers report the all-empty case as
 // "empty" before calling classify).
 func classify(s *columnStats) classification {
-	dateConf, dateLayout := bestDateLayout(s.dateMatches, s.nonEmpty)
+	dateConf, dateLayout, dateCandidates := bestDateLayout(s.dateMatches, s.nonEmpty)
 	amountConf, amountFmt := bestAmountFormat(s)
 	intConf := float64(s.intMatches) / float64(s.nonEmpty)
 	boolConf := float64(s.boolMatches) / float64(s.nonEmpty)
@@ -149,6 +153,10 @@ func classify(s *columnStats) classification {
 	}
 	if result.inferredType == typeDate {
 		result.dateLayout = dateLayout
+		if len(dateCandidates) > 1 {
+			result.ambiguous = true
+			result.dateCandidates = dateCandidates
+		}
 	}
 	if result.inferredType == typeAmount {
 		result.amountFormat = amountFmt
@@ -156,17 +164,26 @@ func classify(s *columnStats) classification {
 	return result
 }
 
-func bestDateLayout(matches []int, nonEmpty int) (float64, string) {
-	bestConf := 0.0
-	bestLayout := ""
+// bestDateLayout returns the highest layout match rate, the first layout in
+// priority order that reaches it, and every layout that does. Only an exact
+// tie in matched values counts: one value with a day above 12 parses under
+// 02/01/2006 alone, which settles the reading.
+func bestDateLayout(matches []int, nonEmpty int) (float64, string, []schemas.DateLayoutCandidate) {
+	best := 0
+	for _, n := range matches {
+		best = max(best, n)
+	}
+	if best == 0 {
+		return 0, "", nil
+	}
+	conf := float64(best) / float64(nonEmpty)
+	var tied []schemas.DateLayoutCandidate
 	for i, layout := range dateLayouts {
-		conf := float64(matches[i]) / float64(nonEmpty)
-		if conf > bestConf {
-			bestConf = conf
-			bestLayout = layout
+		if matches[i] == best {
+			tied = append(tied, schemas.DateLayoutCandidate{Layout: layout, Confidence: round2(conf)})
 		}
 	}
-	return bestConf, bestLayout
+	return conf, tied[0].Layout, tied
 }
 
 func bestAmountFormat(s *columnStats) (float64, *schemas.AmountFormat) {

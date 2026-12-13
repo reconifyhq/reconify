@@ -174,6 +174,11 @@ func InferSource(ctx context.Context, path string, opts Options) (schemas.Inferr
 	if err != nil {
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}
+	layout, err := settleSingleDateLayout(ctx, draft, cfg)
+	if err != nil {
+		return schemas.InferredSource{}, config.ParserCfg{}, err
+	}
+	layout.apply(&source, &cfg)
 	stats, err := collectNameStats(ctx, draft.path)
 	if err != nil {
 		return schemas.InferredSource{}, config.ParserCfg{}, err

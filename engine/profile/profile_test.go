@@ -514,3 +514,63 @@ func TestInspectCommaProfileUnchanged(t *testing.T) {
 		t.Fatalf("explicit comma: delimiter %q, %d columns; want comma and one column", p.Delimiter, len(p.Columns))
 	}
 }
+
+func TestInspectTiedDateLayoutsAreAmbiguous(t *testing.T) {
+	dir := t.TempDir()
+	tests := []struct {
+		name           string
+		content        string
+		wantLayout     string
+		wantCandidates []string
+	}{
+		{
+			// Every day is 12 or less: day first and month first read every value.
+			name:           "day_first_all_days_at_most_12",
+			content:        "Date\n01/12/2026\n02/12/2026\n11/12/2026\n",
+			wantLayout:     "01/02/2006",
+			wantCandidates: []string{"01/02/2006", "02/01/2006"},
+		},
+		{
+			// 13/12/2026 parses day first only, which settles the column.
+			name:       "one_day_above_12",
+			content:    "Date\n01/12/2026\n02/12/2026\n13/12/2026\n",
+			wantLayout: "02/01/2006",
+		},
+		{
+			name:       "month_first_with_day_above_12",
+			content:    "Date\n12/01/2026\n12/02/2026\n12/13/2026\n",
+			wantLayout: "01/02/2006",
+		},
+		{
+			name:       "iso",
+			content:    "Date\n2026-12-01\n2026-12-02\n2026-12-11\n",
+			wantLayout: "2006-01-02",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeFile(t, dir, tt.name+".csv", tt.content)
+			p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{})
+			if err != nil {
+				t.Fatalf("Inspect: %v", err)
+			}
+			col := columnByName(t, p, "Date")
+			if col.InferredType != "date" || col.DateLayout != tt.wantLayout {
+				t.Fatalf("type=%q layout=%q, want date %q", col.InferredType, col.DateLayout, tt.wantLayout)
+			}
+			var got []string
+			for _, candidate := range col.DateLayoutCandidates {
+				if candidate.Confidence != 1 {
+					t.Fatalf("candidate %+v: want confidence 1", candidate)
+				}
+				got = append(got, candidate.Layout)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.wantCandidates, ",") {
+				t.Fatalf("date_layout_candidates = %v, want %v", got, tt.wantCandidates)
+			}
+			if col.Ambiguous != (len(tt.wantCandidates) > 1) {
+				t.Fatalf("ambiguous = %v with candidates %v", col.Ambiguous, got)
+			}
+		})
+	}
+}

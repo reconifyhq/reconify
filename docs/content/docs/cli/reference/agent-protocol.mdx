@@ -131,6 +131,17 @@ or `empty` for an all-empty column) ranked by confidence (the fraction of non-em
 matched). `ambiguous` is `true` when the top two candidates are within a 0.10 confidence lead of each
 other — a fact about the column, not a decision; `inspect` never gates or proposes a mapping.
 
+A date column is also `ambiguous` when several date layouts read exactly the same, highest number of
+values. A day-first column whose days are all 12 or less reads in full as both `01/02/2006` and
+`02/01/2006`, with different dates. The profile then lists them as `date_layout_candidates`, and
+`date_layout` is only the first in priority order. One value with a day above 12 parses under a single
+layout and settles the column.
+
+```json
+{"name": "Date", "inferred_type": "date", "ambiguous": true, "date_layout": "01/02/2006",
+ "date_layout_candidates": [{"layout": "01/02/2006", "confidence": 1}, {"layout": "02/01/2006", "confidence": 1}]}
+```
+
 Categorical columns also report `distinct_count` and `value_counts`, the 50 most frequent trimmed
 values with their counts (most frequent first). A column qualifies when it has at most 20 distinct
 values with at least one repeat, or values that repeat four times on average, with at most 1,000
@@ -306,6 +317,14 @@ MUST apply the same gate before returning `status: ready` or proceeding to recon
   rows. A source whose scan was truncated before 100 successfully parsed rows, or that has no
   successfully parsed row, MUST NOT produce a `ready` status.
 
+- A date column with `date_layout_candidates` MUST NOT take the first candidate by default. Inference
+  first scores every combination of the two files' layouts by how many rows with a partner in the
+  other file (the same absolute amount or reference) are dated within seven days of it; the best
+  combination MUST lead every other by **>= 0.10**. Otherwise a file whose dates are in order (oldest or
+  newest first) under exactly one candidate takes that one. Two files tied the same way agree equally
+  under both readings, so only row order can settle them. When nothing does, the date mapping is not
+  ready and a reason names the source, the column, and the layouts.
+
 When any of these gates fails, the command MUST return `status: needs_input` (for `config infer`) or the
 `INFERENCE_AMBIGUOUS` diagnostic (for `reconcile --auto`) rather than guessing. The confidence and lead
 thresholds are the same for small sources; only the row requirement changes.
@@ -314,6 +333,10 @@ A source read in full with fewer than 100 successfully parsed rows MUST carry a 
 the proposal's `warnings`, whatever the status, with `source`, `successful_rows`, and `target_rows`
 (`100`). Warnings never block a `ready` status: they tell the caller the evidence is the whole file but
 a small one, so it MAY confirm the mapping with the user before relying on it.
+
+A date layout tie settled by evidence MUST carry a `date_layout_tie` warning with `source`, `column`,
+`date_layouts` (the tied candidates), and a `message` naming the chosen layout and the evidence. The
+chosen layout is the source's `parser.date_layout` in `proposed_yaml`.
 
 Each proposed `file_pattern` MUST NOT reveal the directory inference ran in. It is the input path
 exactly as given. When the proposal is written to a file (`config infer --out`), it is relative to that

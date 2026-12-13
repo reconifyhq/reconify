@@ -100,6 +100,25 @@ func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Opti
 	if err := chooseSplitSigns(ctx, leftDraft.path, &leftCfg, rightDraft.path, &rightCfg); err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
+	leftLayout, rightLayout, err := settleDateLayouts(ctx, leftDraft, rightDraft, leftCfg, rightCfg)
+	if err != nil {
+		return schemas.ConfigProposal{}, nil, err
+	}
+	var layoutWarnings []schemas.ProposalWarning
+	var layoutReasons []string
+	for _, side := range []struct {
+		choice layoutChoice
+		source *schemas.InferredSource
+		cfg    *config.ParserCfg
+	}{{leftLayout, &left, &leftCfg}, {rightLayout, &right, &rightCfg}} {
+		warning, reason := side.choice.apply(side.source, side.cfg)
+		if warning != nil {
+			layoutWarnings = append(layoutWarnings, *warning)
+		}
+		if reason != "" {
+			layoutReasons = append(layoutReasons, reason)
+		}
+	}
 	cfg := &config.Config{Version: 1, Sources: map[string]config.Source{
 		"left":  {FilePattern: left.File, Parser: leftCfg},
 		"right": {FilePattern: right.File, Parser: rightCfg},
@@ -110,7 +129,11 @@ func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Opti
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, fmt.Errorf("marshal proposal: %w", err)
 	}
-	proposal := schemas.ConfigProposal{Schema: schemas.ConfigProposalSchemaV1, Status: "ready", Sources: []schemas.InferredSource{left, right}, ProposedYAML: string(yamlData)}
+	proposal := schemas.ConfigProposal{Schema: schemas.ConfigProposalSchemaV1, Status: "ready", Sources: []schemas.InferredSource{left, right}, ProposedYAML: string(yamlData), Warnings: layoutWarnings}
+	if len(layoutReasons) > 0 {
+		proposal.Status = "needs_input"
+		proposal.Reasons = append(proposal.Reasons, layoutReasons...)
+	}
 	for _, source := range proposal.Sources {
 		if source.Validation.ParseErrorCount > 0 {
 			proposal.Status = "needs_input"

@@ -55,6 +55,11 @@ Apply these rules together with the schema:
   `parser.delimiters` in `capabilities` lists the accepted values. Never rewrite or rename the file
   to change its separator.
 - Use Go date layouts such as `2006-01-02`.
+- A date column with `date_layout_candidates` (`01/02/2006` and `02/01/2006`) has every day at 12 or
+  less, so month first and day first read every value and give different dates; its `date_layout` is
+  only the first candidate. Choose the layout from evidence: the same rows' dates in the other file, a
+  later row with a day above 12 (`inspect --full`), or the user. Never keep the first candidate by
+  default; a swapped reading pairs nothing.
 - Set `multiplier` from the input unit. Engine amounts and `amount_tolerance_minor` are integers in
   the resulting minor unit.
 - When a source has separate debit and credit columns (ledgers, FEC exports), map `debit_col` and
@@ -118,7 +123,10 @@ Read the proposal status, reasons, warnings, alternatives, and validation counts
 proposed mapping against the profiles before copying it. A `needs_input` proposal routes the uncertain
 mappings back to inspection and user policy; it is not a terminal state. A `small_sample` warning
 means a file under 100 rows was read in full and judged on every row: the proposal can be `ready`,
-but say so when you report the mapping. Each `file_pattern` is the input path as given, or relative
+but say so when you report the mapping. A `date_layout_tie` warning means a date column read equally
+as month first and day first and the other file's dates or the row order chose the proposed
+`date_layout`; report the choice. When nothing settles the tie, the proposal is `needs_input` and its
+reasons name the column and both layouts. Each `file_pattern` is the input path as given, or relative
 to the `--out` file's directory; keep it relative when you save the config next to the inputs.
 
 ## 5. Validate and prove every source
