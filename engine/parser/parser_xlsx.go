@@ -59,7 +59,7 @@ func parseXLSXEach(
 	if err != nil {
 		return fmt.Errorf("%s: sheet %q: source %q: %w", filePath, sheet, sourceName, err)
 	}
-	skips := newRowSkips(cfg)
+	skips := newRowSkips(cfg, normalizer.locationFile)
 	rowNum, kept := 0, 0
 	for rows.Next() {
 		if ctx.Err() != nil {

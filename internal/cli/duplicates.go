@@ -195,7 +195,7 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 	}
 	cmd.PrintErrf("Scanning %q for duplicates...\n", filePath)
 	var inputStats *parser.InputStats
-	if parserCfg.SkipRowErrors() {
+	if parserCfg.MaySkipRows() {
 		inputStats = parser.NewInputStats()
 		ctx = parser.WithInputStats(ctx, inputStats)
 	}

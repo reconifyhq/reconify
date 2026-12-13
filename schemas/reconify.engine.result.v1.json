@@ -362,6 +362,9 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "file": {
+                          "type": "string"
+                        },
                         "row": {
                           "type": "integer"
                         },
@@ -379,6 +382,7 @@
                         }
                       },
                       "required": [
+                        "file",
                         "row",
                         "column",
                         "value",
@@ -5268,6 +5272,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "file": {
+                            "type": "string"
+                          },
                           "row": {
                             "type": "integer"
                           },
@@ -5285,6 +5292,7 @@
                           }
                         },
                         "required": [
+                          "file",
                           "row",
                           "column",
                           "value",
@@ -9147,6 +9155,9 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "file": {
+                                  "type": "string"
+                                },
                                 "row": {
                                   "type": "integer"
                                 },
@@ -9164,6 +9175,7 @@
                                 }
                               },
                               "required": [
+                                "file",
                                 "row",
                                 "column",
                                 "value",
@@ -9371,6 +9383,9 @@
                         "items": {
                           "type": "object",
                           "properties": {
+                            "file": {
+                              "type": "string"
+                            },
                             "row": {
                               "type": "integer"
                             },
@@ -9388,6 +9403,7 @@
                             }
                           },
                           "required": [
+                            "file",
                             "row",
                             "column",
                             "value",

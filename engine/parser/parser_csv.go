@@ -86,7 +86,7 @@ func parseDelimitedEach(
 	if err != nil {
 		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
 	}
-	skips := newRowSkips(cfg)
+	skips := newRowSkips(cfg, normalizer.locationFile)
 	rowNum, kept := 0, 0
 	for {
 		if ctx.Err() != nil {

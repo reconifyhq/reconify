@@ -47,5 +47,6 @@ func spillParserCfg(cfg config.ParserCfg) config.ParserCfg {
 	// row sidecars are positional, so a skipped row would shift every later
 	// row's restored ID and location.
 	cfg.OnRowError = config.RowErrorFail
+	cfg.SkipBlankAmount = false
 	return cfg
 }

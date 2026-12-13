@@ -2,6 +2,7 @@
 package parser
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -30,6 +31,10 @@ type RowError struct {
 	Value string
 	// Reason describes the failure, for example `amount column "Amount" is empty`.
 	Reason string
+	// BlankAmount is true when the row's amount is blank: the amount column,
+	// or both debit and credit columns. parser.skip_blank_amount skips only
+	// these rows.
+	BlankAmount bool
 	// Err is the underlying parse error, if any.
 	Err error
 }
@@ -40,33 +45,38 @@ func (e *RowError) Error() string {
 
 func (e *RowError) Unwrap() error { return e.Err }
 
-// rowSkips applies a source's on_row_error policy during one read of one
-// file and keeps what was skipped for RecordInputStats.
+// rowSkips applies a source's on_row_error and skip_blank_amount policy
+// during one read of one file and keeps what was skipped for
+// RecordInputStats.
 type rowSkips struct {
-	skip  bool
+	skip      bool
+	skipBlank bool
+	// file is the input as configured, reported on each skipped row.
+	file  string
 	count int
 	rows  []SkippedRow
 }
 
-func newRowSkips(cfg config.ParserCfg) *rowSkips {
-	return &rowSkips{skip: cfg.SkipRowErrors()}
+func newRowSkips(cfg config.ParserCfg, locationFile string) *rowSkips {
+	return &rowSkips{skip: cfg.SkipRowErrors(), skipBlank: cfg.SkipBlankAmount, file: locationFile}
 }
 
-// handle returns nil when err is a *RowError and the source skips bad rows,
-// recording the row. Any other error, or any error under the default fail
-// policy, is returned unchanged. sheet names the XLSX worksheet of the row.
+// handle returns nil when err is a *RowError the source skips, recording the
+// row. Any other error, or a row error the policy does not skip, is returned
+// unchanged. sheet names the XLSX worksheet of the row.
 func (s *rowSkips) handle(err error, sheet string) error {
 	var rowErr *RowError
 	if !errors.As(err, &rowErr) {
 		return err
 	}
 	rowErr.Sheet = sheet
-	if !s.skip {
+	if !s.skip && (!s.skipBlank || !rowErr.BlankAmount) {
 		return err
 	}
 	s.count++
 	if len(s.rows) < MaxSkippedRowsListed {
 		s.rows = append(s.rows, SkippedRow{
+			File:   s.file,
 			Row:    rowErr.Row,
 			Sheet:  sheet,
 			Column: rowErr.Column,
@@ -88,17 +98,18 @@ type RecordValidator struct {
 }
 
 // NewRecordValidator returns a validator for records of filePath read under
-// headers. It returns nil when cfg does not skip bad rows: without skipping,
-// the later parse of the staged rows reports the first bad row itself.
-func NewRecordValidator(sourceName, filePath string, cfg config.ParserCfg, headers []string) *RecordValidator {
-	if !cfg.SkipRowErrors() {
+// headers. Skipped rows report the file as LocationFile(ctx, filePath). It
+// returns nil when cfg never skips rows: then the later parse of the staged
+// rows reports the first bad row itself.
+func NewRecordValidator(ctx context.Context, sourceName, filePath string, cfg config.ParserCfg, headers []string) *RecordValidator {
+	if !cfg.MaySkipRows() {
 		return nil
 	}
 	cfg.SkipRaw = true
 	return &RecordValidator{
 		headers:    headers,
 		normalizer: newRowNormalizer(sourceName, filePath, cfg),
-		skips:      newRowSkips(cfg),
+		skips:      newRowSkips(cfg, LocationFile(ctx, filePath)),
 	}
 }
 

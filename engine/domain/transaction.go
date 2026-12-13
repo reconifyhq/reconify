@@ -302,6 +302,8 @@ const MaxSkippedRowsListed = 100
 // SkippedRow is one input row left out of matching because it failed to
 // parse.
 type SkippedRow struct {
+	// File is the input file as configured, like Location.File.
+	File string `json:"file"`
 	// Row is the 1-based physical row in the input file (the header is row
 	// 1); for JSON inputs it is the 1-based object number.
 	Row int `json:"row"`

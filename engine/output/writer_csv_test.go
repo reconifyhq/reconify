@@ -10,6 +10,9 @@ import (
 )
 
 func TestCSVWriterLocationColumns(t *testing.T) {
+	if csvHeader[csvRowsSkipped] != "rows_skipped" || csvHeader[csvRowsSkipped+3] != "skipped_reason" {
+		t.Fatalf("skipped-row offsets point at %q and %q", csvHeader[csvRowsSkipped], csvHeader[csvRowsSkipped+3])
+	}
 	if csvHeader[csvLeftLocation] != "left_file" || csvHeader[csvRightLocation] != "right_file" {
 		t.Fatalf("location offsets point at %q and %q", csvHeader[csvLeftLocation], csvHeader[csvRightLocation])
 	}

@@ -125,7 +125,7 @@ func TestOnRowErrorSkipLeavesBadRowsOut(t *testing.T) {
 				sheet = "Invoices"
 			}
 			amount, date := got.Skipped[0], got.Skipped[1]
-			if amount != (domain.SkippedRow{Row: wantRow(path, 2), Sheet: sheet, Column: "Amount", Value: "", Reason: `amount column "Amount" is empty`}) {
+			if amount != (domain.SkippedRow{File: path, Row: wantRow(path, 2), Sheet: sheet, Column: "Amount", Value: "", Reason: `amount column "Amount" is empty`}) {
 				t.Fatalf("first skipped row = %+v", amount)
 			}
 			if date.Row != wantRow(path, 4) || date.Column != "Date" || date.Value != "11/06/2026" ||
@@ -196,11 +196,11 @@ func TestOnRowErrorSkipKeepsFileLevelErrorsFatal(t *testing.T) {
 
 func TestRecordValidatorMatchesParser(t *testing.T) {
 	cfg := invoiceCfg
-	if NewRecordValidator("invoices", "invoices.csv", cfg, invoiceRows[0]) != nil {
+	if NewRecordValidator(context.Background(), "invoices", "invoices.csv", cfg, invoiceRows[0]) != nil {
 		t.Fatal("validator should be nil when the source does not skip bad rows")
 	}
 	cfg.OnRowError = config.RowErrorSkip
-	v := NewRecordValidator("invoices", "invoices.csv", cfg, invoiceRows[0])
+	v := NewRecordValidator(context.Background(), "invoices", "invoices.csv", cfg, invoiceRows[0])
 	var kept []int
 	for i, record := range invoiceRows[1:] {
 		keep, err := v.Keep(record, i+1)
@@ -224,4 +224,54 @@ func parseWithStats(stats *InputStats, path string, cfg config.ParserCfg) ([]dom
 		return nil
 	})
 	return txns, err
+}
+
+func TestSkipBlankAmountSkipsOnlyBlankAmounts(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "ledger.csv")
+	// Row 3 is a draft, row 4 a memo line with no date either, row 5 has a
+	// whitespace-only amount, and row 6 an unparseable date.
+	data := "Date,Reference,Amount\n2026-11-03,INV-1,100.00\n2026-11-04,INV-2,\n,MEMO,\n2026-11-05,INV-3,  \n11/06/2026,INV-4,75.00\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := invoiceCfg
+	cfg.SkipBlankAmount = true
+	_, err := Parse("invoices", path, cfg)
+	var rowErr *RowError
+	if !errors.As(err, &rowErr) || rowErr.Row != 6 || rowErr.Column != "Date" || rowErr.BlankAmount {
+		t.Fatalf("err = %v, want the invalid date on row 6 to still fail", err)
+	}
+
+	// Rows 3-5 were skipped before the date failure; with the date fixed the
+	// file parses and reports them.
+	if err := os.WriteFile(path, []byte(strings.Replace(data, "11/06/2026", "2026-11-06", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stats := NewInputStats()
+	txns, err := parseWithStats(stats, path, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := stats.Lookup("invoices", path)
+	if len(txns) != 2 || got.RowsSkipped != 3 || got.Skipped[0].Row != 3 || got.Skipped[1].Row != 4 || got.Skipped[2].Row != 5 {
+		t.Fatalf("parsed %d, stats = %+v; want rows 3, 4, 5 skipped", len(txns), got)
+	}
+}
+
+func TestSkipBlankAmountWithSplitColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fec.csv")
+	data := "Date,Ref,Debit,Credit\n2026-11-03,A,10.00,\n2026-11-04,B,,\n2026-11-05,C,abc,\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParserCfg{DateCol: "Date", DateLayout: "2006-01-02", DebitCol: "Debit", CreditCol: "Credit", Multiplier: 100, RefCol: "Ref", SkipBlankAmount: true}
+	_, err := Parse("fec", path, cfg)
+	var rowErr *RowError
+	if !errors.As(err, &rowErr) || rowErr.Row != 4 || rowErr.BlankAmount {
+		t.Fatalf("err = %v, want row 2 (both sides blank) skipped and row 4 (abc) to fail", err)
+	}
+	if rowErr.Column != "Debit,Credit" || rowErr.Value != "abc," {
+		t.Fatalf("row error = %+v", rowErr)
+	}
 }

@@ -102,7 +102,7 @@ func TestOnRowErrorSkipReconcilesAndReportsSkippedRows(t *testing.T) {
 	invoices := result.Summary.Inputs[0]
 	want := engine.InputSummary{
 		Source: "invoices", RowsRead: 3, RowsKept: 2, RowsSkipped: 1,
-		SkippedRows: []engine.SkippedRow{{Row: 3, Column: "Amount", Value: "", Reason: `amount column "Amount" is empty`}},
+		SkippedRows: []engine.SkippedRow{{File: "invoices.csv", Row: 3, Column: "Amount", Value: "", Reason: `amount column "Amount" is empty`}},
 	}
 	if invoices.Source != want.Source || invoices.RowsRead != want.RowsRead || invoices.RowsKept != want.RowsKept ||
 		invoices.RowsFiltered != 0 || invoices.RowsSkipped != want.RowsSkipped || len(invoices.SkippedRows) != 1 ||
@@ -193,4 +193,39 @@ func TestDuplicatesWithOnRowErrorSkipWarnsOnStderr(t *testing.T) {
 	if !strings.Contains(stderr, `source "invoices": skipped 1 row that failed to parse`) {
 		t.Fatalf("stderr = %q, want a skipped-row warning", stderr)
 	}
+}
+
+func TestSkipBlankAmountInCSVResultAndCheckSource(t *testing.T) {
+	dir, configPath := writeDraftInvoiceWorkspace(t, ", skip_blank_amount: true")
+	data := captureCSVResult(t, configPath, dir)
+	if !strings.Contains(data, "skipped_row,") || !strings.Contains(data, `invoices.csv,,3,,`) ||
+		!strings.Contains(data, `"amount column ""Amount"" is empty"`) {
+		t.Fatalf("csv result does not list the skipped row:\n%s", data)
+	}
+
+	file := filepath.Join(dir, "invoices.csv")
+	_, stderr, err := runCLI(t, "--config", configPath, "config", "check-source", "--source", "invoices", "--file", file)
+	if err != nil || !strings.Contains(stderr, "[!] row 2") {
+		t.Fatalf("check-source should warn about the blank amount: %v\n%s", err, stderr)
+	}
+	// A bad date is not a blank amount, so it still fails check-source.
+	writeTestFile(t, file, "Date,Description,Reference,Amount,Currency\n2026-11-03,CLIENT,INV-1,100.00,EUR\n2026-11-04,DRAFT,INV-2,,EUR\n03/11/2026,CLIENT,INV-3,50.00,EUR\n")
+	_, stderr, err = runCLI(t, "--config", configPath, "config", "check-source", "--source", "invoices", "--file", file)
+	if err == nil || !strings.Contains(stderr, "[!] row 2") || !strings.Contains(stderr, "[x] row 3") {
+		t.Fatalf("check-source: err = %v\n%s; want the blank amount as a warning and the bad date as an error", err, stderr)
+	}
+}
+
+// captureCSVResult reconciles to a CSV file and returns its contents.
+func captureCSVResult(t *testing.T, configPath, dir string) string {
+	t.Helper()
+	out := filepath.Join(dir, "result.csv")
+	if _, stderr, err := runCLI(t, "--config", configPath, "reconcile", "--format", "csv", "--out", out); err != nil {
+		t.Fatalf("reconcile: %v\n%s", err, stderr)
+	}
+	data, err := os.ReadFile(out) // #nosec G304 -- path is under t.TempDir().
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }

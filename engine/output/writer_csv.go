@@ -25,9 +25,15 @@ import (
 //	unmatched_amount_right, amount_diff_total, total_discrepancy, reconciled_rate_pct,
 //	financial_field, financial_actual, financial_expected, financial_diff_minor, financial_status,
 //	left_file, left_sheet, left_row, left_line,
-//	right_file, right_sheet, right_row, right_line
+//	right_file, right_sheet, right_row, right_line,
+//	rows_skipped, skipped_column, skipped_value, skipped_reason
 //
-// Unused columns for a given event type are empty string.
+// Unused columns for a given event type are empty string. When summary.inputs
+// lists rows skipped under parser.on_row_error: skip or skip_blank_amount,
+// one skipped_row event per listed row precedes the summary row: source,
+// the row's location in the left_* columns for the pair's left source and in
+// right_* for a counterpart, and skipped_column/value/reason. The summary
+// row's rows_skipped is the total across inputs whenever inputs are reported.
 // CSVWriter does not implement RunInfoSetter — audit users should use json formats.
 // ---------------------------------------------------------------------------
 
@@ -44,12 +50,14 @@ var csvHeader = []string{
 	"financial_field", "financial_actual", "financial_expected", "financial_diff_minor", "financial_status",
 	"left_file", "left_sheet", "left_row", "left_line",
 	"right_file", "right_sheet", "right_row", "right_line",
+	"rows_skipped", "skipped_column", "skipped_value", "skipped_reason",
 }
 
-// Column offsets of the appended location columns.
+// Column offsets of the appended location and skipped-row columns.
 const (
 	csvLeftLocation  = 39
 	csvRightLocation = 43
+	csvRowsSkipped   = 47
 )
 
 // txLocation fills the file, sheet, row, and line columns starting at col.
@@ -193,7 +201,29 @@ func (c *csvWriter) WriteSummary(s Summary) error {
 	if err := c.writeHeader(); err != nil {
 		return err
 	}
+	skippedTotal := 0
+	for i, input := range s.Inputs {
+		skippedTotal += input.RowsSkipped
+		col := csvLeftLocation
+		if i > 0 {
+			col = csvRightLocation
+		}
+		for _, skipped := range input.SkippedRows {
+			row := emptyRow("skipped_row")
+			row[15] = input.Source
+			txLocation(row, col, Location{File: skipped.File, Sheet: skipped.Sheet, Row: skipped.Row})
+			row[csvRowsSkipped+1] = SanitizeCSVField(skipped.Column)
+			row[csvRowsSkipped+2] = SanitizeCSVField(skipped.Value)
+			row[csvRowsSkipped+3] = SanitizeCSVField(skipped.Reason)
+			if err := c.w.Write(row); err != nil {
+				return err
+			}
+		}
+	}
 	row := emptyRow("summary")
+	if len(s.Inputs) > 0 {
+		row[csvRowsSkipped] = fmtInt(skippedTotal)
+	}
 	row[18] = fmtInt(s.TotalLeft)
 	row[19] = fmtInt(s.TotalRight)
 	row[20] = fmtInt(s.MatchedCount)

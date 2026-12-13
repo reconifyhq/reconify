@@ -72,6 +72,15 @@ row instead of parsing the ID. The `csv` output format adds the same fields as
 `left_file`, `left_sheet`, `left_row`, `left_line` and the matching `right_*`
 columns after the existing columns.
 
+When a source skips rows that fail to parse (`parser.on_row_error: skip` or
+`skip_blank_amount`), each entry of `summary.inputs` carries `rows_skipped` and
+up to 100 `skipped_rows`, each with the `file` as configured, `row`, `sheet`
+for XLSX, `column`, raw `value`, and `reason`. The `csv` format appends
+`rows_skipped`, `skipped_column`, `skipped_value`, and `skipped_reason` columns
+and writes one `skipped_row` event per listed row before the `summary` row,
+with the row's location in the `left_*` columns for the left source and in the
+`right_*` columns for a counterpart.
+
 ## How each match was made
 
 Every matched, amount-difference, and timing-difference pair, whether one-to-one,

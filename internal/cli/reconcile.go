@@ -723,12 +723,12 @@ func inferenceConfidence(proposal *schemas.ConfigProposal) []engine.InferenceCon
 }
 
 // runCountsInputs reports whether any source in the run configures
-// parser.filter or parser.on_row_error: skip, the two ways rows of an input
-// can be left out of matching.
+// parser.filter, parser.on_row_error: skip, or parser.skip_blank_amount, the
+// ways rows of an input can be left out of matching.
 func runCountsInputs(cfg *config.Config, left string, counterparts []string) bool {
 	for _, name := range append([]string{left}, counterparts...) {
 		p := cfg.Sources[name].Parser
-		if len(p.Filter) > 0 || p.SkipRowErrors() {
+		if len(p.Filter) > 0 || p.MaySkipRows() {
 			return true
 		}
 	}

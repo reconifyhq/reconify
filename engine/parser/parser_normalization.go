@@ -75,6 +75,14 @@ func (n *rowNormalizer) fromRecord(headers, record []string, idRowNum, fileRowNu
 }
 
 func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum int) (Transaction, error) {
+	// With skip_blank_amount, a blank amount is checked first, so a memo or
+	// draft line whose date is blank too is skipped rather than failing on
+	// its date. Without it, the historical check order is kept.
+	if n.cfg.SkipBlankAmount {
+		if err := n.blankAmount(values, fileRowNum); err != nil {
+			return Transaction{}, err
+		}
+	}
 	dateStr := strings.TrimSpace(getMapCol(values, n.cfg.DateCol))
 	if dateStr == "" {
 		return Transaction{}, n.rowError(fileRowNum, n.cfg.DateCol, "", nil,
@@ -247,8 +255,10 @@ func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (int64,
 		amount, debitCur, creditCur, err := ParseSplitAmountCurrency(debit, credit,
 			n.cfg.ResolvedSign(), n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 		if err != nil {
-			return 0, n.rowError(fileRowNum, n.cfg.DebitCol+","+n.cfg.CreditCol, debit+","+credit, err,
+			rowErr := n.rowError(fileRowNum, n.cfg.DebitCol+","+n.cfg.CreditCol, debit+","+credit, err,
 				fmt.Sprintf("split amount (debit_col %q, credit_col %q): %v", n.cfg.DebitCol, n.cfg.CreditCol, err))
+			rowErr.BlankAmount = strings.TrimSpace(debit) == "" && strings.TrimSpace(credit) == ""
+			return 0, rowErr
 		}
 		if debitCur != "" {
 			if err := n.noteCurrency(n.cfg.DebitCol, debitCur, fileRowNum); err != nil {
@@ -264,13 +274,17 @@ func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (int64,
 	}
 	amtStr := getMapCol(values, n.cfg.AmountCol)
 	if amtStr == "" {
-		return 0, n.rowError(fileRowNum, n.cfg.AmountCol, "", nil,
+		rowErr := n.rowError(fileRowNum, n.cfg.AmountCol, "", nil,
 			fmt.Sprintf("amount column %q is empty", n.cfg.AmountCol))
+		rowErr.BlankAmount = true
+		return 0, rowErr
 	}
 	amount, currency, err := parseAmountCurrency(amtStr, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 	if err != nil {
-		return 0, n.rowError(fileRowNum, n.cfg.AmountCol, amtStr, err,
+		rowErr := n.rowError(fileRowNum, n.cfg.AmountCol, amtStr, err,
 			fmt.Sprintf("parse amount %q: %v", amtStr, err))
+		rowErr.BlankAmount = strings.TrimSpace(amtStr) == ""
+		return 0, rowErr
 	}
 	if currency != "" {
 		if err := n.noteCurrency(n.cfg.AmountCol, currency, fileRowNum); err != nil {
@@ -278,6 +292,30 @@ func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (int64,
 		}
 	}
 	return amount, nil
+}
+
+// blankAmount returns a *RowError with BlankAmount set when the row's amount
+// is blank: the amount column, or both debit and credit columns, are empty
+// after trimming. It returns nil otherwise.
+func (n *rowNormalizer) blankAmount(values map[string]string, fileRowNum int) *RowError {
+	if n.cfg.SplitAmount() {
+		debit, credit := getMapCol(values, n.cfg.DebitCol), getMapCol(values, n.cfg.CreditCol)
+		if strings.TrimSpace(debit) != "" || strings.TrimSpace(credit) != "" {
+			return nil
+		}
+		rowErr := n.rowError(fileRowNum, n.cfg.DebitCol+","+n.cfg.CreditCol, debit+","+credit, nil,
+			fmt.Sprintf("split amount (debit_col %q, credit_col %q) is empty", n.cfg.DebitCol, n.cfg.CreditCol))
+		rowErr.BlankAmount = true
+		return rowErr
+	}
+	value := getMapCol(values, n.cfg.AmountCol)
+	if strings.TrimSpace(value) != "" {
+		return nil
+	}
+	rowErr := n.rowError(fileRowNum, n.cfg.AmountCol, value, nil,
+		fmt.Sprintf("amount column %q is empty", n.cfg.AmountCol))
+	rowErr.BlankAmount = true
+	return rowErr
 }
 
 // rowError describes a configured column of row fileRowNum that failed to

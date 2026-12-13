@@ -68,11 +68,11 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("%s: %w", input, err)
 	}
-	// With on_row_error: skip, rows that fail to parse are dropped here, so
-	// spill files only hold parseable rows and the skipped ones keep their
-	// original row numbers. Without it, validator is nil and the first bad
-	// row fails when its partition is parsed.
-	validator := parser.NewRecordValidator(source, input, cfg, header)
+	// With on_row_error: skip or skip_blank_amount, rows the source skips
+	// are dropped here, so spill files only hold rows that parse and the
+	// skipped ones keep their original row numbers. Otherwise validator is
+	// nil and the first bad row fails when the input is first parsed.
+	validator := parser.NewRecordValidator(ctx, source, input, cfg, header)
 	keyIdx := csvColumnIndex(header, keyCol)
 	if keyIdx < 0 {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("partition key column %q not found", keyCol)

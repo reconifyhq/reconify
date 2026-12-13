@@ -92,6 +92,11 @@ type ParserCfg struct {
 	// (default) stops with a ROW_PARSE_ERROR diagnostic; "skip" leaves the row
 	// out of matching and lists it in summary.inputs[].skipped_rows.
 	OnRowError RowErrorPolicy `yaml:"on_row_error,omitempty"`
+	// SkipBlankAmount leaves out rows whose amount is blank (the amount
+	// column, or both debit and credit columns), such as draft invoices and
+	// memo lines, while every other row error still follows OnRowError.
+	// Skipped rows are reported like on_row_error: skip.
+	SkipBlankAmount bool `yaml:"skip_blank_amount,omitempty"`
 }
 
 // RowErrorPolicy is the parser.on_row_error setting.
@@ -110,6 +115,12 @@ const (
 // than failing the run.
 func (p ParserCfg) SkipRowErrors() bool {
 	return p.OnRowError == RowErrorSkip
+}
+
+// MaySkipRows reports whether the parser may leave rows out because they
+// fail to parse: on_row_error: skip, or skip_blank_amount.
+func (p ParserCfg) MaySkipRows() bool {
+	return p.SkipRowErrors() || p.SkipBlankAmount
 }
 
 // RowFilterCfg is one row filter condition on a raw input column. Exactly one

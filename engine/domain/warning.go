@@ -22,7 +22,7 @@ const (
 	WarningEmptyCurrency               = "empty_currency"
 	WarningDeterministicUnsupported    = "deterministic_unsupported"
 	// WarningSkippedRows reports rows left out of matching because they
-	// failed to parse under parser.on_row_error: skip.
+	// failed to parse under parser.on_row_error: skip or skip_blank_amount.
 	WarningSkippedRows = "skipped_rows"
 )
 
@@ -44,7 +44,7 @@ func SkippedRowsMessage(source string, total int, rows []SkippedRow) string {
 		noun = "row"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "source %q: skipped %d %s that failed to parse (parser.on_row_error: skip)", source, total, noun)
+	fmt.Fprintf(&b, "source %q: skipped %d %s that failed to parse", source, total, noun)
 	for i, row := range rows {
 		if i == skippedRowsInMessage {
 			break

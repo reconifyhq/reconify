@@ -65,7 +65,7 @@ Formats:
 			// A source that skips bad rows reports them on stderr after the
 			// parse, so the output never looks complete when rows were left out.
 			var inputStats *parser.InputStats
-			if source.Parser.SkipRowErrors() {
+			if source.Parser.MaySkipRows() {
 				inputStats = parser.NewInputStats()
 				cmd.SetContext(parser.WithInputStats(cmd.Context(), inputStats))
 			}

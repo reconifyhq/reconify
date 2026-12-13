@@ -29,6 +29,7 @@ func TestOnRowErrorSkipParity(t *testing.T) {
 	ledger.WriteString("date,ref,amount\n")
 	bank.WriteString("date,ref,amount\n")
 	var wantSkipped []domain.SkippedRow
+	ledgerPath := filepath.Join(dir, "ledger.csv")
 	for i := 0; i < 60; i++ {
 		date := fmt.Sprintf("2024-03-%02d", i%28+1)
 		amount := fmt.Sprintf("%d.%02d", 10+i, i)
@@ -36,7 +37,7 @@ func TestOnRowErrorSkipParity(t *testing.T) {
 		switch {
 		case i%11 == 3: // draft with a blank amount
 			fmt.Fprintf(&ledger, "%s,R%02d,\n", date, i)
-			wantSkipped = append(wantSkipped, domain.SkippedRow{Row: physical, Column: "amount", Reason: `amount column "amount" is empty`})
+			wantSkipped = append(wantSkipped, domain.SkippedRow{File: ledgerPath, Row: physical, Column: "amount", Reason: `amount column "amount" is empty`})
 		case i%13 == 5: // date in the wrong layout
 			fmt.Fprintf(&ledger, "03/%02d/2024,R%02d,%s\n", i%28+1, i, amount)
 		default:
@@ -44,7 +45,6 @@ func TestOnRowErrorSkipParity(t *testing.T) {
 		}
 		fmt.Fprintf(&bank, "%s,R%02d,%s\n", date, i, amount)
 	}
-	ledgerPath := filepath.Join(dir, "ledger.csv")
 	bankPath := filepath.Join(dir, "bank.csv")
 	for path, data := range map[string]string{ledgerPath: ledger.String(), bankPath: bank.String()} {
 		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
@@ -138,5 +138,29 @@ func TestOnRowErrorSkipParity(t *testing.T) {
 	var rowErr *parser.RowError
 	if !errors.As(err, &rowErr) || rowErr.File != ledgerPath || rowErr.Row != 5 || rowErr.Column != "amount" {
 		t.Fatalf("partitioned fail-mode error = %v (%+v), want ledger.csv row 5 column amount", err, rowErr)
+	}
+
+	// skip_blank_amount alone skips the blank amount on row 5 in both
+	// backends, then fails on the bad date at row 7 of the original file.
+	blankCfg := ledgerCfg
+	blankCfg.OnRowError = ""
+	blankCfg.SkipBlankAmount = true
+	for _, partitioned := range []bool{false, true} {
+		var out bytes.Buffer
+		w, err := NewResultWriter("ndjson", &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if partitioned {
+			err = ReconcilePartitioned(context.Background(), "p", "ledger", "bank", ledgerPath, bankPath, blankCfg, bankCfg, pair, w, 0, 4)
+		} else {
+			idx := NewMemoryIndex()
+			err = ReconcileStreaming(context.Background(), "p", "ledger", "bank", ledgerPath, bankPath, blankCfg, bankCfg, pair, idx, w, 0)
+			_ = idx.Close()
+		}
+		var dateErr *parser.RowError
+		if !errors.As(err, &dateErr) || dateErr.File != ledgerPath || dateErr.Row != 7 || dateErr.Column != "date" {
+			t.Fatalf("partitioned=%v: err = %v, want the bad date at ledger.csv row 7", partitioned, err)
+		}
 	}
 }
