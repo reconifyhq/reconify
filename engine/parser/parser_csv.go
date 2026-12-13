@@ -86,6 +86,7 @@ func parseDelimitedEach(
 	if err != nil {
 		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
 	}
+	skips := newRowSkips(cfg)
 	rowNum, kept := 0, 0
 	for {
 		if ctx.Err() != nil {
@@ -110,7 +111,10 @@ func parseDelimitedEach(
 
 		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
 		if err != nil {
-			return withHint(err)
+			if err := skips.handle(err, ""); err != nil {
+				return withHint(err)
+			}
+			continue
 		}
 		if line := in.Line(); line != tx.Location.Row {
 			tx.Location.Line = line
@@ -119,7 +123,7 @@ func parseDelimitedEach(
 			return err
 		}
 	}
-	RecordInputStats(ctx, sourceName, filePath, rowNum, kept)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
 
 	return nil
 }

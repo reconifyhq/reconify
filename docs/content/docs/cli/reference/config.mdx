@@ -42,6 +42,7 @@ sources:
 | `decimal` | no | Decimal separator. Defaults to `.`. |
 | `thousands` | no | Thousands separator. |
 | `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code is ignored and a column mixing currencies fails with `INPUT_MIXED_CURRENCY`. See [Parsers](./parsers#currency-symbols-in-amounts). |
+| `on_row_error` | no | `fail` (default) stops at the first row whose date, amount, or financial column is empty or unparseable, with `ROW_PARSE_ERROR`. `skip` leaves such rows out of matching and lists them in `summary.inputs[].skipped_rows`. |
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |
 | `ref_col` | no | Reference or transaction ID column. |
 | `group_col` | no | Duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use when rows share an identifier, such as an invoice number, but each has a unique matching reference. |

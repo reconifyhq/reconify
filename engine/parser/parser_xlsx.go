@@ -59,6 +59,7 @@ func parseXLSXEach(
 	if err != nil {
 		return fmt.Errorf("%s: sheet %q: source %q: %w", filePath, sheet, sourceName, err)
 	}
+	skips := newRowSkips(cfg)
 	rowNum, kept := 0, 0
 	for rows.Next() {
 		if ctx.Err() != nil {
@@ -81,7 +82,10 @@ func parseXLSXEach(
 
 		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
 		if err != nil {
-			return err
+			if err := skips.handle(err, sheet); err != nil {
+				return err
+			}
+			continue
 		}
 		tx.Location.Sheet = sheet
 		if err := fn(tx, rowNum); err != nil {
@@ -91,7 +95,7 @@ func parseXLSXEach(
 	if err := rows.Error(); err != nil {
 		return fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
 	}
-	RecordInputStats(ctx, sourceName, filePath, rowNum, kept)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
 
 	return nil
 }

@@ -211,15 +211,27 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 		if err != nil {
 			return inputErrFrom(attributeLimitSource(err, name), fmt.Sprintf("failed to parse sample rows: %v", err), diagnosticCodeInputMismatch)
 		}
+		// With on_row_error: skip, sampled rows that fail to parse would be
+		// skipped, not fatal, so they are reported as warnings. If no sampled
+		// row parses, the mapping or layout is wrong and skipping would drop
+		// the whole file, so that still fails.
+		skipRows := source.Parser.SkipRowErrors() && result.MixedCurrency == nil && result.SuccessfulRows > 0
+		mark := "[x]"
+		if skipRows {
+			mark = "[!]"
+		}
 		for _, rowErr := range result.Errors {
-			logf("[x] row %d: %s\n", rowErr.Row, rowErr.Message)
+			logf("%s row %d: %s\n", mark, rowErr.Row, rowErr.Message)
+		}
+		if skipRows && len(result.Errors) > 0 {
+			logf("[!] %d of %d sampled rows failed to parse and would be skipped (parser.on_row_error: skip)\n", len(result.Errors), result.RowsScanned)
 		}
 		if len(result.Errors) > 0 && result.MixedCurrency != nil {
 			result.MixedCurrency.Source = name
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
 			return mixedCurrencyErr(result.MixedCurrency)
 		}
-		if len(result.Errors) > 0 {
+		if len(result.Errors) > 0 && !skipRows {
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
 			return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("source %q has invalid sample rows", name), diagnosticCodeInputMismatch)
 		}
@@ -332,6 +344,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 									"sheet":          map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
 									"skip_raw":       map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
 									"strict_amounts": map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code ($1,234.56, 1 234,56 €, EUR 12,00) is ignored, a trailing minus (45.00-) is read as negative, and a column mixing currencies fails with INPUT_MIXED_CURRENCY."},
+									"on_row_error":   map[string]interface{}{"type": "string", "enum": []string{"fail", "skip"}, "default": "fail", "description": "What a row whose date, amount, or financial column is empty or unparseable does. fail stops with ROW_PARSE_ERROR (exit 2) naming the row and column. skip leaves the row out of matching, counts it in summary.inputs[].rows_skipped, and lists it (row, column, value, reason) in summary.inputs[].skipped_rows. Mixed currencies and malformed CSV still fail."},
 									"filter": map[string]interface{}{"type": "array[condition]", "required": false, "description": "Keep only rows matching every condition, evaluated on trimmed raw cell values before normalization (case-sensitive). Excluded rows are counted in summary.inputs, not reported as errors. A missing filter column is an error.", "item_schema": map[string]interface{}{
 										"column": map[string]interface{}{"type": "string", "required": true, "description": "Raw input column to test."},
 										"equals": map[string]interface{}{"type": "string", "required": false, "description": "Keep rows whose value equals this string."},

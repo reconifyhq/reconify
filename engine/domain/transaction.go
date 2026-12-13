@@ -273,18 +273,47 @@ type Summary struct {
 	TotalDiscrepancy int64 `json:"total_discrepancy"`
 
 	// Inputs reports, per source in the run, how many data rows its input
-	// held and how many its parser.filter kept. The left source comes first,
-	// then counterparts in pair order. The CLI reports it when any source in
-	// the run configures parser.filter; it is omitted otherwise.
+	// held, how many its parser.filter excluded, and how many were skipped
+	// because they failed to parse. The left source comes first, then
+	// counterparts in pair order. The CLI reports it when any source in the
+	// run configures parser.filter or parser.on_row_error: skip; it is
+	// omitted otherwise.
 	Inputs []InputSummary `json:"inputs,omitempty"`
 }
 
-// InputSummary is the row count of one source's input file.
+// InputSummary is the row count of one source's input file. RowsKept is the
+// number of rows that entered matching: RowsRead - RowsFiltered - RowsSkipped.
 type InputSummary struct {
 	Source       string `json:"source"`
 	RowsRead     int    `json:"rows_read"`
 	RowsKept     int    `json:"rows_kept"`
 	RowsFiltered int    `json:"rows_filtered"`
+	// RowsSkipped counts rows left out because they failed to parse under
+	// parser.on_row_error: skip. SkippedRows lists the first
+	// MaxSkippedRowsListed of them; RowsSkipped is always the full count.
+	RowsSkipped int          `json:"rows_skipped,omitempty"`
+	SkippedRows []SkippedRow `json:"skipped_rows,omitempty"`
+}
+
+// MaxSkippedRowsListed caps InputSummary.SkippedRows so a file of mostly bad
+// rows cannot grow the summary without bound.
+const MaxSkippedRowsListed = 100
+
+// SkippedRow is one input row left out of matching because it failed to
+// parse.
+type SkippedRow struct {
+	// Row is the 1-based physical row in the input file (the header is row
+	// 1); for JSON inputs it is the 1-based object number.
+	Row int `json:"row"`
+	// Sheet is the XLSX worksheet; empty for other formats.
+	Sheet string `json:"sheet,omitempty"`
+	// Column is the configured column that failed to parse. A split amount
+	// names both columns as "debit_col,credit_col".
+	Column string `json:"column"`
+	// Value is the raw cell value; empty when the cell was blank.
+	Value string `json:"value"`
+	// Reason is the parse error, for example `amount column "Amount" is empty`.
+	Reason string `json:"reason"`
 }
 
 // SourceSummary is the per-counterpart summary payload used by multi-source

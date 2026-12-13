@@ -57,6 +57,38 @@ func inputLimitDiagnosticRule() *jsonschema.Schema {
 	}
 }
 
+// rowParseDiagnosticRule pins the details contract of ROW_PARSE_ERROR: the
+// source, file, row, and column that failed to parse, its raw value, and why.
+func rowParseDiagnosticRule() *jsonschema.Schema {
+	str := func(description string) *jsonschema.Schema {
+		return &jsonschema.Schema{Type: "string", Description: description}
+	}
+	return &jsonschema.Schema{
+		If: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{"code": {Const: jsonschema.Ptr[any]("ROW_PARSE_ERROR")}},
+			Required:   []string{"code"},
+		},
+		Then: &jsonschema.Schema{
+			Properties: map[string]*jsonschema.Schema{
+				"category": {Const: jsonschema.Ptr[any]("input")},
+				"details": {
+					Type: "object",
+					Properties: map[string]*jsonschema.Schema{
+						"source": str("Configured source name."),
+						"file":   str("Input file path."),
+						"row":    {Type: "integer", Description: "1-based physical row in the file (the header is row 1); for JSON inputs, the 1-based object number."},
+						"sheet":  str("XLSX worksheet, when the input is a workbook."),
+						"column": str("Configured column that failed to parse; a split amount names both columns as \"debit_col,credit_col\"."),
+						"value":  str("Raw cell value; empty when the cell was blank."),
+						"reason": str("Why the value did not parse."),
+					},
+					Required: []string{"source", "file", "row", "column", "value", "reason"},
+				},
+			},
+		},
+	}
+}
+
 // GenerateDiagnosticSchema constructs the published schema for structured
 // Engine command failures.
 func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
@@ -109,7 +141,7 @@ func GenerateDiagnosticSchema() (*jsonschema.Schema, error) {
 		property.Types = nil
 		property.Type = "array"
 	}
-	diagnosticPayload.AllOf = append(diagnosticPayload.AllOf, inputLimitDiagnosticRule())
+	diagnosticPayload.AllOf = append(diagnosticPayload.AllOf, inputLimitDiagnosticRule(), rowParseDiagnosticRule())
 
 	return &jsonschema.Schema{
 		ID:          diagnosticSchemaID,

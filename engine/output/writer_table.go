@@ -138,19 +138,27 @@ func (t *tableWriter) WriteSummary(s Summary) error {
 	return nil
 }
 
-// filteredNote lists sources whose filter excluded rows, e.g.
-// " filtered=ledger:150/300".
+// filteredNote lists sources whose filter excluded rows and sources that
+// skipped rows that failed to parse, e.g.
+// " filtered=ledger:150/300 skipped=invoices:1/40".
 func filteredNote(inputs []InputSummary) string {
-	var parts []string
+	var filtered, skipped []string
 	for _, input := range inputs {
 		if input.RowsFiltered > 0 {
-			parts = append(parts, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsFiltered, input.RowsRead))
+			filtered = append(filtered, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsFiltered, input.RowsRead))
+		}
+		if input.RowsSkipped > 0 {
+			skipped = append(skipped, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsSkipped, input.RowsRead))
 		}
 	}
-	if len(parts) == 0 {
-		return ""
+	note := ""
+	if len(filtered) > 0 {
+		note += " filtered=" + strings.Join(filtered, ",")
 	}
-	return " filtered=" + strings.Join(parts, ",")
+	if len(skipped) > 0 {
+		note += " skipped=" + strings.Join(skipped, ",")
+	}
+	return note
 }
 
 func (t *tableWriter) WriteFinancialEffectMatch(f FinancialEffectFinding) error {

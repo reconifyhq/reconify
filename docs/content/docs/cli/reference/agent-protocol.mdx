@@ -266,6 +266,12 @@ with these clarified applications:
   code `2` with diagnostic code `INPUT_MIXED_CURRENCY` (category `input`) and legacy code `config_error`.
   `details` carries `source`, `file`, `column`, `row` (the first row with the second currency, header as row
   1), `found`, `first`, and `first_row`.
+- A data row whose date, amount, debit/credit, or financial cell is empty or does not parse returns exit
+  code `2` with diagnostic code `ROW_PARSE_ERROR` (category `input`) and legacy code `config_error`.
+  `details` carries `source`, `file`, `row` (header as row 1; the object number for JSON), `sheet` for
+  XLSX, `column`, `value`, and `reason`. A source with `parser.on_row_error: skip` instead leaves such rows
+  out of matching and lists them in `summary.inputs[].skipped_rows`, with the count in `rows_skipped`;
+  `explain` reports a `skipped_rows` finding.
 - `verify` returns exit code `0` when every check passes or is skipped. Any failing check returns exit
   code `2` with legacy code `config_error`: `CONFIG_INVALID` when the config is invalid, otherwise
   `VERIFICATION_FAILED` (category `verification`). The checklist is still written to stdout.

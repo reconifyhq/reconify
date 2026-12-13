@@ -125,6 +125,66 @@
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "ROW_PARSE_ERROR"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "category": {
+                    "const": "input"
+                  },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "type": "string",
+                        "description": "Configured column that failed to parse; a split amount names both columns as \"debit_col,credit_col\"."
+                      },
+                      "file": {
+                        "type": "string",
+                        "description": "Input file path."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "description": "Why the value did not parse."
+                      },
+                      "row": {
+                        "type": "integer",
+                        "description": "1-based physical row in the file (the header is row 1); for JSON inputs, the 1-based object number."
+                      },
+                      "sheet": {
+                        "type": "string",
+                        "description": "XLSX worksheet, when the input is a workbook."
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "Configured source name."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Raw cell value; empty when the cell was blank."
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "file",
+                      "row",
+                      "column",
+                      "value",
+                      "reason"
+                    ]
+                  }
+                }
+              }
             }
           ]
         }

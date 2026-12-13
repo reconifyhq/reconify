@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/domain"
 )
 
 // RowFilter evaluates a source's parser.filter conditions on raw rows. A nil
@@ -123,12 +124,12 @@ func (b *BoundRowFilter) Keep(record []string) bool {
 	return true
 }
 
-// InputStats collects how many data rows each input file held and how many
-// survived its source filter. Counts are recorded when a file is read to the
-// end and keyed by source name and the path the caller passed, so internal
-// re-reads of spill files never replace the counts of a configured input, and
-// two sources filtering the same file keep separate counts. It is safe for
-// concurrent use.
+// InputStats collects how many data rows each input file held, how many its
+// source filter excluded, and how many were skipped because they failed to
+// parse. Counts are recorded when a file is read to the end and keyed by
+// source name and the path the caller passed, so internal re-reads of spill
+// files never replace the counts of a configured input, and two sources
+// filtering the same file keep separate counts. It is safe for concurrent use.
 type InputStats struct {
 	mu    sync.Mutex
 	files map[inputKey]InputCount
@@ -136,10 +137,17 @@ type InputStats struct {
 
 type inputKey struct{ source, path string }
 
-// InputCount is the row count of one fully read input file.
+// InputCount is the row count of one fully read input file. RowsKept counts
+// the rows that were parsed and handed on: RowsRead - RowsFiltered -
+// RowsSkipped.
 type InputCount struct {
-	RowsRead int
-	RowsKept int
+	RowsRead     int
+	RowsKept     int
+	RowsFiltered int
+	// RowsSkipped counts rows that failed to parse under on_row_error: skip;
+	// Skipped lists the first domain.MaxSkippedRowsListed of them.
+	RowsSkipped int
+	Skipped     []domain.SkippedRow
 }
 
 type inputStatsKey struct{}
@@ -156,14 +164,26 @@ func NewInputStats() *InputStats {
 
 // RecordInputStats stores the counts for source's read of path when ctx
 // carries a collector. A later complete read replaces the earlier counts.
-func RecordInputStats(ctx context.Context, source, path string, rowsRead, rowsKept int) {
+func RecordInputStats(ctx context.Context, source, path string, count InputCount) {
 	stats, _ := ctx.Value(inputStatsKey{}).(*InputStats)
 	if stats == nil {
 		return
 	}
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
-	stats.files[inputKey{source, path}] = InputCount{RowsRead: rowsRead, RowsKept: rowsKept}
+	stats.files[inputKey{source, path}] = count
+}
+
+// recordRead stores the counts of one parse loop: read data rows, rows the
+// filter kept, and the rows skips left out.
+func recordRead(ctx context.Context, source, path string, read, passed int, skips *rowSkips) {
+	RecordInputStats(ctx, source, path, InputCount{
+		RowsRead:     read,
+		RowsKept:     passed - skips.count,
+		RowsFiltered: read - passed,
+		RowsSkipped:  skips.count,
+		Skipped:      skips.rows,
+	})
 }
 
 // Lookup returns the counts recorded for source's read of path.

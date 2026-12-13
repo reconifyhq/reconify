@@ -284,10 +284,11 @@ Formats:
 			// Always wrap: adds ResultMode/RunID to Summary and filters events by mode.
 			w = engine.WrapWithResultModeAndWarnings(w, effectiveMode, telemetry.RunID, stderrWarningObserver{})
 
-			// When a source filters rows, collect per-source row counts (read
-			// vs kept) while inputs are parsed; the summary reports them as
-			// inputs. Runs without filters keep their output unchanged.
-			if runFilters(cfg, pair.Left, counterparts) {
+			// When a source filters rows or skips rows that fail to parse,
+			// collect per-source row counts (read, filtered, skipped, kept)
+			// while inputs are parsed; the summary reports them as inputs.
+			// Runs without either keep their output unchanged.
+			if runCountsInputs(cfg, pair.Left, counterparts) {
 				inputStats := parser.NewInputStats()
 				ctx = parser.WithInputStats(ctx, inputStats)
 				if setter, ok := w.(engine.InputSummarySetter); ok {
@@ -721,10 +722,13 @@ func inferenceConfidence(proposal *schemas.ConfigProposal) []engine.InferenceCon
 	return confidence
 }
 
-// runFilters reports whether any source in the run configures parser.filter.
-func runFilters(cfg *config.Config, left string, counterparts []string) bool {
+// runCountsInputs reports whether any source in the run configures
+// parser.filter or parser.on_row_error: skip, the two ways rows of an input
+// can be left out of matching.
+func runCountsInputs(cfg *config.Config, left string, counterparts []string) bool {
 	for _, name := range append([]string{left}, counterparts...) {
-		if len(cfg.Sources[name].Parser.Filter) > 0 {
+		p := cfg.Sources[name].Parser
+		if len(p.Filter) > 0 || p.SkipRowErrors() {
 			return true
 		}
 	}
@@ -739,11 +743,7 @@ func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, count
 		sources := append([]string{left}, counterparts...)
 		out := make([]engine.InputSummary, 0, len(sources))
 		for i, source := range sources {
-			path := leftPath
-			if i > 0 {
-				path = rightPaths[source]
-			}
-			count, ok := stats.Lookup(source, path)
+			count, ok := stats.Lookup(source, inputPath(i, leftPath, source, rightPaths))
 			if !ok {
 				continue
 			}
@@ -751,9 +751,20 @@ func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, count
 				Source:       source,
 				RowsRead:     count.RowsRead,
 				RowsKept:     count.RowsKept,
-				RowsFiltered: count.RowsRead - count.RowsKept,
+				RowsFiltered: count.RowsFiltered,
+				RowsSkipped:  count.RowsSkipped,
+				SkippedRows:  count.Skipped,
 			})
 		}
 		return out
 	}
+}
+
+// inputPath returns the path of the i-th source in pair order: the left
+// input first, then each counterpart's.
+func inputPath(i int, leftPath, source string, rightPaths map[string]string) string {
+	if i == 0 {
+		return leftPath
+	}
+	return rightPaths[source]
 }

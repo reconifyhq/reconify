@@ -49,6 +49,12 @@ func buildExplanation(result domain.Result, topN int) (schemas.Explanation, erro
 	if result.Summary.SettlementDiffCount != 0 {
 		findings = append(findings, schemas.Finding{Category: "settlement_diff", Count: result.Summary.SettlementDiffCount})
 	}
+	// Rows skipped under parser.on_row_error: skip never reached matching, so
+	// a clean-looking result must still say data was left out. The rows
+	// themselves are listed in summary.inputs[].skipped_rows.
+	if skipped := skippedRowCount(result.Summary); skipped != 0 {
+		findings = append(findings, schemas.Finding{Category: "skipped_rows", Count: skipped})
+	}
 	total := exceptionCount(result, exceptions)
 	if topN > len(exceptions) {
 		topN = len(exceptions)
@@ -71,6 +77,16 @@ func buildExplanation(result domain.Result, topN int) (schemas.Explanation, erro
 		ExceptionsTotal: total,
 		Truncated:       total > len(top),
 	}, nil
+}
+
+// skippedRowCount totals the rows every input skipped because they failed to
+// parse.
+func skippedRowCount(summary domain.Summary) int {
+	total := 0
+	for _, input := range summary.Inputs {
+		total += input.RowsSkipped
+	}
+	return total
 }
 
 func collectExceptions(result domain.Result) []exception {
