@@ -69,7 +69,7 @@ mod-check: ## Verify modules and fail on go.mod/go.sum drift
 	go mod verify
 
 dep-check: ## Enforce acyclic engine package boundaries
-	@for pkg in domain telemetry parser index matching output reconcile; do \
+	@for pkg in domain telemetry parser index matching output journal reconcile; do \
 		if go list -deps "github.com/reconifyhq/reconify/engine/$$pkg" | grep -qE 'github.com/reconifyhq/reconify/(engine$$|internal/cli)'; then \
 			echo "FAIL: engine/$$pkg imports engine or internal/cli"; exit 1; \
 		fi; \

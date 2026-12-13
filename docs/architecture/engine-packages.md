@@ -20,6 +20,7 @@ graph TD
     index["engine/index"] --> domain
     matching["engine/matching"] --> domain & config
     output["engine/output"] --> domain & config
+    journal["engine/journal"] --> domain
     reconcile["engine/reconcile"] --> domain & telemetry & parser & index & matching & output & config
     facade["engine (facade)"] --> reconcile & output & domain & index & matching & telemetry & parser
     cli["internal/cli"] --> facade & config
@@ -27,6 +28,10 @@ graph TD
 
 `make dep-check` prevents implementation sub-packages from importing the
 facade or CLI, preserving the one-way graph.
+
+`engine/journal` is a standalone library package that validates
+caller-supplied double-entry journals per currency. Nothing else in the engine
+imports it; see [Journal validation](./journal-validation.md).
 
 For the partitioned worker queue, chunk lifecycle, concurrency controls, and
 correctness invariants, see [Partitioned parallel reconciliation](./partitioned-parallelism.md).
