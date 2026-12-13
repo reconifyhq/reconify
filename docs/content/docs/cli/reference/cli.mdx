@@ -283,6 +283,36 @@ JSON-stream, and NDJSON are supported so this metadata remains alongside the res
 When the gate fails, the command returns `INFERENCE_AMBIGUOUS` with exit code `2`
 and does not write result data.
 
+## `reconify duplicates`
+
+```bash
+reconify duplicates payments.csv --config reconify.yaml --source payments
+reconify duplicates payments.csv --auto --format csv --out duplicates.csv
+```
+
+Scans one file for the same payment made twice and prints `reconify.engine.duplicates.v1`. See [Find duplicate payments](/docs/cli/guides/find-duplicates).
+
+| Flag | Required | Default | Description |
+|---|---|---:|---|
+| `FILE` | yes | | The file to scan. `file_pattern` is not used. |
+| `--source` | no | the only source | Source in the config whose parser reads the file. Required when the config has several sources. |
+| `--auto` | no | `false` | Infer the parser mapping from the file. Mutually exclusive with `--config` and `--source`. |
+| `--rule` | no | every supported rule | `exact` or `fuzzy`; repeat to run both. |
+| `--key` | no | `group_col`, else `ref_col` | Column holding the exact key. |
+| `--name-col` | no | `name_col` | Column holding the counterparty name. |
+| `--amount-tolerance-minor` | no | `0` | Fuzzy: largest amount difference in minor units. |
+| `--date-window` | no | `3d` | Fuzzy: largest date difference, for example `3d`. |
+| `--name-threshold` | no | `0.6` | Fuzzy: minimum name similarity, greater than 0 and at most 1. |
+| `--max-candidates` | no | `50` | Fuzzy: most rows each row is compared with. |
+| `--format` | no | `json` | `json`, `csv`, or `table`. |
+| `--out`, `-o` | no | `-` | Output file path; `-` writes stdout. |
+| `--fail-if-duplicates` | no | `false` | Exit with code `4` after writing the report if any duplicate group was found. |
+| `--max-rows`, `--max-input-bytes`, ... | no | | The input limit flags every command that reads files accepts. |
+
+## `reconify schema duplicates`
+
+Prints the published `reconify.engine.duplicates.v1` JSON Schema.
+
 ## `reconify verify`
 
 Check the agent workflow deliverables: `reconify.yaml`, the retained result, and its explanation.

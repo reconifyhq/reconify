@@ -260,6 +260,10 @@ with these clarified applications:
 - `verify` returns exit code `0` when every check passes or is skipped. Any failing check returns exit
   code `2` with legacy code `config_error`: `CONFIG_INVALID` when the config is invalid, otherwise
   `VERIFICATION_FAILED` (category `verification`). The checklist is still written to stdout.
+- `duplicates` returns exit code `0` when the scan completes, whether or not it found duplicate groups. With
+  `--fail-if-duplicates` it returns exit code `4` with diagnostic code `DUPLICATES_FOUND` (category
+  `execution`, legacy code `duplicates`) after the report is written. Code `4` is reused rather than adding a
+  new numeric code; the diagnostic code distinguishes it from `EXCEPTIONS_FOUND`.
 
 ## Config inference gates
 

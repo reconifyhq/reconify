@@ -15,6 +15,7 @@
     "guides/check-source",
     "guides/ingestion",
     "guides/reconcile",
+    "guides/find-duplicates",
     "guides/read-results",
     "guides/large-files",
     "guides/audit-and-deterministic-runs",

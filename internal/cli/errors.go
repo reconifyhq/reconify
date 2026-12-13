@@ -39,6 +39,7 @@ const (
 	diagnosticCodeExecutionFailed        = "EXECUTION_FAILED"
 	diagnosticCodeUnmatchedRows          = "UNMATCHED_ROWS"
 	diagnosticCodeExceptionsFound        = "EXCEPTIONS_FOUND"
+	diagnosticCodeDuplicatesFound        = "DUPLICATES_FOUND"
 	diagnosticCodeInternalError          = "INTERNAL_ERROR"
 	diagnosticCodeUsageError             = "USAGE_ERROR"
 	diagnosticCodeVerificationFailed     = "VERIFICATION_FAILED"

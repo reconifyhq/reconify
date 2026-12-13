@@ -44,7 +44,7 @@ the unexpected counter is tied to concrete event rows and source names.
 | Amounts differ by a factor of 100 | Both source multipliers express the same minor unit |
 | `amount_diff` where one amount is the other negated | A split debit/credit source uses the `sign` that gives money in the counterpart's sign |
 | One- or two-day `timing_diff` events | A documented settlement delay explains the offset |
-| Duplicate events | The mapped reference is unique, or the config intentionally groups repeats |
+| Duplicate events | The mapped reference is unique, or the config intentionally groups repeats; `reconify duplicates FILE` checks a single file for repeats by key or by amount, date, and name |
 | Ambiguous groups | The chosen group key and pass express the real cardinality |
 | A pair you did not expect | Its `match.pass` and `match.keys` show which pass paired it and on what; a later, looser pass may be claiming rows |
 | Empty names | Each parser maps the intended name column |

@@ -597,3 +597,124 @@ func TestToolArgumentsAreForwardedExplicitly(t *testing.T) {
 		})
 	}
 }
+
+// duplicatesWorkspace writes a config with one source and a payments file with
+// one exact duplicate and one same-payment-different-reference duplicate.
+func duplicatesWorkspace(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "reconify.yaml"), `version: 1
+sources:
+  payments:
+    file_pattern: payments.csv
+    parser:
+      type: csv
+      date_col: date
+      date_layout: "2006-01-02"
+      amount_col: amount
+      multiplier: 100
+      ref_col: reference
+      name_col: payee
+`)
+	writeFile(t, filepath.Join(dir, "payments.csv"), `date,amount,reference,payee
+2024-03-01,-1250.00,INV-1,Acme Supplies Ltd
+2024-03-02,-310.40,INV-2,Blue Bottle Coffee
+2024-03-03,-1250.00,PAID-INV-1,Acme Supplies Ltd
+2024-03-05,-87.15,INV-3,Northwind Traders
+2024-03-09,-87.15,INV-3,Northwind Traders
+`)
+	return dir
+}
+
+func TestFindDuplicatesTool(t *testing.T) {
+	c := startToolClient(t, duplicatesWorkspace(t))
+	out := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "date_window_days": 3})
+	if out.IsError {
+		t.Fatalf("find_duplicates failed: %+v", out)
+	}
+	assertJSONText(t, out)
+	if out.Structured["schema"] != "reconify.engine.duplicates.v1" || out.Structured["source"] != "payments" {
+		t.Fatalf("structured = %v", out.Structured)
+	}
+	groups, _ := out.Structured["groups"].([]any)
+	if len(groups) != 2 {
+		t.Fatalf("groups = %v", out.Structured["groups"])
+	}
+	first, _ := groups[0].(map[string]any)
+	if first["rule"] != "fuzzy" || first["score"] != float64(1) {
+		t.Fatalf("first group = %v", first)
+	}
+	txs, _ := first["transactions"].([]any)
+	loc, _ := txs[0].(map[string]any)["location"].(map[string]any)
+	if loc["file"] != "payments.csv" || loc["row"] != float64(2) {
+		t.Fatalf("location = %v", loc)
+	}
+
+	rules := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "rules": []any{"exact"}})
+	if rules.IsError {
+		t.Fatalf("exact only: %+v", rules)
+	}
+	if got, _ := rules.Structured["groups"].([]any); len(got) != 1 {
+		t.Fatalf("exact groups = %v", rules.Structured["groups"])
+	}
+}
+
+func TestFindDuplicatesToolWritesOut(t *testing.T) {
+	dir := duplicatesWorkspace(t)
+	c := startToolClient(t, dir)
+	out := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "out": "dupes.json", "fail_if_duplicates": true})
+	if out.IsError {
+		t.Fatalf("exit code 4 must not be reported as an error: %+v", out)
+	}
+	if out.Structured["status"] != "completed" || out.Structured["exit_code"] != float64(4) {
+		t.Fatalf("structured = %v", out.Structured)
+	}
+	if _, inline := out.Structured["groups"]; inline {
+		t.Fatal("groups must stay in the out file")
+	}
+	if mustFloat(t, out.Structured["summary"].(map[string]any), "groups") != 2 {
+		t.Fatalf("summary = %v", out.Structured["summary"])
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "dupes.json")) // #nosec G304 -- test temp dir.
+	if err != nil || !strings.Contains(string(data), "reconify.engine.duplicates.v1") {
+		t.Fatalf("report file: %v %s", err, data)
+	}
+	if res := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "out": "-"}); !res.IsError || diagnosticCode(t, res) != "USAGE_ERROR" {
+		t.Fatalf("stdout out must be rejected: %+v", res)
+	}
+}
+
+func TestFindDuplicatesToolErrors(t *testing.T) {
+	c := startToolClient(t, duplicatesWorkspace(t))
+	missing := c.callTool("find_duplicates", map[string]any{"file": "nope.csv"})
+	if !missing.IsError || diagnosticCode(t, missing) != "INPUT_UNREADABLE" {
+		t.Fatalf("missing file: %+v", missing)
+	}
+	badRule := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "rules": []any{"maybe"}})
+	if !badRule.IsError || diagnosticCode(t, badRule) != "USAGE_ERROR" {
+		t.Fatalf("unknown rule: %+v", badRule)
+	}
+	unknown := c.callTool("find_duplicates", map[string]any{"file": "payments.csv", "source": "nope"})
+	if !unknown.IsError || diagnosticCode(t, unknown) != "CONFIG_INVALID" {
+		t.Fatalf("unknown source: %+v", unknown)
+	}
+}
+
+func TestFindDuplicatesToolAuto(t *testing.T) {
+	dir := t.TempDir()
+	payees := []string{"Acme Supplies Ltd", "Blue Bottle Coffee", "Northwind Traders", "Globex Corporation", "Initech Software"}
+	data := "date,amount,reference,payee\n"
+	for i := 0; i < 120; i++ {
+		data += fmt.Sprintf("2024-01-%02d,-%d.00,INV-%03d,%s\n", i%28+1, 100+i, i, payees[i%5])
+	}
+	data += "2024-01-03,-100.00,INV-900,Acme Supplies Ltd\n"
+	writeFile(t, filepath.Join(dir, "p.csv"), data)
+	c := startToolClient(t, dir)
+	out := c.callTool("find_duplicates", map[string]any{"file": "p.csv", "auto": true})
+	if out.IsError {
+		t.Fatalf("auto: %+v", out)
+	}
+	if got, _ := out.Structured["groups"].([]any); len(got) != 1 || out.Structured["source"] != "input" {
+		t.Fatalf("structured = %v", out.Structured)
+	}
+}

@@ -76,10 +76,18 @@ with a `USAGE_ERROR` diagnostic so the model can correct itself.
 | `check_source` | Check a file against one configured source mapping. | `source`, `file`, `config?`, `rows?` | no |
 | `reconcile` | Run one configured pair and write the result to a file. | `out`, `config?`, `pair?`, `format?`, `result_mode?`, `deterministic?` | `out` |
 | `reconcile_auto` | Infer a config and reconcile two files in one call, when confident. | `left`, `right`, `out` | `out` |
+| `find_duplicates` | Find duplicate payments in one file: exact key and fuzzy amount, date, and name rules. | `file`, `auto?`, `source?`, `config?`, `rules?`, `key?`, `name_col?`, `amount_tolerance_minor?`, `date_window_days?`, `name_threshold?`, `max_candidates?`, `fail_if_duplicates?`, `out?` | `out` only |
 | `get_summary` | Read only the summary counters from a result file. | `result` | no |
 | `list_exceptions` | Page through exception events in a result file. | `result`, `types?`, `limit?`, `offset?` | no |
 | `explain_result` | Deterministic `reconify.engine.explanation.v1` summary of a result. | `result`, `top?` | no |
 | `verify_workspace` | Run `reconify verify` on the workflow deliverables. | `config?`, `pair?`, `result?`, `explanation?` | no |
+
+### Duplicate scan
+
+`find_duplicates` mirrors `reconify duplicates`: it scans one file and returns the
+`reconify.engine.duplicates.v1` report inline, or, when `out` is set, writes it there and returns only the
+status, `rules`, `summary`, and any `warnings`. Duplicates found are not an error; with `fail_if_duplicates`
+the reported `exit_code` is 4. Pass `auto: true` to infer the columns, or `source` to use a configured one.
 
 ### Results go to files, not into the conversation
 

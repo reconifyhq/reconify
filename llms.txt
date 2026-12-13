@@ -43,6 +43,7 @@ This writes skill files into `.agents/skills/`, `.claude/skills/`, and `.codex/s
 - Published capabilities schema: `go run ./cmd/reconify schema capabilities`
 - Verify `reconify.yaml`, `result.json`, `explanation.json`: `go run ./cmd/reconify --agent verify` (schema: `schema verification`)
 - Infer a config from two files: `go run ./cmd/reconify config infer LEFT RIGHT`
+- Find duplicate payments in one file: `go run ./cmd/reconify duplicates FILE --auto` (schema: `schema duplicates`)
 
 ## CLI Exit Codes
 
@@ -52,7 +53,7 @@ This writes skill files into `.agents/skills/`, `.claude/skills/`, and `.codex/s
 | 1 | Unexpected or internal error |
 | 2 | Config, validation, usage, or verification error (bad YAML, missing pair/source, wrong column, unknown command or flag, wrong argument count, failing `reconify verify` check; usage errors were exit 1 before this change). The diagnostic code distinguishes them. |
 | 3 | Reconcile completed with unmatched rows (only when `--fail-if-unmatched` is set) |
-| 4 | Reconcile completed with exception events: `amount_diff`, `timing_diff`, or unmatched (only when `--fail-if-exceptions` is set; takes precedence over code 3 when both flags are set) |
+| 4 | Reconcile completed with exception events: `amount_diff`, `timing_diff`, or unmatched (only when `--fail-if-exceptions` is set; takes precedence over code 3 when both flags are set); `duplicates` found duplicate groups (only when `--fail-if-duplicates` is set) |
 
 Use `--error-format json` to get `reconify.engine.diagnostic.v1` errors on stderr. The envelope keeps
 the legacy `error` and `code` fields and adds `ok`, `schema`, and nested diagnostic details.

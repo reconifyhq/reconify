@@ -19,9 +19,25 @@ func newSchemaCmd() *cobra.Command {
 	cmd.AddCommand(newConfigProposalSchemaCmd())
 	cmd.AddCommand(newExplanationSchemaCmd())
 	cmd.AddCommand(newVerificationSchemaCmd())
+	cmd.AddCommand(newDuplicatesSchemaCmd())
 	cmd.AddCommand(newEvalScenarioSchemaCmd())
 	cmd.AddCommand(newEvalScenarioV2SchemaCmd())
 	return cmd
+}
+
+func newDuplicatesSchemaCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "duplicates",
+		Short: "Print the Engine duplicates report schema",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_ = args
+			if _, err := cmd.OutOrStdout().Write(schemas.DuplicatesV1()); err != nil {
+				return fmt.Errorf("write duplicates schema: %w", err)
+			}
+			return nil
+		},
+	}
 }
 
 func newEvalScenarioV2SchemaCmd() *cobra.Command {

@@ -142,6 +142,95 @@ func runReconcileAuto(ctx context.Context, s *Server, args map[string]any) toolR
 	return s.reconcileResult(ctx, args, argv, out, "")
 }
 
+func runFindDuplicates(ctx context.Context, s *Server, args map[string]any) toolResult {
+	out := argStr(args, "out")
+	if out != "" {
+		if res := rejectStdout(out); res != nil {
+			return *res
+		}
+	}
+	argv := []string{"duplicates"}
+	if argBool(args, "auto", false) {
+		argv = append(argv, "--auto")
+	} else {
+		argv = append(argv, configArgs(args)...)
+		if source := argStr(args, "source"); source != "" {
+			argv = append(argv, "--source="+source)
+		}
+	}
+	if rules, ok := args["rules"].([]any); ok {
+		for _, rule := range rules {
+			if name, ok := rule.(string); ok {
+				argv = append(argv, "--rule="+name)
+			}
+		}
+	}
+	if v := argStr(args, "key"); v != "" {
+		argv = append(argv, "--key="+v)
+	}
+	if v := argStr(args, "name_col"); v != "" {
+		argv = append(argv, "--name-col="+v)
+	}
+	if _, ok := args["amount_tolerance_minor"]; ok {
+		argv = append(argv, "--amount-tolerance-minor="+strconv.Itoa(argInt(args, "amount_tolerance_minor", 0)))
+	}
+	if _, ok := args["date_window_days"]; ok {
+		argv = append(argv, "--date-window="+strconv.Itoa(argInt(args, "date_window_days", 3))+"d")
+	}
+	if v, ok := args["name_threshold"].(float64); ok {
+		argv = append(argv, "--name-threshold="+strconv.FormatFloat(v, 'f', -1, 64))
+	}
+	if _, ok := args["max_candidates"]; ok {
+		argv = append(argv, "--max-candidates="+strconv.Itoa(argInt(args, "max_candidates", 0)))
+	}
+	if argBool(args, "fail_if_duplicates", false) {
+		argv = append(argv, "--fail-if-duplicates")
+	}
+	if out != "" {
+		argv = append(argv, "--out="+out)
+	}
+	argv = append(argv, "--format=json", "--", argStr(args, "file"))
+
+	dir, errRes := s.workDirFor(args)
+	if errRes != nil {
+		return *errRes
+	}
+	run, errRes := s.invoke(ctx, args, argv, exitExceptions)
+	if errRes != nil {
+		return *errRes
+	}
+	if out == "" {
+		result := stdoutJSON(run)
+		if run.exitCode != 0 && !result.isError {
+			// The report is the tool result; carry the exit code beside it.
+			if report, ok := result.structured.(map[string]any); ok {
+				report["exit_code"] = run.exitCode
+				return jsonResult(report)
+			}
+		}
+		return result
+	}
+	outPath := resolvePath(dir, out)
+	result := map[string]any{"status": "completed", "exit_code": run.exitCode, "out": out, "out_path": outPath}
+	if info, err := os.Stat(outPath); err == nil {
+		result["bytes"] = info.Size()
+	}
+	if data, err := os.ReadFile(outPath); err == nil { // #nosec G304 -- the caller's own out file, resolved against the working directory like every other path.
+		var report map[string]json.RawMessage
+		if json.Unmarshal(data, &report) == nil {
+			for _, key := range []string{"source", "rules", "summary", "warnings"} {
+				if v, ok := report[key]; ok {
+					result[key] = v
+				}
+			}
+		}
+	}
+	if run.exitCode != 0 {
+		result["note"] = "The scan completed; this exit code reports that duplicate groups were found, it is not a failure."
+	}
+	return jsonResult(result)
+}
+
 // reconcileResult runs a reconcile invocation and reports status plus summary
 // counters read back from the result file. Exit codes 3 and 4 mean the run
 // completed with findings and are not errors.

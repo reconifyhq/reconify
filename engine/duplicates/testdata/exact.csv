@@ -1,0 +1,9 @@
+date,amount,reference,payee
+2024-03-01,-1250.00,INV-1001,Acme Supplies Ltd
+2024-03-02,-310.40,INV-1002,Blue Bottle Coffee
+2024-03-04,-1250.00,INV-1001,Acme Supplies Ltd
+2024-03-05,-87.15,INV-1003,Northwind Traders
+2024-03-09,-1250.00,INV-1001,ACME SUPPLIES LTD
+2024-03-10,-87.15,INV-1004,Northwind Traders
+2024-03-11,-640.00,INV-1005,Globex Corporation
+2024-03-12,-640.00,INV-1005,Globex Corporation
