@@ -75,7 +75,7 @@ Formats:
 			default:
 				return usageErr(cmd, fmt.Sprintf("unknown format %q (valid: ndjson, csv, table, json)", format), "")
 			}
-			if limitErr := inputLimitErr(parseErr); limitErr != nil {
+			if limitErr := inputDataErr(parseErr); limitErr != nil {
 				return limitErr
 			}
 			return parseErr

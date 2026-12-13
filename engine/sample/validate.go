@@ -26,6 +26,9 @@ type Result struct {
 	RowsFiltered int        `json:"rows_filtered,omitempty"`
 	Truncated    bool       `json:"truncated"`
 	Errors       []RowError `json:"errors,omitempty"`
+	// MixedCurrency is the first row whose amount carried a different currency
+	// symbol or code than an earlier row. The row is also listed in Errors.
+	MixedCurrency *parser.MixedCurrencyError `json:"-"`
 }
 
 // Validate checks up to limit raw rows against cfg. A non-positive limit scans
@@ -45,6 +48,29 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 	}
 	result := Result{}
 	filter := parser.NewRowFilter(cfg.Filter)
+	var firstCurrency string
+	var firstCurrencyRow int
+	// note records the first currency seen and reports a later, different one
+	// as a row error (once is enough: the first conflict names the row).
+	note := func(column, currency string, rowNum int) bool {
+		if currency == "" {
+			return true
+		}
+		if firstCurrency == "" {
+			firstCurrency, firstCurrencyRow = currency, rowNum
+			return true
+		}
+		if currency == firstCurrency {
+			return true
+		}
+		// rowNum counts data rows; the diagnostic uses physical rows (header is row 1).
+		mixed := &parser.MixedCurrencyError{File: filePath, Column: column, Row: rowNum + 1, First: firstCurrency, FirstRow: firstCurrencyRow + 1, Found: currency}
+		if result.MixedCurrency == nil {
+			result.MixedCurrency = mixed
+		}
+		result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("amount column %q mixes currencies: %s here, but %s earlier", column, currency, firstCurrency)})
+		return false
+	}
 	_, truncated, err := parser.RawRowsEach(ctx, filePath, cfg, limit, func(row map[string]string, rowNum int) error {
 		result.RowsScanned++
 		if !filter.KeepMap(row) {
@@ -61,8 +87,12 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 			return nil
 		}
 		if cfg.SplitAmount() {
-			if _, err := parser.ParseSplitAmount(value(row, cfg.DebitCol), value(row, cfg.CreditCol), cfg.ResolvedSign(), decimal, cfg.Thousands, cfg.Multiplier); err != nil {
+			_, debitCur, creditCur, err := parser.ParseSplitAmountCurrency(value(row, cfg.DebitCol), value(row, cfg.CreditCol), cfg.ResolvedSign(), decimal, cfg.Thousands, cfg.Multiplier, cfg.StrictAmounts)
+			if err != nil {
 				result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("invalid split amount: %v", err)})
+				return nil
+			}
+			if !note(cfg.DebitCol, debitCur, rowNum) || !note(cfg.CreditCol, creditCur, rowNum) {
 				return nil
 			}
 			result.SuccessfulRows++
@@ -73,8 +103,12 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("amount column %q is empty", cfg.AmountCol)})
 			return nil
 		}
-		if _, err := parser.ParseAmount(amount, decimal, cfg.Thousands, cfg.Multiplier); err != nil {
+		_, currency, err := parser.ParseAmountCurrency(amount, decimal, cfg.Thousands, cfg.Multiplier, cfg.StrictAmounts)
+		if err != nil {
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("invalid amount %q", amount)})
+			return nil
+		}
+		if !note(cfg.AmountCol, currency, rowNum) {
 			return nil
 		}
 		result.SuccessfulRows++
