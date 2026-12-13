@@ -1,0 +1,9 @@
+PO Number,Line,Item Code,Description,Qty Ordered,Unit Price,Currency
+PO-1001,1,WID-100,Widget,10,12.50,USD
+PO-1001,2,BOL-200,Bolt pack,100,0.80,USD
+PO-1002,1,GEA-300,Gear,5,40.00,USD
+PO-1002,2,BEL-400,Belt,8,25.00,USD
+PO-1003,1,MOT-500,Motor,2,300.00,USD
+PO-1003,2,PUL-600,Pulley,4,15.00,USD
+PO-1004,1,SEN-700,Sensor,6,55.00,USD
+PO-1004,2,CAB-800,Cable,20,3.00,USD

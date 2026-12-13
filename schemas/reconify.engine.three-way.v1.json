@@ -1,0 +1,873 @@
+{
+  "$id": "urn:reconify:engine:three-way:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reconify Engine three-way v1",
+  "description": "Versioned report emitted by reconify three-way: purchase order, goods receipt, and invoice lines matched by PO number and line, with quantity and price checks.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string",
+          "const": "reconify.engine.three-way.v1"
+        },
+        "match_on": {
+          "type": "string",
+          "enum": [
+            "line",
+            "item"
+          ]
+        },
+        "documents": {
+          "type": "object",
+          "properties": {
+            "purchase_orders": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "integer"
+                },
+                "columns": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "type": "string"
+                    },
+                    "po_number": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string"
+                    },
+                    "unit_price": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "detected": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "po_number",
+                      "line",
+                      "item",
+                      "quantity",
+                      "unit_price",
+                      "amount",
+                      "currency"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "file",
+                "rows",
+                "columns",
+                "detected"
+              ],
+              "additionalProperties": false
+            },
+            "goods_receipts": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "integer"
+                },
+                "columns": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "type": "string"
+                    },
+                    "po_number": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string"
+                    },
+                    "unit_price": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "detected": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "po_number",
+                      "line",
+                      "item",
+                      "quantity",
+                      "unit_price",
+                      "amount",
+                      "currency"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "file",
+                "rows",
+                "columns",
+                "detected"
+              ],
+              "additionalProperties": false
+            },
+            "invoices": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "integer"
+                },
+                "columns": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "type": "string"
+                    },
+                    "po_number": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string"
+                    },
+                    "unit_price": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "detected": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "po_number",
+                      "line",
+                      "item",
+                      "quantity",
+                      "unit_price",
+                      "amount",
+                      "currency"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "file",
+                "rows",
+                "columns",
+                "detected"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "purchase_orders",
+            "goods_receipts",
+            "invoices"
+          ],
+          "additionalProperties": false
+        },
+        "tolerances": {
+          "type": "object",
+          "properties": {
+            "price_percent": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "price_minor": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "quantity": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "quantity_percent": {
+              "type": "string",
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+            },
+            "amount_minor": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "price_percent",
+            "price_minor",
+            "quantity",
+            "quantity_percent",
+            "amount_minor"
+          ],
+          "additionalProperties": false
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "lines": {
+              "type": "integer"
+            },
+            "matched": {
+              "type": "integer"
+            },
+            "price_variance": {
+              "type": "integer"
+            },
+            "quantity_variance": {
+              "type": "integer"
+            },
+            "not_received": {
+              "type": "integer"
+            },
+            "not_ordered": {
+              "type": "integer"
+            },
+            "not_invoiced": {
+              "type": "integer"
+            },
+            "exceptions": {
+              "type": "integer"
+            },
+            "totals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string"
+                  },
+                  "ordered_minor": {
+                    "type": "integer"
+                  },
+                  "received_minor": {
+                    "type": "integer"
+                  },
+                  "invoiced_minor": {
+                    "type": "integer"
+                  },
+                  "expected_minor": {
+                    "type": "integer"
+                  },
+                  "variance_minor": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "ordered_minor",
+                  "received_minor",
+                  "invoiced_minor",
+                  "expected_minor",
+                  "variance_minor"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "lines",
+            "matched",
+            "price_variance",
+            "quantity_variance",
+            "not_received",
+            "not_ordered",
+            "not_invoiced",
+            "exceptions",
+            "totals"
+          ],
+          "additionalProperties": false
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "po_number": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_ordered",
+                  "not_received",
+                  "quantity_variance",
+                  "price_variance",
+                  "not_invoiced",
+                  "matched"
+                ]
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "not_ordered",
+                    "not_received",
+                    "not_invoiced",
+                    "invoiced_over_received",
+                    "invoiced_over_ordered",
+                    "price_variance",
+                    "currency_mismatch",
+                    "line_total_mismatch"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "quantity": {
+                "type": "object",
+                "properties": {
+                  "ordered": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "received": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "invoiced": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "invoiced_over_received": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "invoiced_over_ordered": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  }
+                },
+                "required": [
+                  "ordered",
+                  "received",
+                  "invoiced",
+                  "invoiced_over_received",
+                  "invoiced_over_ordered"
+                ],
+                "additionalProperties": false
+              },
+              "unit_price_minor": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "amounts": {
+                "type": "object",
+                "properties": {
+                  "ordered_minor": {
+                    "type": "integer"
+                  },
+                  "received_minor": {
+                    "type": "integer"
+                  },
+                  "invoiced_minor": {
+                    "type": "integer"
+                  },
+                  "expected_minor": {
+                    "type": "integer"
+                  },
+                  "variance_minor": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ordered_minor",
+                  "received_minor",
+                  "invoiced_minor",
+                  "expected_minor",
+                  "variance_minor"
+                ],
+                "additionalProperties": false
+              },
+              "purchase_order": {
+                "type": "object",
+                "properties": {
+                  "document": {
+                    "type": "string"
+                  },
+                  "po_number": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "unit_price_minor": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "amount_minor": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      },
+                      "expected_minor": {
+                        "type": "string"
+                      },
+                      "actual_minor": {
+                        "type": "string"
+                      },
+                      "delta_minor": {
+                        "type": "string"
+                      },
+                      "delta_percent": {
+                        "type": "string"
+                      },
+                      "tolerance_minor": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "row": {
+                        "type": "integer"
+                      },
+                      "line": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "file",
+                      "row"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "po_number",
+                  "quantity",
+                  "location"
+                ],
+                "additionalProperties": false
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "type": "string"
+                    },
+                    "po_number": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "unit_price_minor": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "amount_minor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "expected_minor": {
+                          "type": "string"
+                        },
+                        "actual_minor": {
+                          "type": "string"
+                        },
+                        "delta_minor": {
+                          "type": "string"
+                        },
+                        "delta_percent": {
+                          "type": "string"
+                        },
+                        "tolerance_minor": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string"
+                        },
+                        "sheet": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer"
+                        },
+                        "line": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "row"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "po_number",
+                    "quantity",
+                    "location"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "invoices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "type": "string"
+                    },
+                    "po_number": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "unit_price_minor": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "amount_minor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "match",
+                            "within_tolerance",
+                            "variance",
+                            "unchecked"
+                          ]
+                        },
+                        "expected_minor": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "actual_minor": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "delta_minor": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "delta_percent": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "tolerance_minor": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string"
+                        },
+                        "sheet": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer"
+                        },
+                        "line": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "row"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "po_number",
+                    "quantity",
+                    "location"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "po_number",
+              "status",
+              "issues",
+              "quantity",
+              "amounts",
+              "receipts",
+              "invoices"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "purchase_orders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "po_number": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_ordered",
+                  "not_received",
+                  "quantity_variance",
+                  "price_variance",
+                  "not_invoiced",
+                  "matched"
+                ]
+              },
+              "lines": {
+                "type": "integer"
+              },
+              "exceptions": {
+                "type": "integer"
+              },
+              "amounts": {
+                "type": "object",
+                "properties": {
+                  "ordered_minor": {
+                    "type": "integer"
+                  },
+                  "received_minor": {
+                    "type": "integer"
+                  },
+                  "invoiced_minor": {
+                    "type": "integer"
+                  },
+                  "expected_minor": {
+                    "type": "integer"
+                  },
+                  "variance_minor": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "ordered_minor",
+                  "received_minor",
+                  "invoiced_minor",
+                  "expected_minor",
+                  "variance_minor"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "po_number",
+              "status",
+              "lines",
+              "exceptions",
+              "amounts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "invoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "document": {
+                "type": "string"
+              },
+              "po_numbers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "currency": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_ordered",
+                  "not_received",
+                  "quantity_variance",
+                  "price_variance",
+                  "not_invoiced",
+                  "matched"
+                ]
+              },
+              "lines": {
+                "type": "integer"
+              },
+              "amount_minor": {
+                "type": "integer"
+              },
+              "expected_minor": {
+                "type": "integer"
+              },
+              "variance_minor": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "document",
+              "po_numbers",
+              "status",
+              "lines",
+              "amount_minor",
+              "expected_minor",
+              "variance_minor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "match_on",
+        "documents",
+        "tolerances",
+        "summary",
+        "lines",
+        "purchase_orders",
+        "invoices"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
