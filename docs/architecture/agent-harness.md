@@ -162,7 +162,9 @@ that behavior grading already established; grading itself never diffs YAML.
 
 A stdio JSON-RPC server, identity `reconify-engine`, with no extra module dependencies. Every tool
 re-executes the current binary with `--agent`, so MCP responses follow the same diagnostics and exit
-codes as the CLI. Results stay in files; `get_summary` and `list_exceptions` stream them. See
+codes as the CLI. Results stay in files; `get_summary` and `list_exceptions` stream them.
+`find_duplicates` wraps `reconify duplicates`: a bounded, deterministic single-file scan that returns the
+`reconify.engine.duplicates.v1` report inline, or only its summary when `out` is set. See
 `docs/content/docs/cli/mcp/index.md`.
 
 ## Gates

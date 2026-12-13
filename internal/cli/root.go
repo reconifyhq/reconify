@@ -49,7 +49,7 @@ func Execute(version, buildTime string) error {
 	// the chain; surface it as INPUT_LIMIT_EXCEEDED rather than INTERNAL_ERROR.
 	var cliErr *Error
 	if err != nil && !errors.As(err, &cliErr) {
-		if limitErr := inputLimitErr(err); limitErr != nil {
+		if limitErr := inputDataErr(err); limitErr != nil {
 			err = limitErr
 		}
 	}
@@ -125,6 +125,7 @@ It ingests financial data from multiple sources, normalizes them, and compares t
 	rootCmd.AddCommand(newSchemaCmd())
 	rootCmd.AddCommand(newCapabilitiesCmd())
 	rootCmd.AddCommand(newInspectCmd())
+	rootCmd.AddCommand(newDuplicatesCmd())
 	rootCmd.AddCommand(newExplainCmd())
 	rootCmd.AddCommand(newVerifyCmd())
 	rootCmd.AddCommand(newMCPCmd())

@@ -443,6 +443,51 @@ func TestInspectDetectsDelimiter(t *testing.T) {
 	}
 }
 
+func TestInspectCurrencyAmounts(t *testing.T) {
+	dir := t.TempDir()
+	tests := []struct {
+		name, content      string
+		decimal, thousands string
+		currency, symbol   string
+		mixed              bool
+	}{
+		{"dollar_grouped", "amount\n\"$1,234.56\"\n-$45.00\n$10.00\n", ".", ",", "USD", "$", false},
+		{"euro_suffix_space_thousands", "amount\n\"1 234,56 €\"\n\"-45,00 €\"\n\"12,00 €\"\n", ",", " ", "EUR", "€", false},
+		{"iso_prefix", "amount\n\"EUR 1 234,56\"\n\"EUR 12,00\"\n\"EUR -45,00\"\n", ",", " ", "EUR", "EUR", false},
+		{"iso_suffix", "amount\n\"1,234.56 GBP\"\n\"12.00 GBP\"\n", ".", ",", "GBP", "GBP", false},
+		{"naira", "amount\n₦1500.00\n₦20.50\n", ".", ",", "NGN", "₦", false},
+		{"yen_unmapped", "amount\n¥1500\n¥20\n", ".", ",", "¥", "¥", false},
+		{"trailing_minus", "amount\n45.00-\n12.00\n3.50\n", ".", ",", "", "", false},
+		{"partial_symbol", "amount\n$10.00\n20.00\n30.00\n", ".", ",", "", "$", false},
+		{"mixed", "amount\n$10.00\n€20.00\n$30.00\n", ".", ",", "", "$", true},
+		{"symbol_and_code_agree", "amount\n$10.00\nUSD 20.00\n", ".", ",", "USD", "$", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeFile(t, dir, tt.name+".csv", tt.content)
+			p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			amount := columnByName(t, p, "amount")
+			if amount.InferredType != typeAmount {
+				t.Fatalf("inferred_type = %q, want amount (candidates=%v)", amount.InferredType, amount.Candidates)
+			}
+			format := amount.AmountFormat
+			if format == nil {
+				t.Fatal("expected amount_format")
+			}
+			if format.Decimal != tt.decimal || format.Thousands != tt.thousands {
+				t.Errorf("separators = %q/%q, want %q/%q", format.Decimal, format.Thousands, tt.decimal, tt.thousands)
+			}
+			if format.Currency != tt.currency || format.CurrencySymbol != tt.symbol || format.MixedCurrency != tt.mixed {
+				t.Errorf("currency = %q symbol = %q mixed = %v, want %q %q %v",
+					format.Currency, format.CurrencySymbol, format.MixedCurrency, tt.currency, tt.symbol, tt.mixed)
+			}
+		})
+	}
+}
+
 // TestInspectCommaProfileUnchanged checks that a comma CSV profile carries no
 // delimiter key, so existing profiles are byte-identical, and that an
 // explicit delimiter overrides detection.

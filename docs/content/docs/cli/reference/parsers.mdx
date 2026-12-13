@@ -34,6 +34,7 @@ Legacy `.xls` files are not supported.
 | `currency_col` | no | Currency code column/key. |
 | `name_col` | no | Description, merchant, or account name column/key. |
 | `ref_col` | no | Reference, transaction ID, or order ID column/key. |
+| `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. See [Currency symbols in amounts](#currency-symbols-in-amounts). |
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
@@ -84,6 +85,38 @@ Reconify uses Go time layouts:
 date_layout: "2006-01-02"  # 2026-06-16
 date_layout: "02/01/2006"  # 16/06/2026
 ```
+
+## Currency symbols in amounts
+
+An amount cell may carry one leading or trailing currency symbol or ISO 4217 code, with or without a
+space. The symbol is ignored when the amount is parsed, and the sign may sit in any position. With
+`decimal: "."` and `thousands: ","`:
+
+| Cell | Minor units (`multiplier: 100`) |
+|---|---|
+| `$1,234.56` | `123456` |
+| `-$45.00`, `$-45.00`, `45.00-` | `-4500` |
+| `($45.00)` | `-4500` |
+| `1,234.56 USD`, `USD 1,234.56` | `123456` |
+
+With `decimal: ","` and `thousands: " "`, `1 234,56 €` is `123456`, `-45,00 €` is `-4500`, and
+`EUR 12,00` is `1200`. Recognised symbols are `$ € £ ¥ ₦ ₹ ₩ ₽ ₺ ₪ ₫ ₱ ฿ ₴ ₵ ₡ ₸ ₼ ₾ R$ US$`; codes must be valid
+ISO 4217 codes in upper case. Two symbols (`$45€`), a symbol in the middle (`1$234`), a bare symbol,
+or an unknown code is a parse error.
+
+All symbols in one source's amount columns must denote the same currency (`$` and `USD` agree; `$` and
+`€` do not). The first row with a different currency fails the run with `INPUT_MIXED_CURRENCY` and names
+the file, source, column, and row; rows without a symbol are accepted. Detection is per file, so
+split mixed exports by currency or map a `currency_col`. `¥` has no single code (JPY or CNY), so it is
+compared as written.
+
+`reconify inspect` types such a column as `amount` and reports `amount_format.currency` (an ISO code,
+set only when every row carries the same symbol or code), `currency_symbol`, and `mixed_currency`.
+`config infer` reports the same code as `sources[].currency`; it is informational and does not write a
+config key, because the engine has no fixed-currency setting.
+
+Set `strict_amounts: true` to turn all of this off: a cell with a symbol, or a trailing minus, is then a
+parse error, as in earlier releases.
 
 ## Amount examples
 

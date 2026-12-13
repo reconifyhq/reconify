@@ -125,6 +125,10 @@ func intProp(desc string, minimum, maximum int) map[string]any {
 	return prop
 }
 
+func numProp(desc string, minimum, maximum float64) map[string]any {
+	return map[string]any{"type": "number", "description": desc, "minimum": minimum, "maximum": maximum}
+}
+
 func enumProp(desc string, values ...string) map[string]any {
 	return map[string]any{"type": "string", "description": desc, "enum": values}
 }
@@ -287,6 +291,35 @@ func toolCatalogue() []*tool {
 			}),
 			Annotations: annotations("Infer and reconcile two files", false, true),
 			run:         runReconcileAuto,
+		},
+		{
+			Name:  "find_duplicates",
+			Title: "Find duplicate payments in one file",
+			Description: "Scan ONE file for payments made twice (reconify.engine.duplicates.v1). Rule exact groups rows sharing a key " +
+				"(group_col, else ref_col). Rule fuzzy groups rows with the same sign, amounts within amount_tolerance_minor, dates within " +
+				"date_window_days, and counterparty names at least name_threshold similar; it finds the same payment under different references. " +
+				"Each group lists the rule, a score, and the file, sheet, and row of every member. Use a source from the config (source) " +
+				"or set auto to infer the columns; with auto a rule whose column is not confident is skipped, and an ambiguous date or amount " +
+				"fails with INFERENCE_AMBIGUOUS. Without out the report is returned inline; set out to write it to a file and get only the " +
+				"summary, which is better for large files. Finding duplicates is not an error (exit 0); fail_if_duplicates only changes the " +
+				"reported exit_code to 4. Scans are bounded by max_candidates per row and the summary reports candidate_limit_hits.",
+			InputSchema: objectSchema([]string{"file"}, map[string]any{
+				"file":                   strProp("File to scan, relative to the working directory or absolute."),
+				"auto":                   boolProp("Infer the column mapping from the file instead of using a configured source."),
+				"config":                 strProp("Path to the config file. Defaults to RECONIFY_CONFIG or reconify.yaml in the working directory. Not used with auto."),
+				"source":                 strProp("Source name under sources: in the config. Optional when the config has exactly one source. Not used with auto."),
+				"rules":                  map[string]any{"type": "array", "description": "Rules to run. Defaults to every rule the source supports (exact needs ref_col or group_col, fuzzy needs name_col).", "items": map[string]any{"type": "string", "enum": []string{"exact", "fuzzy"}}, "uniqueItems": true},
+				"key":                    strProp("Column holding the exact key, overriding group_col and ref_col."),
+				"name_col":               strProp("Column holding the counterparty name, overriding name_col."),
+				"amount_tolerance_minor": intProp("Fuzzy rule: largest amount difference in minor units (default 0).", 0, 0),
+				"date_window_days":       intProp("Fuzzy rule: largest date difference in days (default 3).", 0, 3650),
+				"name_threshold":         numProp("Fuzzy rule: minimum name similarity, greater than 0 and at most 1 (default 0.6).", 0, 1),
+				"max_candidates":         intProp("Fuzzy rule: most rows each row is compared with (default 50).", 0, 0),
+				"fail_if_duplicates":     boolProp("Report exit_code 4 (completed with findings, not an error) when any group is found."),
+				"out":                    strProp("Optional file to write the report to. Overwrites an existing file; '-' (stdout) is not allowed."),
+			}),
+			Annotations: annotations("Find duplicate payments in one file", false, true),
+			run:         runFindDuplicates,
 		},
 		{
 			Name:  "get_summary",

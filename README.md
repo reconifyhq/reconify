@@ -225,7 +225,7 @@ Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files. Set `type: auto` or om
 
 CSV sources may be separated by commas, semicolons, tabs, or pipes. Set `delimiter: ";"` for the semicolon exports of French and German banks and accounting tools (where `,` is the decimal separator), `delimiter: "\t"` for tabs, or `delimiter: "|"`. When `delimiter` is unset, `.tsv` files are tab-separated, `.txt` files have their separator detected from the header and first lines, and every other file, `.csv` included, stays comma-separated. `reconify inspect` detects and reports the separator of any delimited file, and `config infer` writes it into the proposed parser.
 
-Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator.
+Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator. An amount may carry one leading or trailing currency symbol (`$ € £ ¥ ₦ ₹ ₩ ₽` and others) or ISO 4217 code, with or without a space, and a sign anywhere: `$1,234.56`, `-$45.00`, `1 234,56 €`, `EUR 12,00`, `45.00-`. A column that mixes currencies (`$` on one row, `€` on another) fails with `INPUT_MIXED_CURRENCY` naming the row; set `strict_amounts: true` on the parser to reject symbols instead. `reconify inspect` and `config infer` report the shared symbol as the source `currency`.
 
 ### Financial effects and settlement checks
 
@@ -312,6 +312,22 @@ Use `--result-mode` to control emitted item events without changing the classifi
 
 For audits, `--audit` adds file hashes, timestamps, tool version, and the pair configuration snapshot. Combine it with `--audit-fixed-timestamp` when byte-identical reruns are required and the format supports audit data.
 
+## Find duplicate payments
+
+`reconify duplicates` scans one file for the same payment made twice, with no counterpart file:
+
+~~~bash
+reconify duplicates payments.csv --config reconify.yaml --source payments
+reconify duplicates payments.csv --auto --format csv --out duplicates.csv
+~~~
+
+Two rules run, each when the source has the column it needs:
+
+- `exact` groups rows sharing a non-empty key (`group_col`, else `ref_col`).
+- `fuzzy` groups rows of the same sign whose amounts are within `--amount-tolerance-minor`, whose dates are within `--date-window` (default `3d`), and whose counterparty names (`name_col`) share at least `--name-threshold` of their words (default `0.6`). This finds the same payment typed under a different reference.
+
+Each group reports the `rule`, a `score`, and the file, sheet, and row of every member, under `reconify.engine.duplicates.v1` (`reconify schema duplicates`). Output is deterministic, and each row is compared with at most `--max-candidates` others (default 50); `summary.candidate_limit_hits` reports when that limit skipped pairs. With `--auto` the date, amount, reference, and counterparty columns are inferred from the file; a column that is not confident only disables the rule that needs it. Finding duplicates exits `0`; add `--fail-if-duplicates` to exit `4`. The MCP tool is `find_duplicates`.
+
 ## Large files and resource limits
 
 The right-side index can use one of four backends:
@@ -377,7 +393,7 @@ Exit codes are stable for scripts and CI:
 | `1` | Unexpected or internal error |
 | `2` | Configuration, validation, usage, or verification error (unknown command or flag, wrong argument count, invalid flag value, failing `reconify verify` check); the diagnostic code distinguishes them |
 | `3` | Reconciliation completed with unmatched rows when `--fail-if-unmatched` is set |
-| `4` | Reconciliation completed with exception events when `--fail-if-exceptions` is set; takes precedence over `3` |
+| `4` | Reconciliation completed with exception events when `--fail-if-exceptions` is set; takes precedence over `3`. `reconify duplicates` also exits `4` when `--fail-if-duplicates` is set and duplicate groups were found |
 
 Usage errors previously exited `1` as `INTERNAL_ERROR`. They now exit `2` with diagnostic code `USAGE_ERROR`, `details.usage`, and, when a close match exists, `details.did_you_mean`.
 
@@ -399,7 +415,7 @@ It confirms that the config validates, that each source's `file_pattern` still r
 
 To record every invocation, set `RECONIFY_TRACE_FILE=/path/trace.jsonl`; each `reconify` process then appends one JSON line with `argv`, `exit_code`, `duration_ms`, and `diagnostic_code`.
 
-The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, and `reconify config schema`.
+The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, `reconify schema duplicates`, and `reconify config schema`.
 
 ## Go library
 

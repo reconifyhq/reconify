@@ -35,6 +35,7 @@ envelope and nothing else. Branch on `diagnostic.code`, then read `details`:
 | `CONFIG_INVALID` | 2 | `details.errors` is a list of `{path, message}`; fix each `path` in `reconify.yaml`, then rerun `config validate`. `details.pairs` lists the pair names when several exist and `--pair` was omitted. |
 | `USAGE_ERROR` | 2 | The command line is wrong, not the config. Apply `details.did_you_mean` when present, otherwise run the command named in `suggestions` (`reconify COMMAND --help`); `details.usage` is the usage line. |
 | `INPUT_LIMIT_EXCEEDED` | 2 | The input breached a safety limit: `details.limit` (for example `max_rows` or `xlsx.max_unzip_bytes`), `details.value`, `details.max`, `details.source`. Report it; only the user may raise or disable a limit (`limits` in `reconify.yaml`, or `--max-rows`-style flags). `reconify capabilities` lists every limit and its `--agent` default. |
+| `INPUT_MIXED_CURRENCY` | 2 | One amount column mixes currency symbols or codes: `details.source`, `details.column`, `details.row` (header is row 1), `details.first`, `details.found`. Ask the user which currency applies and split the file or map `currency_col`; do not strip symbols yourself. |
 | `VERIFICATION_FAILED` | 2 | Read the failing checks in the `verify` output on stdout. |
 
 A usage error is never an Engine fault: do not retry it unchanged or report it as a bug.
@@ -46,6 +47,35 @@ non-comma one as `delimiter`; `reconify inspect INPUT --delimiter ";"` overrides
 `reconify config infer LEFT RIGHT` takes the two files positionally; `--left`/`--right` remain
 valid, and mixing the two forms is a `USAGE_ERROR`. `reconcile` and `verify` default `--pair` when
 the config defines exactly one pair; pass it explicitly when there are several.
+
+## Find duplicate payments in one file
+
+```bash
+reconify duplicates payments.csv --source SOURCE
+reconify duplicates payments.csv --auto --format csv --out duplicates.csv
+```
+
+`duplicates` scans a single file, with no counterpart, for the same payment made twice. It reads the
+file with a source from `reconify.yaml` (`--source`, optional when the config has one source) or with
+columns inferred from the file (`--auto`). It prints `reconify.engine.duplicates.v1`
+(`reconify schema duplicates`): groups, each with the `rule` that formed it, a `score`, and the file,
+sheet, and row of every member.
+
+| Rule | Groups rows that | Needs |
+|---|---|---|
+| `exact` | share a non-empty key | `ref_col` or `group_col` (or `--key`) |
+| `fuzzy` | have the same sign, amounts within `--amount-tolerance-minor`, dates within `--date-window`, and counterparty names at least `--name-threshold` similar | `name_col` (or `--name-col`) |
+
+By default every rule the source supports runs; `--rule exact` or `--rule fuzzy` selects one. Fuzzy
+groups never chain: every row lies within the tolerance and window of every other row. Each row is
+compared with at most `--max-candidates` others, and `summary.candidate_limit_hits` above zero means
+some pairs were not compared: raise the limit or tighten the window before concluding a file is clean.
+With `--auto`, a reference or counterparty column that inference is not confident about only disables
+the rule that needs it; an ambiguous date or amount fails with `INFERENCE_AMBIGUOUS`, as for `reconcile`.
+
+Finding duplicates exits `0`. Add `--fail-if-duplicates` for a gate: exit `4` (diagnostic
+`DUPLICATES_FOUND`) after the report is written. A fuzzy group is a candidate, not a verdict: report
+the rows and let the user decide whether a repeat is a real second payment.
 
 ## Verify the deliverables
 

@@ -39,6 +39,7 @@ const (
 	diagnosticCodeExecutionFailed        = "EXECUTION_FAILED"
 	diagnosticCodeUnmatchedRows          = "UNMATCHED_ROWS"
 	diagnosticCodeExceptionsFound        = "EXCEPTIONS_FOUND"
+	diagnosticCodeDuplicatesFound        = "DUPLICATES_FOUND"
 	diagnosticCodeInternalError          = "INTERNAL_ERROR"
 	diagnosticCodeUsageError             = "USAGE_ERROR"
 	diagnosticCodeVerificationFailed     = "VERIFICATION_FAILED"
@@ -147,7 +148,7 @@ func executionErr(err error) *Error {
 	if err == nil {
 		return nil
 	}
-	if limitErr := inputLimitErr(err); limitErr != nil {
+	if limitErr := inputDataErr(err); limitErr != nil {
 		return limitErr
 	}
 	return newCLIError(1, "error", err.Error(), diagnosticCodeExecutionFailed,

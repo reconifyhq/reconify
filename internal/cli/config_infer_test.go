@@ -163,3 +163,77 @@ func TestConfigInferOutWritesPortablePatterns(t *testing.T) {
 		t.Fatalf("matched = %d after move, want 100", result.Summary.Matched)
 	}
 }
+
+// writeInferInputAt writes the standard inference fixture at dir/name.
+func writeInferInputAt(t *testing.T, dir, name string) {
+	t.Helper()
+	data, err := os.ReadFile(writeInferInput(t, "reference")) // #nosec G304 -- fixture path from t.TempDir.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil { // #nosec G703 -- test-controlled path.
+		t.Fatal(err)
+	}
+}
+
+func inferProposedYAML(t *testing.T, args ...string) string {
+	t.Helper()
+	root := newRootCmd("test", "test")
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetArgs(append([]string{"config", "infer"}, args...))
+	if err := root.Execute(); err != nil {
+		t.Fatalf("infer: %v", err)
+	}
+	var proposal schemas.ConfigProposal
+	if err := json.Unmarshal(stdout.Bytes(), &proposal); err != nil {
+		t.Fatal(err)
+	}
+	if proposal.Status != "ready" {
+		t.Fatalf("status = %q, reasons: %v", proposal.Status, proposal.Reasons)
+	}
+	return proposal.ProposedYAML
+}
+
+func TestConfigInferKeepsRelativeFilePatterns(t *testing.T) {
+	dir := t.TempDir()
+	writeInferInputAt(t, dir, "a.csv")
+	writeInferInputAt(t, dir, "b.csv")
+	t.Chdir(dir)
+
+	yaml := inferProposedYAML(t, "--left", "a.csv", "--right", "b.csv")
+	for _, want := range []string{"file_pattern: a.csv", "file_pattern: b.csv"} {
+		if !strings.Contains(yaml, want) {
+			t.Fatalf("proposed YAML lacks %q:\n%s", want, yaml)
+		}
+	}
+	if strings.Contains(yaml, dir) {
+		t.Fatalf("proposed YAML leaks the working directory:\n%s", yaml)
+	}
+}
+
+// A relative input typed against the working directory must not be saved as a
+// relative pattern when the config lives elsewhere: reconcile would resolve it
+// against the config directory and name a different file.
+func TestConfigInferOutDifferentDirResolvesRelativeInputs(t *testing.T) {
+	work := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(work, "data"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeInferInputAt(t, filepath.Join(work, "data"), "a.csv")
+	writeInferInputAt(t, filepath.Join(work, "data"), "b.csv")
+	if err := os.MkdirAll(filepath.Join(work, "cfg"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+
+	inferProposedYAML(t, "--left", "data/a.csv", "--right", "data/b.csv", "--out", "cfg/reconify.yaml")
+
+	root := newRootCmd("test", "test")
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"reconcile", "--config", "cfg/reconify.yaml", "--format", "ndjson", "--out", filepath.Join(t.TempDir(), "result.ndjson")})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("reconcile with config in another directory: %v", err)
+	}
+}

@@ -18,6 +18,7 @@ order from the directory that will contain `reconify.yaml`.
 | A run succeeded but the counters contradict the business scenario | `reconify-engine-debug` |
 | Memory, wall time, or artifact size is the binding constraint | `reconify-engine-performance` |
 | The workflow must run unattended with an exit-code policy | `reconify-engine-ci` |
+| Find payments made twice inside one file, with no counterpart to reconcile against | `reconify-engine-cli` (`duplicates`) |
 
 This skill owns the end-to-end sequence. Delegate only for config detail at checkpoint 3, a large
 input at checkpoint 4, and diagnosis at checkpoint 5 or 6, then return here. Do not hand the whole
@@ -190,6 +191,7 @@ stable `code`; recover by code:
 | `CONFIG_INVALID` | Fix each entry in `details.errors[]` at its `path`, then rerun `config validate`. With several pairs and no `--pair`, `details.pairs` lists the names. |
 | `INPUT_MISMATCH`, `INPUT_UNREADABLE` | The file does not fit the mapping, or cannot be read. Rerun `inspect` on the real file and `check-source`; fix the path, `file_pattern`, header, or date layout. |
 | `INPUT_LIMIT_EXCEEDED` | The file breached a safety limit (`details.limit`, `details.value`, `details.max`). Do not raise or disable the limit on your own: report it to the user, who decides whether the file is trusted. |
+| `INPUT_MIXED_CURRENCY` | An amount column mixes currencies (`details.row`, `details.first`, `details.found`). Ask the user which currency applies; split the file by currency or map `currency_col`. Do not strip symbols yourself. |
 | `INFERENCE_AMBIGUOUS` | Read `details.reasons`, choose each uncertain mapping from the `inspect` profile, and write it explicitly. |
 | `VERIFICATION_FAILED` | Read the failing entries in `checks[]` and fix the artifact or mapping each names. |
 

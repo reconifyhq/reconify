@@ -103,6 +103,12 @@
                   "currency_symbol": {
                     "type": "string"
                   },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "mixed_currency": {
+                    "type": "boolean"
+                  },
                   "parenthesized_negative": {
                     "type": "boolean"
                   }

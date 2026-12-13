@@ -36,7 +36,13 @@ type columnStats struct {
 	boolMatches   int
 
 	sawParenNegative bool
-	currencySymbol   string
+	// currency is the canonical code of the first currency symbol or code
+	// seen, currencySymbol the token as written, and currencyRows how many
+	// non-empty values carried one. mixedCurrency is set when two differ.
+	currency       string
+	currencySymbol string
+	currencyRows   int
+	mixedCurrency  bool
 
 	sampleValues []string
 	sampleSeen   map[string]struct{}

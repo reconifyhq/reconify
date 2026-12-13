@@ -151,6 +151,7 @@ var expectedTools = []struct {
 	{"check_source", []string{"source", "file"}, true},
 	{"reconcile", []string{"out"}, false},
 	{"reconcile_auto", []string{"left", "right", "out"}, false},
+	{"find_duplicates", []string{"file"}, false},
 	{"get_summary", []string{"result"}, true},
 	{"list_exceptions", []string{"result"}, true},
 	{"explain_result", []string{"result"}, true},

@@ -65,10 +65,19 @@ type TypeCandidate struct {
 // AmountFormat describes the numeric convention detected for an amount-typed
 // column.
 type AmountFormat struct {
-	Decimal               string `json:"decimal"`
-	Thousands             string `json:"thousands,omitempty"`
-	CurrencySymbol        string `json:"currency_symbol,omitempty"`
-	ParenthesizedNegative bool   `json:"parenthesized_negative"`
+	Decimal   string `json:"decimal"`
+	Thousands string `json:"thousands,omitempty"`
+	// CurrencySymbol is the first currency symbol or ISO 4217 code found in
+	// the column, as written ("$", "EUR").
+	CurrencySymbol string `json:"currency_symbol,omitempty"`
+	// Currency is the ISO 4217 code the column is in, set only when every
+	// non-empty value carries the same symbol or code ("$" gives "USD"; a
+	// symbol with no single code, such as "¥", is reported as written).
+	Currency string `json:"currency,omitempty"`
+	// MixedCurrency is true when values carry different symbols or codes.
+	// Parsing such a column fails with INPUT_MIXED_CURRENCY.
+	MixedCurrency         bool `json:"mixed_currency,omitempty"`
+	ParenthesizedNegative bool `json:"parenthesized_negative"`
 }
 
 //go:generate go run ../cmd/generate-profile-schema -output reconify.engine.profile.v1.json
