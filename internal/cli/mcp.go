@@ -16,7 +16,7 @@ func newMCPCmd() *cobra.Command {
 
 The server speaks newline-delimited JSON-RPC 2.0 on stdin/stdout and exposes the
 Engine workflow as MCP tools: capabilities, inspect_file, infer_config,
-validate_config, check_source, reconcile, reconcile_auto, get_summary,
+validate_config, check_source, reconcile, reconcile_auto, find_duplicates, get_summary,
 list_exceptions, explain_result, and verify_workspace. It works on local files
 only and needs no Reconify account.
 
