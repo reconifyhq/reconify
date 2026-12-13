@@ -581,6 +581,10 @@ func TestToolArgumentsAreForwardedExplicitly(t *testing.T) {
 			"--agent config check-source --config=c.yaml --source=left --file=l.csv --rows=0"},
 		{"validate", "validate_config", map[string]any{"config": "c.yaml"},
 			"--agent config validate --config=c.yaml"},
+		{"three-way", "three_way_match", map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv", "invoices": "inv.csv",
+			"match_on": "item", "price_tolerance_percent": 2.5, "quantity_tolerance": 1, "amount_tolerance_minor": 3, "fail_if_exceptions": true, "out": "tw.json"},
+			"--agent three-way --purchase-orders=po.csv --goods-receipts=gr.csv --invoices=inv.csv --match-on=item --price-tolerance-percent=2.5 " +
+				"--quantity-tolerance=1 --amount-tolerance-minor=3 --fail-if-exceptions --out=tw.json --format=json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -716,5 +720,90 @@ func TestFindDuplicatesToolAuto(t *testing.T) {
 	}
 	if got, _ := out.Structured["groups"].([]any); len(got) != 1 || out.Structured["source"] != "input" {
 		t.Fatalf("structured = %v", out.Structured)
+	}
+}
+
+// threeWayWorkspace writes purchase order, receipt, and invoice files with
+// one matched line, one price variance, and one invoice without a PO.
+func threeWayWorkspace(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "po.csv"), "PO Number,Line,Qty Ordered,Unit Price\nPO-1,1,10,12.50\nPO-1,2,4,25.00\n")
+	writeFile(t, filepath.Join(dir, "gr.csv"), "Receipt No,PO Number,Line,Qty Received\nGR-1,PO-1,1,10\nGR-2,PO-1,2,4\n")
+	writeFile(t, filepath.Join(dir, "inv.csv"), "Invoice Number,PO Number,Line,Qty Invoiced,Unit Price\nINV-1,PO-1,1,10,12.50\nINV-1,PO-1,2,4,26.00\nINV-2,,1,1,9.00\n")
+	return dir
+}
+
+func TestThreeWayMatchTool(t *testing.T) {
+	c := startToolClient(t, threeWayWorkspace(t))
+	files := map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv", "invoices": "inv.csv"}
+	out := c.callTool("three_way_match", files)
+	if out.IsError {
+		t.Fatalf("three_way_match failed: %+v", out)
+	}
+	assertJSONText(t, out)
+	if out.Structured["schema"] != "reconify.engine.three-way.v1" || out.Structured["match_on"] != "line" {
+		t.Fatalf("structured = %v", out.Structured)
+	}
+	summary, _ := out.Structured["summary"].(map[string]any)
+	if mustFloat(t, summary, "matched") != 1 || mustFloat(t, summary, "price_variance") != 1 || mustFloat(t, summary, "not_ordered") != 1 {
+		t.Fatalf("summary = %v", summary)
+	}
+	lines, _ := out.Structured["lines"].([]any)
+	second, _ := lines[1].(map[string]any)
+	invoices, _ := second["invoices"].([]any)
+	price, _ := invoices[0].(map[string]any)["price"].(map[string]any)
+	if second["status"] != "price_variance" || price["delta_minor"] != "100" || price["delta_percent"] != "4" {
+		t.Fatalf("second line = %v", second)
+	}
+
+	tolerant := map[string]any{"price_tolerance_percent": 5}
+	for k, v := range files {
+		tolerant[k] = v
+	}
+	out = c.callTool("three_way_match", tolerant)
+	if summary, _ := out.Structured["summary"].(map[string]any); out.IsError || mustFloat(t, summary, "matched") != 2 {
+		t.Fatalf("with tolerance: %+v", out)
+	}
+}
+
+func TestThreeWayMatchToolWritesOut(t *testing.T) {
+	dir := threeWayWorkspace(t)
+	c := startToolClient(t, dir)
+	out := c.callTool("three_way_match", map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv", "invoices": "inv.csv",
+		"out": "tw.json", "fail_if_exceptions": true})
+	if out.IsError {
+		t.Fatalf("exit code 4 must not be reported as an error: %+v", out)
+	}
+	if out.Structured["status"] != "completed" || out.Structured["exit_code"] != float64(4) || out.Structured["note"] == nil {
+		t.Fatalf("structured = %v", out.Structured)
+	}
+	if _, inline := out.Structured["lines"]; inline {
+		t.Fatal("lines must stay in the out file")
+	}
+	if mustFloat(t, out.Structured["summary"].(map[string]any), "exceptions") != 2 {
+		t.Fatalf("summary = %v", out.Structured["summary"])
+	}
+	if invoices, _ := out.Structured["invoices"].([]any); len(invoices) != 2 {
+		t.Fatalf("invoices = %v", out.Structured["invoices"])
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "tw.json")) // #nosec G304 -- test temp dir.
+	if err != nil || !strings.Contains(string(data), "reconify.engine.three-way.v1") {
+		t.Fatalf("report file: %v %s", err, data)
+	}
+}
+
+func TestThreeWayMatchToolErrors(t *testing.T) {
+	c := startToolClient(t, threeWayWorkspace(t))
+	missing := c.callTool("three_way_match", map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv"})
+	if !missing.IsError || diagnosticCode(t, missing) != "CONFIG_INVALID" {
+		t.Fatalf("missing invoices file: %+v", missing)
+	}
+	unreadable := c.callTool("three_way_match", map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv", "invoices": "nope.csv"})
+	if !unreadable.IsError || diagnosticCode(t, unreadable) != "INPUT_UNREADABLE" {
+		t.Fatalf("unreadable invoices file: %+v", unreadable)
+	}
+	if res := c.callTool("three_way_match", map[string]any{"invoices": "inv.csv", "out": "-"}); !res.IsError || diagnosticCode(t, res) != "USAGE_ERROR" {
+		t.Fatalf("stdout out must be rejected: %+v", res)
 	}
 }

@@ -46,6 +46,7 @@ const instructions = "Reconify Engine reconciles financial files locally. Typica
 	"get_summary -> list_exceptions / explain_result -> verify_workspace. " +
 	"reconcile_auto runs the whole inference-plus-reconcile path in one call when the files are unambiguous. " +
 	"find_duplicates scans one file for payments made twice, exactly by key or fuzzily by amount, date, and counterparty name. " +
+	"three_way_match checks supplier invoice lines against purchase order lines and goods receipts. " +
 	"Paths are relative to the server working directory unless a cwd argument is given."
 
 // Options configures a Server.
