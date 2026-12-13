@@ -198,6 +198,12 @@ the confidence gates and at least 100 sampled rows parse successfully per source
 A file with fewer than 100 rows that was read in full is judged on every row
 instead; when its mappings pass the gates the proposal is `ready` and carries a
 `small_sample` warning with the row counts, so you can confirm it with the user.
+A day-first date column whose days are all 12 or less reads equally as
+`01/02/2006` and `02/01/2006`. Inference picks the layout under which the
+other file's matching rows have the same dates, or under which the file's own
+rows stay in date order, and reports it as a `date_layout_tie` warning; when
+neither settles it the proposal is `needs_input` and names the column and both
+layouts.
 Each `file_pattern` is the path as given, or, with `--out`, relative to the
 output file's directory.
 Without `--out`, `needs_input` is a successful proposal. With `--out`, Reconify
