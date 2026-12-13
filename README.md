@@ -229,6 +229,8 @@ Every input row is normalized into a transaction. Amounts are stored as integer 
 
 A row whose date or amount is empty or unparseable stops the run with the `ROW_PARSE_ERROR` diagnostic, which names the source, file, row, and column. When such rows are not transactions (draft invoices, memo lines), set `parser.on_row_error: skip`, or `parser.skip_blank_amount: true` to skip only rows with a blank amount: they are left out of matching, a warning is printed, and the summary lists each one with its row, column, raw value, and reason under `inputs[].skipped_rows`.
 
+A bank reconciliation starts from the statement and book balances. Declare them per source under `parser.balance`, either as a running-balance column (`running_col: Balance`) or as the stated `opening_minor` and `closing_minor`, and the summary reports each source's opening, movement, and closing balance under `balances`. When the closing balance differs from opening plus the movement of the parsed rows, usually because rows are missing or the export was truncated, the entry has `status: diff` with the `difference_minor`, and a `balance_mismatch` warning is printed.
+
 ### Financial effects and settlement checks
 
 Sources may declare additional monetary columns under `parser.financials`. They use the same

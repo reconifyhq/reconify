@@ -24,6 +24,9 @@ const (
 	// WarningSkippedRows reports rows left out of matching because they
 	// failed to parse under parser.on_row_error: skip or skip_blank_amount.
 	WarningSkippedRows = "skipped_rows"
+	// WarningBalanceMismatch reports a source whose closing balance differs
+	// from its opening balance plus the movement of its rows.
+	WarningBalanceMismatch = "balance_mismatch"
 )
 
 // WarningObserver is an optional, best-effort observer for library warnings.
@@ -63,4 +66,15 @@ func SkippedRowsMessage(source string, total int, rows []SkippedRow) string {
 		fmt.Fprintf(&b, "; and %d more", total-named)
 	}
 	return b.String()
+}
+
+// BalanceMismatchMessage describes a source whose closing balance differs
+// from opening + movement, for the balance_mismatch warning. It returns ""
+// unless the balance has status diff.
+func BalanceMismatchMessage(b BalanceSummary) string {
+	if b.Status != BalanceDiff || b.ClosingMinor == nil || b.ComputedClosingMinor == nil || b.DifferenceMinor == nil {
+		return ""
+	}
+	return fmt.Sprintf("source %q: closing balance %d (%s) differs from opening %d + movement %d of %d rows = %d by %d minor units; rows may be missing, filtered, skipped, or the export truncated",
+		b.Source, *b.ClosingMinor, b.ClosingFrom, *b.OpeningMinor, b.MovementMinor, b.Rows, *b.ComputedClosingMinor, *b.DifferenceMinor)
 }

@@ -43,6 +43,14 @@ type InputSummarySetter interface {
 	SetInputSummaries(provider func() []InputSummary)
 }
 
+// BalanceSummarySetter is implemented by writers that can fill
+// Summary.Balances from a provider evaluated when the summary is written.
+// leftSource is the pair's left source, whose balance every per-counterpart
+// summary also carries.
+type BalanceSummarySetter interface {
+	SetBalanceSummaries(leftSource string, provider func() []BalanceSummary)
+}
+
 // IndexSelectionSetter is implemented by structured writers that can expose
 // the resource-aware backend decision in their output.
 type IndexSelectionSetter interface {

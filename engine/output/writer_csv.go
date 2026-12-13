@@ -26,7 +26,10 @@ import (
 //	financial_field, financial_actual, financial_expected, financial_diff_minor, financial_status,
 //	left_file, left_sheet, left_row, left_line,
 //	right_file, right_sheet, right_row, right_line,
-//	rows_skipped, skipped_column, skipped_value, skipped_reason
+//	rows_skipped, skipped_column, skipped_value, skipped_reason,
+//	balance_opening_minor, balance_movement_minor, balance_closing_minor,
+//	balance_computed_closing_minor, balance_difference_minor, balance_status,
+//	balance_reason
 //
 // Unused columns for a given event type are empty string. When summary.inputs
 // lists rows skipped under parser.on_row_error: skip or skip_blank_amount,
@@ -34,6 +37,9 @@ import (
 // the row's location in the left_* columns for the pair's left source and in
 // right_* for a counterpart, and skipped_column/value/reason. The summary
 // row's rows_skipped is the total across inputs whenever inputs are reported.
+// When summary.balances is reported (parser.balance), one balance event per
+// source follows them, before the summary row: source and the balance_*
+// columns. A balance that is not known is an empty cell, never 0.
 // CSVWriter does not implement RunInfoSetter — audit users should use json formats.
 // ---------------------------------------------------------------------------
 
@@ -51,6 +57,9 @@ var csvHeader = []string{
 	"left_file", "left_sheet", "left_row", "left_line",
 	"right_file", "right_sheet", "right_row", "right_line",
 	"rows_skipped", "skipped_column", "skipped_value", "skipped_reason",
+	"balance_opening_minor", "balance_movement_minor", "balance_closing_minor",
+	"balance_computed_closing_minor", "balance_difference_minor", "balance_status",
+	"balance_reason",
 }
 
 // Column offsets of the appended location and skipped-row columns.
@@ -58,7 +67,17 @@ const (
 	csvLeftLocation  = 39
 	csvRightLocation = 43
 	csvRowsSkipped   = 47
+	csvBalance       = 51
 )
+
+// fmtOptionalI64 formats a balance that may be unknown: nil is an empty
+// cell, so an unknown balance is never read as zero.
+func fmtOptionalI64(v *int64) string {
+	if v == nil {
+		return ""
+	}
+	return fmtI64(*v)
+}
 
 // txLocation fills the file, sheet, row, and line columns starting at col.
 func txLocation(row []string, col int, loc Location) {
@@ -218,6 +237,20 @@ func (c *csvWriter) WriteSummary(s Summary) error {
 			if err := c.w.Write(row); err != nil {
 				return err
 			}
+		}
+	}
+	for _, balance := range s.Balances {
+		row := emptyRow("balance")
+		row[15] = balance.Source
+		row[csvBalance] = fmtOptionalI64(balance.OpeningMinor)
+		row[csvBalance+1] = fmtI64(balance.MovementMinor)
+		row[csvBalance+2] = fmtOptionalI64(balance.ClosingMinor)
+		row[csvBalance+3] = fmtOptionalI64(balance.ComputedClosingMinor)
+		row[csvBalance+4] = fmtOptionalI64(balance.DifferenceMinor)
+		row[csvBalance+5] = balance.Status
+		row[csvBalance+6] = balance.Reason
+		if err := c.w.Write(row); err != nil {
+			return err
 		}
 	}
 	row := emptyRow("summary")

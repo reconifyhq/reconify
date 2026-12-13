@@ -39,6 +39,7 @@ Legacy `.xls` files are not supported.
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `on_row_error` | no | `fail` (default) or `skip`. See [Rows that fail to parse](#rows-that-fail-to-parse). |
 | `skip_blank_amount` | no | `true` skips only rows with a blank amount. See [Rows that fail to parse](#rows-that-fail-to-parse). |
+| `balance` | no | Statement balances: `running_col`, `opening_minor`, `closing_minor`. See [Statement balances](#statement-balances). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
 
 ## Delimiters
@@ -192,6 +193,40 @@ Skipped rows are left out of matching and never hidden. When any source in a run
 `rows_kept` counts only the rows that entered matching (`rows_read - rows_filtered - rows_skipped`). `skipped_rows` lists the first 100; `rows_skipped` is always the full count. `reconcile` and `parse` also print a `skipped_rows` warning on stderr, the table summary adds `skipped=invoices:1/3`, and `reconify explain` reports a `skipped_rows` finding. With `--format csv`, each listed row is a `skipped_row` event before the `summary` row, with its `source`, its location in the `left_*` columns (left source) or `right_*` columns (counterpart), and `skipped_column`, `skipped_value`, and `skipped_reason`; the summary row's `rows_skipped` is the total. `config check-source` reports bad sampled rows as warnings, but still fails when no sampled row parses, because that points to a wrong column or `date_layout`.
 
 `skip` covers only rows whose own cells do not parse. A column that mixes currencies (`INPUT_MIXED_CURRENCY`), malformed CSV, and input limit breaches still fail. Transaction IDs and locations keep the physical row in every backend, including partitioned runs.
+
+## Statement balances
+
+A bank reconciliation starts from the balance per bank statement and the balance per books. Declare a source's balances under `balance`, and the result summary reports its opening, movement, and closing balance and checks that they agree:
+
+```yaml
+balance:
+  running_col: Balance      # the balance after each row
+```
+
+```yaml
+balance:
+  opening_minor: 100000     # stated for the period, in minor units
+  closing_minor: 126950
+```
+
+Set at least one field. `running_col` is parsed like the amount (`decimal`, `thousands`, `multiplier`, currency symbol); a blank cell means the row has no balance, as when a bank prints it once per day, and a cell that does not parse is a `ROW_PARSE_ERROR`. The opening balance is derived from the oldest row with a balance, and the closing balance is the newest one. Rows may be listed oldest or newest first: the order is read from how the balances chain, then from the first and last dates. Explicit `opening_minor` and `closing_minor` win over the running balance.
+
+A running balance alone checks only the rows between the first and last row that carry a balance: rows missing in between show as a `diff`, but an export cut short at either end still agrees with itself, because the derived opening or closing balance moves with it. To catch truncation, also set `opening_minor` and `closing_minor` from the statement header.
+
+The summary gains `balances`, one entry per source with `parser.balance`, the left source first:
+
+```json
+{"source": "bank", "rows": 2, "opening_minor": 100000, "opening_from": "running_balance",
+ "movement_minor": 30000, "closing_minor": 126950, "closing_from": "running_balance",
+ "computed_closing_minor": 130000, "difference_minor": -3050, "status": "diff",
+ "running_order": "oldest_first"}
+```
+
+`movement_minor` is the sum of the signed amounts of the rows that entered matching; rows excluded by a `filter` or skipped under `on_row_error` are not in it. `computed_closing_minor` is opening + movement, and `difference_minor` is closing - computed. `status` is `match`, `diff`, or `unchecked`, with a `reason` (`opening_unknown`, `closing_unknown`, or `mixed_currencies` when rows carry more than one currency). A balance that is not known is left out of the entry, never reported as zero. All amounts are integer minor units.
+
+A `diff` usually means rows are missing, filtered, or skipped, or the export was truncated. A source with a `filter` or `on_row_error: skip` therefore reports a `diff` whenever rows were left out; compare it with `summary.inputs`. `reconcile` prints a `balance_mismatch` warning on stderr, the table summary adds `balances=bank:diff(-3050)`, and `reconify explain` reports a `balance_mismatch` finding. With `--format csv`, each entry is a `balance` event before the `summary` row, with its `source` and the `balance_opening_minor`, `balance_movement_minor`, `balance_closing_minor`, `balance_computed_closing_minor`, `balance_difference_minor`, `balance_status`, and `balance_reason` columns; an unknown balance is an empty cell. Balances are the same in every backend, including partitioned runs.
+
+A balance `diff` does not change the exit code: `--fail-if-exceptions` and `--fail-if-unmatched` ignore it. To gate a job on it, check that every `summary.balances[].status` is `match`.
 
 ## Split debit and credit columns
 

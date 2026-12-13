@@ -97,6 +97,30 @@ type ParserCfg struct {
 	// memo lines, while every other row error still follows OnRowError.
 	// Skipped rows are reported like on_row_error: skip.
 	SkipBlankAmount bool `yaml:"skip_blank_amount,omitempty"`
+	// Balance optionally declares the statement balances of the source's
+	// input: a running-balance column, explicit opening and closing
+	// balances, or both. When set, the summary reports opening, movement,
+	// and closing balance for the source and cross-checks them.
+	Balance *BalanceCfg `yaml:"balance,omitempty"`
+}
+
+// BalanceCfg declares the statement balances of one source's input. At least
+// one field is set. Explicit balances take precedence over those derived from
+// RunningCol.
+type BalanceCfg struct {
+	// RunningCol names a column holding the account balance after each row,
+	// as on most bank statements. It is parsed like the amount (decimal,
+	// thousands, multiplier, currency symbol); a blank cell has no balance.
+	// The opening balance is derived from the oldest row with a balance and
+	// the closing balance is the newest one; rows may be listed oldest or
+	// newest first. On its own it checks only the rows between the first and
+	// last balance: an export cut short at either end still agrees with
+	// itself, which OpeningMinor and ClosingMinor catch.
+	RunningCol string `yaml:"running_col,omitempty"`
+	// OpeningMinor and ClosingMinor are the balances stated for the period,
+	// in minor units, for example from a statement header.
+	OpeningMinor *int64 `yaml:"opening_minor,omitempty"`
+	ClosingMinor *int64 `yaml:"closing_minor,omitempty"`
 }
 
 // RowErrorPolicy is the parser.on_row_error setting.
@@ -686,6 +710,14 @@ func validateSource(name string, source Source) []error {
 
 	errs = append(errs, validateAmountColumns(name, parser)...)
 	errs = append(errs, validateRowFilter(name, parser.Filter)...)
+	if b := parser.Balance; b != nil {
+		if b.RunningCol != "" && strings.TrimSpace(b.RunningCol) == "" {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.balance.running_col: must not be blank", name))
+		}
+		if b.RunningCol == "" && b.OpeningMinor == nil && b.ClosingMinor == nil {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.balance: set running_col, opening_minor, or closing_minor", name))
+		}
+	}
 	switch parser.OnRowError {
 	case "", RowErrorFail, RowErrorSkip:
 	default:

@@ -87,6 +87,7 @@ func parseDelimitedEach(
 		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
 	}
 	skips := newRowSkips(cfg, normalizer.locationFile)
+	balance := newBalanceTally(cfg)
 	rowNum, kept := 0, 0
 	for {
 		if ctx.Err() != nil {
@@ -119,11 +120,14 @@ func parseDelimitedEach(
 		if line := in.Line(); line != tx.Location.Row {
 			tx.Location.Line = line
 		}
+		if err := balance.add(tx, normalizer); err != nil {
+			return err
+		}
 		if err := fn(tx, rowNum); err != nil {
 			return err
 		}
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
 
 	return nil
 }

@@ -45,6 +45,7 @@ func parseJSONEach(
 	normalizer.locationFile = LocationFile(ctx, filePath)
 	filter := NewRowFilter(cfg.Filter)
 	skips := newRowSkips(cfg, normalizer.locationFile)
+	balance := newBalanceTally(cfg)
 	rowNum, kept := 0, 0
 	// decodeRow decodes the next object and applies the exact limit checks.
 	decodeRow := func() (map[string]string, error) {
@@ -99,6 +100,9 @@ func parseJSONEach(
 				}
 				continue
 			}
+			if err := balance.add(tx, normalizer); err != nil {
+				return err
+			}
 			if err := fn(tx, rowNum); err != nil {
 				return err
 			}
@@ -118,7 +122,7 @@ func parseJSONEach(
 			}
 			return fmt.Errorf("%s: trailing JSON after array", filePath)
 		}
-		recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
+		recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
 		return nil
 	}
 
@@ -145,11 +149,14 @@ func parseJSONEach(
 			}
 			continue
 		}
+		if err := balance.add(tx, normalizer); err != nil {
+			return err
+		}
 		if err := fn(tx, rowNum); err != nil {
 			return err
 		}
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
 
 	return nil
 }

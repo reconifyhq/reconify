@@ -57,6 +57,8 @@ explicitly in CI so a missing artifact fails instead of being skipped.
 When financial checks are configured, retain `financial_effect_diff` and `settlement_diff` events in
 the failure artifact. `financial_unchecked` is informational and does not fail the job by itself;
 `--fail-if-exceptions` fails for financial and settlement differences as well as ordinary exceptions.
+It does not fail for a statement balance difference: when sources configure `parser.balance`, fail
+the job yourself if any `summary.balances[].status` is `diff`, and retain the result.
 
 ## 4. Retain evidence on failure
 

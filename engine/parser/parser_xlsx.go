@@ -60,6 +60,7 @@ func parseXLSXEach(
 		return fmt.Errorf("%s: sheet %q: source %q: %w", filePath, sheet, sourceName, err)
 	}
 	skips := newRowSkips(cfg, normalizer.locationFile)
+	balance := newBalanceTally(cfg)
 	rowNum, kept := 0, 0
 	for rows.Next() {
 		if ctx.Err() != nil {
@@ -88,6 +89,9 @@ func parseXLSXEach(
 			continue
 		}
 		tx.Location.Sheet = sheet
+		if err := balance.add(tx, normalizer); err != nil {
+			return err
+		}
 		if err := fn(tx, rowNum); err != nil {
 			return err
 		}
@@ -95,7 +99,7 @@ func parseXLSXEach(
 	if err := rows.Error(); err != nil {
 		return fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
 
 	return nil
 }

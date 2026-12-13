@@ -1007,3 +1007,46 @@ func TestRowFilterYAMLAcceptsUnquotedNumbers(t *testing.T) {
 		t.Fatalf("decoded filter = %+v", parser.Filter)
 	}
 }
+
+func TestParserBalanceConfigRoundTripsAndValidates(t *testing.T) {
+	var src Source
+	if err := yaml.Unmarshal([]byte(`file_pattern: bank.csv
+parser:
+  balance:
+    running_col: Balance
+    opening_minor: -2500
+    closing_minor: 0
+`), &src); err != nil {
+		t.Fatal(err)
+	}
+	b := src.Parser.Balance
+	if b == nil || b.RunningCol != "Balance" || b.OpeningMinor == nil || *b.OpeningMinor != -2500 || b.ClosingMinor == nil || *b.ClosingMinor != 0 {
+		t.Fatalf("balance = %+v, want running_col and both balances, a zero closing kept as set", b)
+	}
+
+	cases := map[string]struct {
+		balance *BalanceCfg
+		want    string
+	}{
+		"running column only": {balance: &BalanceCfg{RunningCol: "Balance"}},
+		"closing only":        {balance: &BalanceCfg{ClosingMinor: new(int64(0))}},
+		"empty block":         {balance: &BalanceCfg{}, want: "sources.left.parser.balance: set running_col, opening_minor, or closing_minor"},
+		"blank column":        {balance: &BalanceCfg{RunningCol: "  "}, want: "sources.left.parser.balance.running_col: must not be blank"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg := baseValidConfig()
+			left := cfg.Sources["left"]
+			left.Parser.Balance = tc.balance
+			cfg.Sources["left"] = left
+			var messages []string
+			for _, err := range cfg.Validate() {
+				messages = append(messages, err.Error())
+			}
+			joined := strings.Join(messages, "\n")
+			if tc.want == "" && joined != "" || tc.want != "" && !strings.Contains(joined, tc.want) {
+				t.Fatalf("validation errors = %q, want %q", joined, tc.want)
+			}
+		})
+	}
+}

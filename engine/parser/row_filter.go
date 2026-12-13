@@ -148,6 +148,9 @@ type InputCount struct {
 	// Skipped lists the first domain.MaxSkippedRowsListed of them.
 	RowsSkipped int
 	Skipped     []domain.SkippedRow
+	// Balance is the statement balance tallied over the kept rows; nil
+	// unless the source configures parser.balance.
+	Balance *BalanceCount
 }
 
 type inputStatsKey struct{}
@@ -155,6 +158,12 @@ type inputStatsKey struct{}
 // WithInputStats returns a context whose parses record into stats.
 func WithInputStats(ctx context.Context, stats *InputStats) context.Context {
 	return context.WithValue(ctx, inputStatsKey{}, stats)
+}
+
+// InputStatsFrom returns the collector ctx carries, if any.
+func InputStatsFrom(ctx context.Context) (*InputStats, bool) {
+	stats, ok := ctx.Value(inputStatsKey{}).(*InputStats)
+	return stats, ok && stats != nil
 }
 
 // NewInputStats returns an empty collector.
@@ -175,14 +184,15 @@ func RecordInputStats(ctx context.Context, source, path string, count InputCount
 }
 
 // recordRead stores the counts of one parse loop: read data rows, rows the
-// filter kept, and the rows skips left out.
-func recordRead(ctx context.Context, source, path string, read, passed int, skips *rowSkips) {
+// filter kept, the rows skips left out, and the balance tallied.
+func recordRead(ctx context.Context, source, path string, read, passed int, skips *rowSkips, balance *balanceTally) {
 	RecordInputStats(ctx, source, path, InputCount{
 		RowsRead:     read,
 		RowsKept:     passed - skips.count,
 		RowsFiltered: read - passed,
 		RowsSkipped:  skips.count,
 		Skipped:      skips.rows,
+		Balance:      balance.result(),
 	})
 }
 

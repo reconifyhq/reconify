@@ -55,6 +55,12 @@ func buildExplanation(result domain.Result, topN int) (schemas.Explanation, erro
 	if skipped := skippedRowCount(result.Summary); skipped != 0 {
 		findings = append(findings, schemas.Finding{Category: "skipped_rows", Count: skipped})
 	}
+	// A source whose closing balance disagrees with opening + movement often
+	// lost rows before matching ever saw them; the figures are in
+	// summary.balances.
+	if mismatched := balanceMismatchCount(result.Summary); mismatched != 0 {
+		findings = append(findings, schemas.Finding{Category: "balance_mismatch", Count: mismatched})
+	}
 	total := exceptionCount(result, exceptions)
 	if topN > len(exceptions) {
 		topN = len(exceptions)
@@ -85,6 +91,17 @@ func skippedRowCount(summary domain.Summary) int {
 	total := 0
 	for _, input := range summary.Inputs {
 		total += input.RowsSkipped
+	}
+	return total
+}
+
+// balanceMismatchCount counts the sources whose balance check failed.
+func balanceMismatchCount(summary domain.Summary) int {
+	total := 0
+	for _, balance := range summary.Balances {
+		if balance.Status == domain.BalanceDiff {
+			total++
+		}
 	}
 	return total
 }
