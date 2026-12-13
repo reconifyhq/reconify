@@ -1,0 +1,269 @@
+{
+  "$id": "urn:reconify:engine:duplicates:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reconify Engine duplicates v1",
+  "description": "Versioned report emitted by reconify duplicates: groups of rows in one source that look like the same payment.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string",
+          "const": "reconify.engine.duplicates.v1"
+        },
+        "source": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "exact": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            },
+            "fuzzy": {
+              "type": "object",
+              "properties": {
+                "name_column": {
+                  "type": "string"
+                },
+                "amount_tolerance_minor": {
+                  "type": "integer"
+                },
+                "date_window_days": {
+                  "type": "integer"
+                },
+                "name_threshold": {
+                  "type": "number"
+                },
+                "max_candidates": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name_column",
+                "amount_tolerance_minor",
+                "date_window_days",
+                "name_threshold",
+                "max_candidates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "rows_scanned": {
+              "type": "integer"
+            },
+            "groups": {
+              "type": "integer"
+            },
+            "exact_groups": {
+              "type": "integer"
+            },
+            "fuzzy_groups": {
+              "type": "integer"
+            },
+            "duplicate_rows": {
+              "type": "integer"
+            },
+            "duplicate_amount_minor": {
+              "type": "integer"
+            },
+            "candidate_limit_hits": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "rows_scanned",
+            "groups",
+            "exact_groups",
+            "fuzzy_groups",
+            "duplicate_rows",
+            "duplicate_amount_minor",
+            "candidate_limit_hits"
+          ],
+          "additionalProperties": false
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "exact_key",
+                  "fuzzy"
+                ]
+              },
+              "score": {
+                "type": "number"
+              },
+              "key": {
+                "type": "string"
+              },
+              "amount_delta_minor": {
+                "type": "integer"
+              },
+              "date_delta_days": {
+                "type": "integer"
+              },
+              "transactions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "raw": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "group_key": {
+                      "type": "string"
+                    },
+                    "financials": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "financial_checks": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "actual": {
+                            "type": "integer"
+                          },
+                          "expected": {
+                            "type": "integer"
+                          },
+                          "diff_minor": {
+                            "type": "integer"
+                          },
+                          "tolerance_minor": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "actual",
+                          "expected",
+                          "diff_minor",
+                          "tolerance_minor",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string"
+                        },
+                        "sheet": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer"
+                        },
+                        "line": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "row"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "date",
+                    "amount",
+                    "currency",
+                    "reference",
+                    "name",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "rule",
+              "score",
+              "amount_delta_minor",
+              "date_delta_days",
+              "transactions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "source",
+        "file",
+        "rules",
+        "summary",
+        "groups"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+date,amount,reference,payee
+2024-03-01,-1250.00,INV-3001,Acme Supplies Ltd
+2024-03-02,1250.00,INV-3002,Acme Supplies Ltd
+2024-03-03,-700.00,INV-3003,Globex Corporation
+2024-03-04,-700.50,INV-3004,Globex Corporation
+2024-03-05,-410.00,INV-3005,Initech Software
+2024-03-25,-410.00,INV-3006,Initech Software
+2024-03-06,-95.00,INV-3007,Northwind Traders
+2024-03-07,-95.00,INV-3008,Blue Bottle Coffee
