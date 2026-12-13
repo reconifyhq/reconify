@@ -20,13 +20,24 @@ type CSVInput struct {
 	guard  *csvGuard
 }
 
-// OpenCSV opens filePath for record-by-record reading. sourceName may be empty
-// when the file is read without a source mapping. MaxInputBytes is checked
-// before the file is opened; row, column, cell, and record limits are enforced
-// while bytes are read, before encoding/csv buffers an oversized record.
+// OpenCSV opens a comma-separated filePath for record-by-record reading.
+// sourceName may be empty when the file is read without a source mapping.
+// MaxInputBytes is checked before the file is opened; row, column, cell, and
+// record limits are enforced while bytes are read, before encoding/csv
+// buffers an oversized record.
 //
 // TrimLeadingSpace defaults to true, matching the parser.
 func OpenCSV(ctx context.Context, sourceName, filePath string) (*CSVInput, error) {
+	return OpenDelimited(ctx, sourceName, filePath, ',')
+}
+
+// OpenDelimited is OpenCSV for a file separated by delim, one of ',', ';',
+// '\t', or '|'. TrimLeadingSpace defaults to true except for tab, where
+// encoding/csv would treat empty fields as leading space and drop them.
+func OpenDelimited(ctx context.Context, sourceName, filePath string, delim rune) (*CSVInput, error) {
+	if !supportedDelimiter(delim) {
+		return nil, fmt.Errorf("unsupported delimiter %q", string(delim))
+	}
 	limits := LimitsFromContext(ctx)
 	if err := checkInputSize(limits, sourceName, filePath); err != nil {
 		return nil, err
@@ -35,21 +46,37 @@ func OpenCSV(ctx context.Context, sourceName, filePath string) (*CSVInput, error
 	if err != nil {
 		return nil, fmt.Errorf("open %q: %w", filePath, err)
 	}
+	trim := trimLeadingSpace(delim)
 	in := &CSVInput{file: f}
 	var src io.Reader = f
 	if limits.streaming() {
-		in.guard = &csvGuard{r: f, limits: limits, source: sourceName, file: filePath}
+		in.guard = &csvGuard{r: f, limits: limits, source: sourceName, file: filePath, delim: byte(delim), trim: trim} // #nosec G115 -- supportedDelimiter admits only ASCII delimiters.
 		src = in.guard
 	}
 	// encoding/csv uses a *bufio.Reader of at least 4 KiB as-is, so the guard
 	// sees each byte once, as the buffer is filled.
 	in.reader = csv.NewReader(bufio.NewReaderSize(src, 1<<20))
-	in.reader.TrimLeadingSpace = true
+	in.reader.Comma = delim
+	in.reader.TrimLeadingSpace = trim
 	return in, nil
 }
 
+func supportedDelimiter(delim rune) bool {
+	for _, candidate := range delimiterCandidates {
+		if delim == candidate {
+			return true
+		}
+	}
+	return false
+}
+
 // SetTrimLeadingSpace overrides the reader's TrimLeadingSpace setting.
-func (in *CSVInput) SetTrimLeadingSpace(trim bool) { in.reader.TrimLeadingSpace = trim }
+func (in *CSVInput) SetTrimLeadingSpace(trim bool) {
+	in.reader.TrimLeadingSpace = trim
+	if in.guard != nil {
+		in.guard.trim = trim
+	}
+}
 
 // Read returns the next record. The first call returns the header. A limit
 // breach is returned as *LimitError even when encoding/csv would otherwise
@@ -94,13 +121,16 @@ const (
 // csvGuard tracks RFC 4180 record structure on the raw byte stream so a limit
 // breach stops reading before encoding/csv accumulates the offending record
 // in memory. It counts decoded field bytes (an escaped "" counts once), fields
-// per record, raw record bytes, and records. Leading spaces before a field are
-// not counted because the parser trims them.
+// per record, raw record bytes, and records. Fields are separated by delim.
+// When trim is set, leading spaces before a field are not counted because the
+// reader trims them.
 type csvGuard struct {
 	r      io.Reader
 	limits InputLimits
 	source string
 	file   string
+	delim  byte
+	trim   bool
 
 	inRecord bool
 	state    int
@@ -119,7 +149,7 @@ func (g *csvGuard) Read(p []byte) (int, error) {
 	for i := 0; i < n; i++ {
 		// Fast path: an ordinary byte inside an unquoted field that stays
 		// within both byte limits. Everything else goes through step.
-		if b := p[i]; g.inRecord && g.state == csvUnquoted && b != ',' && b != '\n' && b != '\r' &&
+		if b := p[i]; g.inRecord && g.state == csvUnquoted && b != g.delim && b != '\n' && b != '\r' &&
 			(g.limits.MaxRowBytes == 0 || g.rowBytes < g.limits.MaxRowBytes) &&
 			(g.limits.MaxCellBytes == 0 || g.cell < g.limits.MaxCellBytes) {
 			g.rowBytes++
@@ -164,21 +194,22 @@ func (g *csvGuard) step(b byte) error {
 
 	switch g.state {
 	case csvFieldStart:
-		switch b {
-		case '"':
+		// The delimiter is tested before whitespace: it may be a tab.
+		switch {
+		case b == '"':
 			g.state = csvQuoted
-		case ',':
+		case b == g.delim:
 			return g.nextField()
-		case '\n':
+		case b == '\n':
 			g.inRecord = false
-		case ' ', '\t', '\r':
+		case b == '\r', g.trim && (b == ' ' || b == '\t'):
 		default:
 			g.state = csvUnquoted
 			return g.addCellByte()
 		}
 	case csvUnquoted:
 		switch b {
-		case ',':
+		case g.delim:
 			return g.nextField()
 		case '\n':
 			g.inRecord = false
@@ -197,7 +228,7 @@ func (g *csvGuard) step(b byte) error {
 		case '"':
 			g.state = csvQuoted
 			return g.addCellByte()
-		case ',':
+		case g.delim:
 			return g.nextField()
 		case '\n':
 			g.inRecord = false

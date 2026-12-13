@@ -25,3 +25,18 @@ func TestValidateCollectsSampleFailures(t *testing.T) {
 		t.Fatal("expected truncated scan")
 	}
 }
+
+func TestValidateReadsConfiguredDelimiter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "input.csv")
+	if err := os.WriteFile(path, []byte("date;amount\n2024-01-01;4 150,00\n2024-01-02;-3,20\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParserCfg{Type: "csv", Delimiter: ";", DateCol: "date", DateLayout: "2006-01-02", AmountCol: "amount", Decimal: ",", Thousands: " ", Multiplier: 100}
+	got, err := Validate(context.Background(), path, cfg, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RowsScanned != 2 || got.SuccessfulRows != 2 || len(got.Errors) != 0 {
+		t.Fatalf("unexpected result: %+v", got)
+	}
+}

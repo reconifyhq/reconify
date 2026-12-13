@@ -33,6 +33,11 @@ func GenerateProfileSchema() (*jsonschema.Schema, error) {
 	} else {
 		return nil, fmt.Errorf("reflected Profile schema has no schema property")
 	}
+	if property := profileDef.Properties["delimiter"]; property != nil {
+		property.Enum = []any{";", "\t", "|"}
+	} else {
+		return nil, fmt.Errorf("reflected Profile schema has no delimiter property")
+	}
 	if property := profileDef.Properties["columns"]; property != nil {
 		property.Types = nil
 		property.Type = "array"

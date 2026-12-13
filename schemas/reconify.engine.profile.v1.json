@@ -17,6 +17,15 @@
         "format": {
           "type": "string"
         },
+        "delimiter": {
+          "type": "string",
+          "description": "Field separator of a csv-format file (; or a tab or |). Omitted when the file is comma-separated.",
+          "enum": [
+            ";",
+            "\t",
+            "|"
+          ]
+        },
         "scan": {
           "type": "object",
           "properties": {

@@ -11,6 +11,7 @@ import (
 	"charm.land/huh/v2"
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -38,6 +39,9 @@ type configInitSourceAnswers struct {
 	Name       string
 	FilePath   string
 	ParserType string
+	// Delimiter is the detected separator of a delimited file, kept only
+	// when its extension does not already imply it.
+	Delimiter string
 
 	DateCol     string
 	DateLayout  string
@@ -171,11 +175,11 @@ func promptConfigInit(cmd *cobra.Command, defaultOutPath string) (configInitAnsw
 		return answers, false, fmt.Errorf("left and right source names must be different")
 	}
 
-	leftHeaders, err := readInitHeaders(cmd, answers.Left.FilePath)
+	leftHeaders, err := readInitHeaders(cmd, &answers.Left)
 	if err != nil {
 		return answers, false, fmt.Errorf("read left source headers: %w", err)
 	}
-	rightHeaders, err := readInitHeaders(cmd, answers.Right.FilePath)
+	rightHeaders, err := readInitHeaders(cmd, &answers.Right)
 	if err != nil {
 		return answers, false, fmt.Errorf("read right source headers: %w", err)
 	}
@@ -336,8 +340,23 @@ func promptConfigInitSource(cmd *cobra.Command, headers []string, source *config
 	return nil
 }
 
-func readInitHeaders(cmd *cobra.Command, filePath string) ([]string, error) {
+// readInitHeaders reads the source's headers. For a delimited file it first
+// detects the separator and records it on the source when the extension does
+// not already imply it.
+func readInitHeaders(cmd *cobra.Command, source *configInitSourceAnswers) ([]string, error) {
+	filePath := source.FilePath
 	parserCfg := config.ParserCfg{Type: parserTypeForInit(filePath)}
+	if typ, err := parser.ResolveParserType(filePath, parserCfg); err == nil && typ == "csv" {
+		delim, err := parser.DetectDelimiter(filePath)
+		if err != nil {
+			return nil, err
+		}
+		parserCfg.Delimiter = string(delim)
+		source.Delimiter = ""
+		if def, ok := parser.DefaultDelimiter(filePath); !ok || def != delim {
+			source.Delimiter = string(delim)
+		}
+	}
 	headers, err := engine.ReadInputHeaders(cmd.Context(), filePath, parserCfg)
 	if err != nil {
 		return nil, err
@@ -423,6 +442,7 @@ func normalizeInitSourceAnswers(source configInitSourceAnswers) configInitSource
 	if !usesDelimitedSeparators(source.ParserType) {
 		source.Decimal = ""
 		source.Thousands = ""
+		source.Delimiter = ""
 	}
 	source.CurrencyCol = emptyOptionalHeader(source.CurrencyCol)
 	source.NameCol = emptyOptionalHeader(source.NameCol)
@@ -435,6 +455,7 @@ func sourceConfigFromInitAnswers(source configInitSourceAnswers, timezone string
 		FilePattern: source.FilePath,
 		Parser: config.ParserCfg{
 			Type:        source.ParserType,
+			Delimiter:   source.Delimiter,
 			DateCol:     source.DateCol,
 			DateLayout:  source.DateLayout,
 			TZ:          timezone,
@@ -487,7 +508,7 @@ func ensureCanWriteConfigInit(outPath string, force bool) error {
 
 func parserTypeForInit(filePath string) string {
 	switch strings.ToLower(filepath.Ext(filePath)) {
-	case ".csv":
+	case ".csv", ".tsv", ".txt":
 		return "csv"
 	case ".json", ".ndjson":
 		return "json"

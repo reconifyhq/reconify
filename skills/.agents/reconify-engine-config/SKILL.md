@@ -37,6 +37,11 @@ what you changed.
 Apply these rules together with the schema:
 
 - Resolve `file_pattern` relative to the config file.
+- Read the field separator from the profile. A profile with `delimiter` (`;`, a tab, or `|`) needs
+  `parser.delimiter` set to that value; write a tab as `"\t"` and a pipe as `"|"`. A `.tsv` source
+  defaults to tab and a `.csv` source to comma, so a semicolon `.csv` without `delimiter` fails.
+  `parser.delimiters` in `capabilities` lists the accepted values. Never rewrite or rename the file
+  to change its separator.
 - Use Go date layouts such as `2006-01-02`.
 - Set `multiplier` from the input unit. Engine amounts and `amount_tolerance_minor` are integers in
   the resulting minor unit.

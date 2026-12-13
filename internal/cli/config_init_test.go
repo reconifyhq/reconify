@@ -33,6 +33,40 @@ func TestBuildConfigFromInitAnswersValidates(t *testing.T) {
 	}
 }
 
+// TestReadInitHeadersDetectsDelimiter checks that config init reads the
+// headers of semicolon, tab, and pipe files and keeps the separator only when
+// the extension does not already imply it.
+func TestReadInitHeadersDetectsDelimiter(t *testing.T) {
+	dir := t.TempDir()
+	for name, tc := range map[string]struct {
+		content, want string
+	}{
+		"bank.csv":   {"Date;Montant;Réf\n2024-01-01;1,00;A\n", ";"},
+		"bank.tsv":   {"Date\tMontant\tRéf\n2024-01-01\t1,00\tA\n", ""},
+		"bank.txt":   {"Date|Montant|Réf\n2024-01-01|1,00|A\n", "|"},
+		"comma.csv":  {"Date,Montant,Réf\n2024-01-01,1.00,A\n", ""},
+		"commas.tsv": {"Date,Montant,Réf\n2024-01-01,1.00,A\n", ","},
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(tc.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := &cobra.Command{}
+		cmd.SetContext(t.Context())
+		source := configInitSourceAnswers{FilePath: path}
+		headers, err := readInitHeaders(cmd, &source)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if strings.Join(headers, "|") != "Date|Montant|Réf" || source.Delimiter != tc.want {
+			t.Fatalf("%s: headers %q, delimiter %q; want three headers and delimiter %q", name, headers, source.Delimiter, tc.want)
+		}
+		if parser := sourceConfigFromInitAnswers(normalizeInitSourceAnswers(source), "UTC").Parser; parser.Delimiter != tc.want || parser.Type != "csv" {
+			t.Fatalf("%s: parser type %q delimiter %q", name, parser.Type, parser.Delimiter)
+		}
+	}
+}
+
 func TestBuildConfigFromInitAnswersClearsDelimitedSeparatorsForNonCSV(t *testing.T) {
 	answers := validConfigInitAnswers("bank.json")
 	answers.Left.Decimal = "."

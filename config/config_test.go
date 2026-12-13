@@ -388,6 +388,69 @@ func TestConfigValidate_ParserTypeInvalid(t *testing.T) {
 	}
 }
 
+func TestConfigValidate_Delimiter(t *testing.T) {
+	for _, delimiter := range []string{"", ",", ";", "\t", `\t`, "|"} {
+		cfg := baseValidConfig()
+		left := cfg.Sources["left"]
+		left.Parser.Delimiter = delimiter
+		left.Parser.Decimal = "," // a decimal equal to the delimiter is valid: cells are quoted
+		cfg.Sources["left"] = left
+		if errs := cfg.Validate(); len(errs) > 0 {
+			t.Fatalf("delimiter %q: unexpected errors: %v", delimiter, errs)
+		}
+	}
+	for _, delimiter := range []string{":", ";;", " ", "tab", "\\"} {
+		cfg := baseValidConfig()
+		left := cfg.Sources["left"]
+		left.Parser.Delimiter = delimiter
+		cfg.Sources["left"] = left
+		errs := cfg.Validate()
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), "sources.left.parser.delimiter") {
+			t.Fatalf("delimiter %q: errors = %v, want one parser.delimiter error", delimiter, errs)
+		}
+	}
+}
+
+func TestParserDelimiter_YAMLRoundTrip(t *testing.T) {
+	raw := "type: csv\ndelimiter: ;\n"
+	for value, want := range map[string]rune{
+		`delimiter: ;`:    ';',
+		`delimiter: "\t"`: '\t',
+		`delimiter: '\t'`: '\t', // YAML keeps the escape verbatim in single quotes
+		`delimiter: \t`:   '\t',
+		`delimiter: "|"`:  '|',
+		`delimiter: ","`:  ',',
+	} {
+		var parser ParserCfg
+		if err := yaml.Unmarshal([]byte("type: csv\n"+value+"\n"), &parser); err != nil {
+			t.Fatalf("%s: %v", value, err)
+		}
+		if got, ok := ParseDelimiter(parser.Delimiter); !ok || got != want {
+			t.Fatalf("%s: ParseDelimiter(%q) = %q, %v; want %q", value, parser.Delimiter, got, ok, want)
+		}
+		out, err := yaml.Marshal(parser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var again ParserCfg
+		if err := yaml.Unmarshal(out, &again); err != nil || again.Delimiter != parser.Delimiter {
+			t.Fatalf("%s: re-marshaled as %q, delimiter %q (%v)", value, out, again.Delimiter, err)
+		}
+	}
+	var comma ParserCfg
+	if err := yaml.Unmarshal([]byte(raw), &comma); err != nil {
+		t.Fatal(err)
+	}
+	comma.Delimiter = ""
+	out, err := yaml.Marshal(comma)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "delimiter") {
+		t.Fatalf("an unset delimiter is marshaled: %s", out)
+	}
+}
+
 func TestConfigValidate_PassesOmitted_PreservesLegacyBehavior(t *testing.T) {
 	cfg := baseValidConfig()
 	p := cfg.Pairs["p"]

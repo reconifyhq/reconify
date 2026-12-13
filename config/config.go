@@ -32,7 +32,13 @@ type Source struct {
 
 // ParserCfg defines source parsing configuration for CSV, JSON, and XLSX files.
 type ParserCfg struct {
-	Type       string `yaml:"type"`
+	Type string `yaml:"type"`
+	// Delimiter is the field separator of a delimited (CSV-family) source:
+	// ",", ";", "\t" (tab), or "|". When empty, .tsv files are read as
+	// tab-separated, .txt files have their separator detected from the header
+	// and first lines, and every other delimited file is comma-separated.
+	// It is ignored for JSON and XLSX sources.
+	Delimiter  string `yaml:"delimiter,omitempty"`
 	DateCol    string `yaml:"date_col"`
 	DateLayout string `yaml:"date_layout"`
 	TZ         string `yaml:"tz"`
@@ -298,6 +304,28 @@ func (p ParserCfg) ResolvedSign() string {
 		return AmountSignDebitPositive
 	}
 	return p.Sign
+}
+
+// Delimiters lists the accepted parser.delimiter values, comma first.
+var Delimiters = []string{",", ";", "\t", "|"}
+
+// ParseDelimiter returns the field separator rune for a parser.delimiter
+// value. The two-character escape `\t`, which YAML keeps verbatim in plain
+// and single-quoted scalars, is accepted as a tab. ok is false for an empty
+// or unsupported value.
+func ParseDelimiter(value string) (r rune, ok bool) {
+	switch value {
+	case ",":
+		return ',', true
+	case ";":
+		return ';', true
+	case "\t", `\t`:
+		return '\t', true
+	case "|":
+		return '|', true
+	default:
+		return 0, false
+	}
 }
 
 // ResolvedDuplicatePolicy returns the configured policy, defaulting to
@@ -627,6 +655,14 @@ func validateSource(name string, source Source) []error {
 
 	if len(parser.Decimal) > 1 {
 		errs = append(errs, fmt.Errorf("sources.%s.parser.decimal: must be a single character or empty (got %q)", name, parser.Decimal))
+	}
+
+	if parser.Delimiter != "" {
+		// A delimiter equal to decimal is valid: the amount cells are then
+		// quoted, as in comma-separated exports with "4 150,00".
+		if _, ok := ParseDelimiter(parser.Delimiter); !ok {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.delimiter: must be one of [\",\", \";\", \"\\t\", \"|\"] (got %q)", name, parser.Delimiter))
+		}
 	}
 
 	if len(parser.Thousands) > 1 {

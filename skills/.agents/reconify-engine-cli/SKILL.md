@@ -42,6 +42,8 @@ A usage error is never an Engine fault: do not retry it unchanged or report it a
 
 ## Shortcuts
 
+`reconify inspect INPUT` detects the separator of a `.csv`, `.tsv`, or `.txt` file and reports a
+non-comma one as `delimiter`; `reconify inspect INPUT --delimiter ";"` overrides detection.
 `reconify config infer LEFT RIGHT` takes the two files positionally; `--left`/`--right` remain
 valid, and mixing the two forms is a `USAGE_ERROR`. `reconcile` and `verify` default `--pair` when
 the config defines exactly one pair; pass it explicitly when there are several.

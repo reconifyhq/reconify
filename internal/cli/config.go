@@ -313,7 +313,8 @@ Agents can call this once to self-bootstrap context without reading the source c
 							"parser": map[string]interface{}{
 								"type": "object", "required": true,
 								"fields": map[string]interface{}{
-									"type":           map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension."},
+									"type":           map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension: .csv, .tsv, and .txt are csv; .json and .ndjson are json; .xlsx and .xlsm are xlsx."},
+									"delimiter":      map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv source: \",\", \";\", \"\\t\" (tab; write it double-quoted in YAML), or \"|\". Explicit values always win. When unset, .tsv is tab, .txt is detected from the header and first lines, and every other file (.csv included) is comma. Ignored for json and xlsx."},
 									"date_col":       map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date."},
 									"date_layout":    map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format."},
 									"amount_col":     map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},

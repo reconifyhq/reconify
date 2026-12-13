@@ -34,7 +34,7 @@ func RawRowsEach(
 
 	switch parserType {
 	case "csv":
-		return rawCSVRowsEach(ctx, filePath, limit, fn)
+		return rawCSVRowsEach(ctx, filePath, cfg, limit, fn)
 	case "json":
 		return rawJSONRowsEach(ctx, filePath, limit, fn)
 	case "xlsx":
@@ -44,8 +44,12 @@ func RawRowsEach(
 	}
 }
 
-func rawCSVRowsEach(ctx context.Context, filePath string, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
-	in, err := OpenCSV(ctx, "", filePath)
+func rawCSVRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
+	delim, err := ResolveDelimiter(filePath, cfg)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", filePath, err)
+	}
+	in, err := OpenDelimited(ctx, "", filePath, delim)
 	if err != nil {
 		return nil, false, err
 	}

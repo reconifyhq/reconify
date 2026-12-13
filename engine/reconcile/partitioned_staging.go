@@ -29,8 +29,8 @@ type groupedPartitionFiles struct {
 	input string
 }
 
-func partitionCSVWithSidecars(ctx context.Context, source, input string, filter *parser.RowFilter, keyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, error) {
-	parts, _, err := partitionCSVWithDuplicateSpill(ctx, source, input, filter, keyCol, "", prefix, n, progress)
+func partitionCSVWithSidecars(ctx context.Context, source, input string, cfg config.ParserCfg, keyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, error) {
+	parts, _, err := partitionCSVWithDuplicateSpill(ctx, source, input, cfg, keyCol, "", prefix, n, progress)
 	return parts, err
 }
 
@@ -40,13 +40,21 @@ func partitionCSVWithSidecars(ctx context.Context, source, input string, filter 
 // the staging phase does not retain original row mappings in memory. Rows the
 // source filter excludes are counted but not staged; staged rows keep their
 // original row number, so IDs match the other backends.
-func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, filter *parser.RowFilter, keyCol, duplicateKeyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, groupedPartitionFiles, error) {
+//
+// The source is read with its own delimiter (cfg.Delimiter, or the default
+// for its extension); the staged files are always in the spill format, so
+// they must be read back with spillParserCfg or newSpillReader.
+func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, cfg config.ParserCfg, keyCol, duplicateKeyCol, prefix string, n int, progress func(int)) (groupedPartitionFiles, groupedPartitionFiles, error) {
 	if n < 2 {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("partition count must be at least 2 (got %d)", n)
 	}
-	// Staging reads the raw source file, so it goes through parser.OpenCSV to
-	// apply the same input limits as the parser.
-	r, err := parser.OpenCSV(ctx, "", input)
+	delim, err := parser.ResolveDelimiter(input, cfg)
+	if err != nil {
+		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("%s: %w", input, err)
+	}
+	// Staging reads the raw source file, so it goes through parser's reader
+	// to apply the same delimiter and input limits as the parser.
+	r, err := parser.OpenDelimited(ctx, "", input, delim)
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 	}
@@ -56,7 +64,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 	}
-	boundFilter, err := filter.BindHeaders(header)
+	boundFilter, err := parser.NewRowFilter(cfg.Filter).BindHeaders(header)
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("%s: %w", input, err)
 	}
@@ -113,7 +121,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}
 		files[i] = f
-		writers[i] = csv.NewWriter(f)
+		writers[i] = newSpillWriter(f)
 		if err := writers[i].Write(header); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}
@@ -132,7 +140,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, f
 				return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 			}
 			duplicateFiles[i] = df
-			duplicateWriters[i] = csv.NewWriter(df)
+			duplicateWriters[i] = newSpillWriter(df)
 			if err := duplicateWriters[i].Write(header); err != nil {
 				return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 			}

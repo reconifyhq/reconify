@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/reconifyhq/reconify/schemas"
@@ -73,6 +74,9 @@ func TestCapabilitiesCommandDescribesEngineSurface(t *testing.T) {
 	}
 	if got.ExitCodes["4"] == "" {
 		t.Fatal("capabilities omitted exit code 4")
+	}
+	if got.Parser == nil || strings.Join(got.Parser.Delimiters, " ") != ", ; \t |" {
+		t.Fatalf("parser.delimiters = %q, want comma, semicolon, tab, pipe", got.Parser.Delimiters)
 	}
 }
 

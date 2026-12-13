@@ -49,12 +49,22 @@ parser:
 | Type | When to use |
 |---|---|
 | `auto` | Infer from file extension. Safe default for most cases. |
-| `csv` | Explicit CSV. |
+| `csv` | Explicit CSV: comma, semicolon, tab, or pipe separated. |
 | `json` | JSON array of objects. |
 | `ndjson` | One JSON object per line. |
 | `xlsx` | Excel workbook (`.xlsx` or `.xlsm`). |
 
-`auto` infers from extension: `.csv`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. Legacy `.xls` files are not supported. Save them as `.xlsx` or `.csv` first.
+`auto` infers from extension: `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. Legacy `.xls` files are not supported. Save them as `.xlsx` or `.csv` first.
+
+Semicolon-, tab-, and pipe-separated files are read as they are with `delimiter`:
+
+```yaml
+parser:
+  type: auto
+  delimiter: ";"
+```
+
+Without `delimiter`, `.tsv` is tab-separated, `.txt` is detected from its first lines, and `.csv` is comma-separated. `reconify inspect` reports the separator it detects. See [Delimiters](../reference/parsers#delimiters).
 
 </Step>
 <Step>

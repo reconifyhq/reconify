@@ -50,7 +50,11 @@ func parseDelimitedEach(
 	cfg config.ParserCfg,
 	fn func(tx Transaction, rowNum int) error,
 ) error {
-	in, err := OpenCSV(ctx, sourceName, filePath)
+	delim, err := ResolveDelimiter(filePath, cfg)
+	if err != nil {
+		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
+	}
+	in, err := OpenDelimited(ctx, sourceName, filePath, delim)
 	if err != nil {
 		return err
 	}
@@ -64,6 +68,16 @@ func parseDelimitedEach(
 			return err
 		}
 		return fmt.Errorf("%s: read header: %w", filePath, err)
+	}
+	// A header read as one column usually means the wrong separator; say so
+	// in the row error that follows instead of leaving a bare field-count or
+	// missing-column error.
+	hint := singleColumnHint(headers, delim, cfg)
+	withHint := func(err error) error {
+		if hint == "" || err == nil || IsLimitError(err) {
+			return err
+		}
+		return fmt.Errorf("%w (%s)", err, hint)
 	}
 
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
@@ -86,7 +100,7 @@ func parseDelimitedEach(
 			if IsLimitError(err) {
 				return err
 			}
-			return fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
+			return withHint(fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err))
 		}
 		rowNum++
 		if !filter.Keep(record) {
@@ -96,7 +110,7 @@ func parseDelimitedEach(
 
 		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
 		if err != nil {
-			return err
+			return withHint(err)
 		}
 		if line := in.Line(); line != tx.Location.Row {
 			tx.Location.Line = line
@@ -109,8 +123,12 @@ func parseDelimitedEach(
 
 	return nil
 }
-func readCSVHeaders(ctx context.Context, filePath string) ([]string, error) {
-	in, err := OpenCSV(ctx, "", filePath)
+func readCSVHeaders(ctx context.Context, filePath string, cfg config.ParserCfg) ([]string, error) {
+	delim, err := ResolveDelimiter(filePath, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filePath, err)
+	}
+	in, err := OpenDelimited(ctx, "", filePath, delim)
 	if err != nil {
 		return nil, err
 	}
