@@ -25,13 +25,19 @@ const (
 // descriptive flag: AP-5 profiles facts, it never gates or decides a mapping.
 const ambiguityThreshold = 0.10
 
-// dateLayouts are tried in priority order; ties in match rate keep this order.
+const (
+	monthFirstSlash = "01/02/2006"
+	dayFirstSlash   = "02/01/2006"
+)
+
+// dateLayouts are tried in priority order. An ambiguous slash-date order is
+// reported separately instead of treating this priority as evidence.
 var dateLayouts = []string{
 	"2006-01-02",
 	time.RFC3339,
 	"2006-01-02 15:04:05",
-	"01/02/2006",
-	"02/01/2006",
+	monthFirstSlash,
+	dayFirstSlash,
 	"01/02/2006 15:04:05",
 	"Jan 2, 2006",
 	"02-Jan-2006",
@@ -57,11 +63,12 @@ var booleanTokens = map[string]struct{}{
 }
 
 type classification struct {
-	inferredType string
-	ambiguous    bool
-	candidates   []schemas.TypeCandidate
-	dateLayout   string
-	amountFormat *schemas.AmountFormat
+	inferredType         string
+	ambiguous            bool
+	candidates           []schemas.TypeCandidate
+	dateLayout           string
+	dateLayoutCandidates []string
+	amountFormat         *schemas.AmountFormat
 }
 
 // observeValue applies every type-candidate probe to one non-empty value and
@@ -70,11 +77,22 @@ type classification struct {
 func (s *columnStats) observeValue(v string) {
 	trimmed := strings.TrimSpace(v)
 
+	var monthFirst, dayFirst time.Time
+	var monthOK, dayOK bool
 	for i, layout := range dateLayouts {
-		if _, err := time.Parse(layout, trimmed); err == nil {
-			s.dateMatches[i]++
+		date, err := time.Parse(layout, trimmed)
+		if err != nil {
+			continue
+		}
+		s.dateMatches[i]++
+		switch layout {
+		case monthFirstSlash:
+			monthFirst, monthOK = date, true
+		case dayFirstSlash:
+			dayFirst, dayOK = date, true
 		}
 	}
+	s.divergentSlashDates = s.divergentSlashDates || (monthOK && dayOK && !monthFirst.Equal(dayFirst))
 
 	stripped, rawCurrency, currency := parser.SplitCurrency(trimmed)
 	for i, combo := range amountCombos {
@@ -149,6 +167,15 @@ func classify(s *columnStats) classification {
 	}
 	if result.inferredType == typeDate {
 		result.dateLayout = dateLayout
+		if dateLayout == monthFirstSlash && s.divergentSlashDates {
+			for i, layout := range dateLayouts {
+				if layout == dayFirstSlash && float64(s.dateMatches[i])/float64(s.nonEmpty) == dateConf {
+					result.ambiguous = true
+					result.dateLayoutCandidates = []string{monthFirstSlash, dayFirstSlash}
+					break
+				}
+			}
+		}
 	}
 	if result.inferredType == typeAmount {
 		result.amountFormat = amountFmt

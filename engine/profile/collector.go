@@ -30,10 +30,11 @@ type columnCollector struct {
 type columnStats struct {
 	nonEmpty int
 
-	dateMatches   []int // parallel to dateLayouts
-	amountMatches []int // parallel to amountCombos
-	intMatches    int
-	boolMatches   int
+	dateMatches         []int // parallel to dateLayouts
+	divergentSlashDates bool
+	amountMatches       []int // parallel to amountCombos
+	intMatches          int
+	boolMatches         int
 
 	sawParenNegative bool
 	// currency is the canonical code of the first currency symbol or code
@@ -154,6 +155,7 @@ func (c *columnCollector) buildColumnProfile(name string) schemas.ColumnProfile 
 	col.Ambiguous = classification.ambiguous
 	col.Candidates = classification.candidates
 	col.DateLayout = classification.dateLayout
+	col.DateLayoutCandidates = classification.dateLayoutCandidates
 	col.AmountFormat = classification.amountFormat
 	if c.sampleValues > 0 {
 		col.SampleValues = s.sampleValues

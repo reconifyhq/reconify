@@ -111,6 +111,15 @@ func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Opti
 		return schemas.ConfigProposal{}, nil, fmt.Errorf("marshal proposal: %w", err)
 	}
 	proposal := schemas.ConfigProposal{Schema: schemas.ConfigProposalSchemaV1, Status: "ready", Sources: []schemas.InferredSource{left, right}, ProposedYAML: string(yamlData)}
+	for _, draft := range []*sourceDraft{leftDraft, rightDraft} {
+		for _, column := range draft.columns {
+			if column.Name == draft.date.Column && len(column.DateLayoutCandidates) > 0 {
+				proposal.Status = "needs_input"
+				proposal.Reasons = append(proposal.Reasons, fmt.Sprintf("%s date column %q has ambiguous date layouts (%s); set parser.date_layout explicitly", draft.name, column.Name, strings.Join(column.DateLayoutCandidates, ", ")))
+				break
+			}
+		}
+	}
 	for _, source := range proposal.Sources {
 		if source.Validation.ParseErrorCount > 0 {
 			proposal.Status = "needs_input"

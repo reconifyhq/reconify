@@ -38,8 +38,11 @@ type ColumnProfile struct {
 	Ambiguous     bool            `json:"ambiguous"`
 	Candidates    []TypeCandidate `json:"candidates"`
 	DateLayout    string          `json:"date_layout,omitempty"`
-	AmountFormat  *AmountFormat   `json:"amount_format,omitempty"`
-	SampleValues  []string        `json:"sample_values,omitempty"`
+	// DateLayoutCandidates lists equally supported slash-date layouts that
+	// assign different dates to at least one sampled value.
+	DateLayoutCandidates []string      `json:"date_layout_candidates,omitempty"`
+	AmountFormat         *AmountFormat `json:"amount_format,omitempty"`
+	SampleValues         []string      `json:"sample_values,omitempty"`
 	// DistinctCount and ValueCounts describe categorical columns (at most 20
 	// distinct values with a repeat, or values repeating four times on
 	// average; at most 1,000 distinct values; not date-typed), so a caller

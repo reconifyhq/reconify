@@ -696,3 +696,28 @@ func TestInferNeedsInputForMixedCurrencyColumn(t *testing.T) {
 			got.Status, got.Sources[0].Validation.ParseErrorCount, got.Sources[0].Currency)
 	}
 }
+
+func TestInferDateOrderNeedsEvidence(t *testing.T) {
+	left := inferenceCSV(t, "date,amount,reference", "reference")
+	for _, tc := range []struct {
+		name, dates, status string
+	}{
+		{"conflicting", "01/12/2026,11.23,R1\n02/12/2026,22.34,R2\n03/12/2026,33.45,R3\n", "needs_input"},
+		{"unambiguous", "13/12/2026,11.23,R1\n14/12/2026,22.34,R2\n15/12/2026,33.45,R3\n", "ready"},
+		{"equivalent", "01/01/2026,11.23,R1\n02/02/2026,22.34,R2\n03/03/2026,33.45,R3\n", "ready"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			right := filepath.Join(t.TempDir(), "right.csv")
+			if err := os.WriteFile(right, []byte("date,amount,reference\n"+tc.dates), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Infer(context.Background(), left, right)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != tc.status {
+				t.Fatalf("status = %q, want %q; reasons %v", got.Status, tc.status, got.Reasons)
+			}
+		})
+	}
+}

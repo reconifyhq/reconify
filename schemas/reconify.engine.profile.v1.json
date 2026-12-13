@@ -88,6 +88,15 @@
               "date_layout": {
                 "type": "string"
               },
+              "date_layout_candidates": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
               "amount_format": {
                 "type": [
                   "null",

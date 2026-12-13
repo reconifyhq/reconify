@@ -409,6 +409,8 @@ When the config defines exactly one pair, `reconcile` and `verify` default `--pa
 
 `reconify config infer LEFT RIGHT` accepts the two input files positionally, equivalent to `--left` and `--right`.
 
+When slash dates fit both month-first and day-first layouts but the layouts read at least one value differently, `inspect` marks the date column ambiguous and lists `date_layout_candidates`. `config infer` requests input rather than choosing a layout, and `reconcile --auto` stops before matching. Set `parser.date_layout` from the source's documented format before reconciling.
+
 ### Verify the deliverables
 
 `reconify verify` checks the three files an agent workflow produces and prints a `reconify.engine.verification.v1` checklist:

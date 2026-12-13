@@ -514,3 +514,16 @@ func TestInspectCommaProfileUnchanged(t *testing.T) {
 		t.Fatalf("explicit comma: delimiter %q, %d columns; want comma and one column", p.Delimiter, len(p.Columns))
 	}
 }
+
+func TestInspectConflictingSlashDatesInWorkbook(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "dates.xlsx")
+	writeWorkbook(t, path, [][]string{{"date"}, {"01/12/2026"}, {"02/12/2026"}})
+	p, err := Inspect(context.Background(), path, config.ParserCfg{}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	col := columnByName(t, p, "date")
+	if !col.Ambiguous || strings.Join(col.DateLayoutCandidates, ",") != "01/02/2006,02/01/2006" {
+		t.Fatalf("expected ambiguous slash dates, got %+v", col)
+	}
+}
