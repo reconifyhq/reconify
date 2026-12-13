@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Settlement units by batch or value date** — a new optional parser key `settlement_col` names the column that identifies a settlement unit (batch ID, payout ID, payment run), and `one_to_many`, `many_to_many`, and `subset_sum` accept `group_by: settlement_key` to group by it. Unlike `group_col`, it plays no part in duplicate detection, so rows that share a batch are no longer flagged as duplicates (or collapsed by `duplicate_policy: merge`/`latest`) just to be grouped. `group_by: date` groups by the parsed calendar day for statements that settle by value date. Validation requires `settlement_col` on every source of a pair that groups by `settlement_key`; `config check-source` checks the column; transactions in results carry `settlement_key`. The partitioned backend routes by `settlement_col`; `group_by: date` runs on the memory backend ([#38](https://github.com/reconifyhq/reconify/issues/38)).
+- **`subset_sum` scoped by settlement unit** — an optional `group_by` on the `subset_sum` pass restricts each left row's candidates to right rows with the same non-empty key, so units are searched independently and stay under `max_candidates` ([#38](https://github.com/reconifyhq/reconify/issues/38), [#42](https://github.com/reconifyhq/reconify/issues/42)).
+- **`subset_sum_ambiguous` audit fields** — `reason` (`multiple_subsets`), `alternatives_truncated`, and `alternative_matches` (amount and date deltas and agreeing keys per alternative). All additive ([#42](https://github.com/reconifyhq/reconify/issues/42)).
+
+### Changed
+
+- **`subset_sum` candidate lookup is indexed** — right rows are bucketed by `group_by` key and sorted by date, so each left row reads only its unit and `date_window` instead of every right row. Results are unchanged ([#42](https://github.com/reconifyhq/reconify/issues/42)).
+
+### Fixed
+
+- `subset_sum_ambiguous` reported up to `max_alternatives + 1` alternatives; it now reports at most `max_alternatives`, and only the right rows of reported alternatives are consumed.
+- `subset_sum` ordered equal-magnitude candidates with an unstable sort, so which subsets were reported first did not follow input order.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

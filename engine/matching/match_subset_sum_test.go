@@ -1,6 +1,7 @@
 package matching_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -341,5 +342,207 @@ func TestMatchBySubsetSum_EmptyInputs(t *testing.T) {
 	}
 	if len(result.SubsetSumMatched)+len(result.SubsetSumAmbiguous)+len(result.SubsetSumSkipped) != 0 {
 		t.Errorf("expected no events for empty inputs")
+	}
+}
+
+func withGroupBy(key string) func(*config.PassConfig) {
+	return func(p *config.PassConfig) { p.GroupBy = key }
+}
+
+func ids(txs []Transaction) []string {
+	out := make([]string, len(txs))
+	for i, tx := range txs {
+		out[i] = tx.ID
+	}
+	return out
+}
+
+func TestMatchBySubsetSum_AlternativesCappedAtMaxAlternatives(t *testing.T) {
+	// Every pair of the four 50s sums to 100: six valid subsets.
+	left := []Transaction{mkTx("L1", 100)}
+	right := []Transaction{mkTx("R1", 50), mkTx("R2", 50), mkTx("R3", 50), mkTx("R4", 50)}
+
+	result := &Result{}
+	_, unmR := matching.MatchBySubsetSum(result, left, right, 0, 0, subsetSumPass(withMaxAlternatives(2)))
+
+	if len(result.SubsetSumAmbiguous) != 1 {
+		t.Fatalf("expected 1 ambiguous event, got %d", len(result.SubsetSumAmbiguous))
+	}
+	amb := result.SubsetSumAmbiguous[0]
+	if len(amb.Alternatives) != 2 {
+		t.Fatalf("alternatives=%d, want max_alternatives=2", len(amb.Alternatives))
+	}
+	if !amb.AlternativesTruncated {
+		t.Error("AlternativesTruncated=false, want true: more than 2 subsets exist")
+	}
+	if amb.Reason != matching.SubsetSumAmbiguousReasonMultipleSubsets {
+		t.Errorf("reason=%q, want %q", amb.Reason, matching.SubsetSumAmbiguousReasonMultipleSubsets)
+	}
+	// Only rows named by the reported alternatives are consumed, so the
+	// summary's ambiguous amount (derived from Alternatives) accounts for
+	// exactly the rows missing from unmatchedRight.
+	reported := map[string]bool{}
+	for _, alt := range amb.Alternatives {
+		for _, r := range alt {
+			reported[r.ID] = true
+		}
+	}
+	if len(reported)+len(unmR) != len(right) {
+		t.Fatalf("reported=%d + unmatched=%d != right=%d", len(reported), len(unmR), len(right))
+	}
+	for _, r := range unmR {
+		if reported[r.ID] {
+			t.Errorf("%s is both reported as ambiguous and returned unmatched", r.ID)
+		}
+	}
+}
+
+func TestMatchBySubsetSum_AmbiguousNotTruncatedWhenAllReported(t *testing.T) {
+	left := []Transaction{mkTx("L1", 100)}
+	right := []Transaction{mkTx("R1", 60), mkTx("R2", 40), mkTx("R3", 70), mkTx("R4", 30)}
+
+	result := &Result{}
+	matching.MatchBySubsetSum(result, left, right, 0, 0, subsetSumPass(withMaxAlternatives(3)))
+
+	if len(result.SubsetSumAmbiguous) != 1 {
+		t.Fatalf("expected 1 ambiguous event, got %d", len(result.SubsetSumAmbiguous))
+	}
+	amb := result.SubsetSumAmbiguous[0]
+	if len(amb.Alternatives) != 2 || amb.AlternativesTruncated {
+		t.Fatalf("alternatives=%d truncated=%v, want 2 and false", len(amb.Alternatives), amb.AlternativesTruncated)
+	}
+}
+
+func TestMatchBySubsetSum_EqualAmountsKeepInputOrder(t *testing.T) {
+	// More candidates than the sort package's insertion-sort cutoff with tied
+	// magnitudes: an unstable sort reorders the 30s, which changes which
+	// subsets are reported first. Ties must keep input order.
+	left := []Transaction{mkTx("L1", 60)}
+	var right []Transaction
+	for i := 0; i < 13; i++ {
+		amount := int64(50)
+		if i%3 == 0 {
+			amount = 30
+		}
+		right = append(right, mkTx(fmt.Sprintf("R%02d", i), amount))
+	}
+	result := &Result{}
+	matching.MatchBySubsetSum(result, left, right, 0, 0, subsetSumPass(withMaxAlternatives(1)))
+	if len(result.SubsetSumAmbiguous) != 1 {
+		t.Fatalf("expected 1 ambiguous event, got %d", len(result.SubsetSumAmbiguous))
+	}
+	if got := fmt.Sprint(ids(result.SubsetSumAmbiguous[0].Alternatives[0])); got != "[R00 R03]" {
+		t.Fatalf("first alternative=%s, want input order [R00 R03]", got)
+	}
+}
+
+func TestMatchBySubsetSum_GroupByScopesCandidatesToSettlementUnit(t *testing.T) {
+	// Without scoping L1 is ambiguous: {R1,R2} and {R3,R4} both sum to 100.
+	// Each batch alone has exactly one answer.
+	withBatch := func(tx Transaction, batch string) Transaction {
+		tx.SettlementKey = batch
+		return tx
+	}
+	left := []Transaction{withBatch(mkTx("L1", 100), "B1"), withBatch(mkTx("L2", 100), "B2")}
+	right := []Transaction{
+		withBatch(mkTx("R1", 60), "B1"),
+		withBatch(mkTx("R2", 40), "B1"),
+		withBatch(mkTx("R3", 70), "B2"),
+		withBatch(mkTx("R4", 30), "B2"),
+	}
+
+	unscoped := &Result{}
+	matching.MatchBySubsetSum(unscoped, left, right, 0, 0, subsetSumPass())
+	if len(unscoped.SubsetSumAmbiguous) == 0 {
+		t.Fatal("precondition: without group_by the left rows should be ambiguous")
+	}
+
+	result := &Result{}
+	unmL, unmR := matching.MatchBySubsetSum(result, left, right, 0, 0, subsetSumPass(withGroupBy(config.GroupBySettlementKey)))
+	if len(result.SubsetSumMatched) != 2 || len(result.SubsetSumAmbiguous) != 0 {
+		t.Fatalf("matched=%d ambiguous=%d, want 2 and 0", len(result.SubsetSumMatched), len(result.SubsetSumAmbiguous))
+	}
+	got := map[string]string{}
+	for _, m := range result.SubsetSumMatched {
+		got[m.Left.ID] = fmt.Sprint(ids(m.Rights))
+	}
+	if got["L1"] != "[R2 R1]" && got["L1"] != "[R1 R2]" {
+		t.Errorf("L1 rights=%s, want R1 and R2 from batch B1", got["L1"])
+	}
+	if got["L2"] != "[R4 R3]" && got["L2"] != "[R3 R4]" {
+		t.Errorf("L2 rights=%s, want R3 and R4 from batch B2", got["L2"])
+	}
+	if len(unmL) != 0 || len(unmR) != 0 {
+		t.Errorf("unmatched left=%d right=%d, want 0/0", len(unmL), len(unmR))
+	}
+}
+
+func TestMatchBySubsetSum_GroupByIgnoresKeylessRows(t *testing.T) {
+	keyless := mkTx("L1", 100)
+	keyed := mkTx("L2", 100)
+	keyed.SettlementKey = "B1"
+	right := []Transaction{mkTx("R1", 60), mkTx("R2", 40)} // no settlement key
+
+	result := &Result{}
+	unmL, unmR := matching.MatchBySubsetSum(result, []Transaction{keyless, keyed}, right, 0, 0,
+		subsetSumPass(withGroupBy(config.GroupBySettlementKey)))
+	if len(result.SubsetSumMatched) != 0 {
+		t.Fatalf("matched=%d, want 0: keyless rows never form a settlement unit", len(result.SubsetSumMatched))
+	}
+	if len(unmL) != 2 || len(unmR) != 2 {
+		t.Fatalf("unmatched left=%d right=%d, want 2/2", len(unmL), len(unmR))
+	}
+}
+
+func TestMatchBySubsetSum_GroupByDate(t *testing.T) {
+	left := []Transaction{mkTxDate("L1", 100, 0), mkTxDate("L2", 100, 1)}
+	right := []Transaction{
+		mkTxDate("R1", 60, 0), mkTxDate("R2", 40, 0),
+		mkTxDate("R3", 70, 1), mkTxDate("R4", 30, 1),
+	}
+	result := &Result{}
+	matching.MatchBySubsetSum(result, left, right, 0, 5, subsetSumPass(withGroupBy(config.GroupByDate)))
+	if len(result.SubsetSumMatched) != 2 {
+		t.Fatalf("matched=%d ambiguous=%d, want 2 matches scoped by value date",
+			len(result.SubsetSumMatched), len(result.SubsetSumAmbiguous))
+	}
+}
+
+func TestMatchBySubsetSum_DateWindowBoundaries(t *testing.T) {
+	// daysBetween truncates whole days, so +2d23h is inside a 2-day window
+	// and +3d is outside. The indexed lookup must agree with that filter.
+	left := []Transaction{mkTx("L1", 100)}
+	inside := mkTxDate("R1", 60, 2)
+	inside.Date = inside.Date.Add(23 * time.Hour)
+	right := []Transaction{
+		mkTxDate("R0", 40, -2),
+		inside,
+		mkTxDate("R2", 60, 3),
+		mkTxDate("R3", 40, -3),
+	}
+	result := &Result{}
+	_, unmR := matching.MatchBySubsetSum(result, left, right, 0, 2, subsetSumPass())
+	if len(result.SubsetSumMatched) != 1 {
+		t.Fatalf("matched=%d ambiguous=%d, want 1", len(result.SubsetSumMatched), len(result.SubsetSumAmbiguous))
+	}
+	if got := fmt.Sprint(ids(result.SubsetSumMatched[0].Rights)); got != "[R0 R1]" {
+		t.Fatalf("rights=%s, want [R0 R1]", got)
+	}
+	if fmt.Sprint(ids(unmR)) != "[R2 R3]" {
+		t.Fatalf("unmatched right=%v, want [R2 R3] in input order", ids(unmR))
+	}
+}
+
+func TestMatchBySubsetSum_CandidateLimitCountsOnlyWindowRows(t *testing.T) {
+	// 30 rows far outside the window must not count toward max_candidates.
+	left := []Transaction{mkTx("L1", 100)}
+	right := []Transaction{mkTx("R1", 60), mkTx("R2", 40)}
+	for i := 0; i < 30; i++ {
+		right = append(right, mkTxDate(fmt.Sprintf("F%02d", i), 1, 30+i))
+	}
+	result := &Result{}
+	matching.MatchBySubsetSum(result, left, right, 0, 1, subsetSumPass(withMaxCandidates(5)))
+	if len(result.SubsetSumSkipped) != 0 || len(result.SubsetSumMatched) != 1 {
+		t.Fatalf("skipped=%d matched=%d, want 0 and 1", len(result.SubsetSumSkipped), len(result.SubsetSumMatched))
 	}
 }

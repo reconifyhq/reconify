@@ -7,6 +7,38 @@ import "time"
 // results emitted by the Engine.
 const ResultSchemaV1 = "reconify.engine.result.v1"
 
+// Grouping key selectors accepted by Transaction.KeyFor. They mirror the
+// config group_by values.
+const (
+	keyReference     = "reference"
+	keyName          = "name"
+	keyGroupKey      = "group_key"
+	keySettlementKey = "settlement_key"
+	keyDate          = "date"
+)
+
+// KeyFor returns the transaction's value for a group_by selector: reference,
+// name, group_key, settlement_key, or date (the calendar day as YYYY-MM-DD in
+// the parsed location). Unknown selectors fall back to reference. A zero date
+// yields an empty key so undated rows never form a group.
+func (tx Transaction) KeyFor(selector string) string {
+	switch selector {
+	case keyName:
+		return tx.Name
+	case keyGroupKey:
+		return tx.GroupKey
+	case keySettlementKey:
+		return tx.SettlementKey
+	case keyDate:
+		if tx.Date.IsZero() {
+			return ""
+		}
+		return tx.Date.Format("2006-01-02")
+	default:
+		return tx.Reference
+	}
+}
+
 // Transaction is a normalized financial record from any source.
 type Transaction struct {
 	ID        string            `json:"id"`
@@ -21,6 +53,10 @@ type Transaction struct {
 	// (the matching key). Populated from the parser's group_col, falling back to
 	// Reference when group_col is not configured.
 	GroupKey string `json:"group_key,omitempty"`
+	// SettlementKey identifies the settlement unit (batch, payout, remittance
+	// run) the row belongs to. Populated from the parser's settlement_col and
+	// empty when it is not configured. It never affects duplicate detection.
+	SettlementKey string `json:"settlement_key,omitempty"`
 	// Financials contains optional normalized monetary fields keyed by their
 	// configured logical names. It is nil for sources without financials.
 	Financials      map[string]int64 `json:"financials,omitempty"`
@@ -189,10 +225,19 @@ type SubsetSumMatchedPair struct {
 
 // SubsetSumAmbiguousPair is emitted by the subset_sum pass when multiple valid subsets
 // satisfy the left row's constraints. Alternatives holds up to max_alternatives subsets;
-// all involved right rows are consumed to prevent further conflicting matches.
+// the right rows they involve are consumed to prevent further conflicting matches.
 type SubsetSumAmbiguousPair struct {
 	Left         Transaction     `json:"left"`
 	Alternatives [][]Transaction `json:"alternatives"`
+	// Reason says why the left row was not matched; always
+	// "multiple_subsets" today.
+	Reason string `json:"reason,omitempty"`
+	// AlternativesTruncated is true when more valid subsets exist than the
+	// max_alternatives reported in Alternatives.
+	AlternativesTruncated bool `json:"alternatives_truncated,omitempty"`
+	// AlternativeMatches explains each alternative (amount and date deltas,
+	// agreeing keys), index-aligned with Alternatives.
+	AlternativeMatches []*MatchInfo `json:"alternative_matches,omitempty"`
 }
 
 // SubsetSumSkippedPair is emitted by the subset_sum pass when the search was not

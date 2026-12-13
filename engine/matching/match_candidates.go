@@ -2,7 +2,6 @@
 package matching
 
 import (
-	"github.com/reconifyhq/reconify/config"
 	. "github.com/reconifyhq/reconify/engine/domain"
 )
 
@@ -125,16 +124,7 @@ func MatchByReferenceOneToMany(
 	windowDays int,
 	groupBy string,
 ) (unmatchedLeft, unmatchedRight []Transaction) {
-	keyOf := func(tx Transaction) string {
-		switch groupBy {
-		case config.GroupByName:
-			return tx.Name
-		case config.GroupByGroupKey:
-			return tx.GroupKey
-		default:
-			return tx.Reference
-		}
-	}
+	keyOf := func(tx Transaction) string { return tx.KeyFor(groupBy) }
 
 	// Build groupBy → right-rows index, skipping empty keys.
 	rightByRef := make(map[string][]Transaction, len(right))
@@ -285,16 +275,7 @@ func MatchByReferenceManyToMany(
 	windowDays int,
 	groupBy string,
 ) (unmatchedLeft, unmatchedRight []Transaction) {
-	keyOf := func(tx Transaction) string {
-		switch groupBy {
-		case config.GroupByName:
-			return tx.Name
-		case config.GroupByGroupKey:
-			return tx.GroupKey
-		default:
-			return tx.Reference
-		}
-	}
+	keyOf := func(tx Transaction) string { return tx.KeyFor(groupBy) }
 
 	rightByKey := make(map[string][]Transaction, len(right))
 	for _, tx := range right {

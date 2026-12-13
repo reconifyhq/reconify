@@ -277,12 +277,5 @@ func groupedPartitionSelector(pair config.Pair) (string, error) {
 }
 
 func groupedTransactionKey(tx Transaction, selector string) string {
-	switch selector {
-	case config.GroupByName:
-		return tx.Name
-	case config.GroupByGroupKey:
-		return tx.GroupKey
-	default:
-		return tx.Reference
-	}
+	return tx.KeyFor(selector)
 }

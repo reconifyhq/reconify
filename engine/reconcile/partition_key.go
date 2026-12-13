@@ -50,6 +50,13 @@ func partitionKeyColumns(pair config.Pair, leftCfg, rightCfg config.ParserCfg) (
 				lc, rc, sel = leftCfg.NameCol, rightCfg.NameCol, "name"
 			case config.GroupByGroupKey:
 				lc, rc, sel = leftCfg.GroupCol, rightCfg.GroupCol, "group_key"
+			case config.GroupBySettlementKey:
+				lc, rc, sel = leftCfg.SettlementCol, rightCfg.SettlementCol, "settlement_key"
+			case config.GroupByDate:
+				// Partitions route and sort by the raw cell, and two sources can
+				// write the same day in different layouts, so a raw date column
+				// cannot route both sides of a group to the same partition.
+				return "", "", "", false, "group_by: date is not supported by the partitioned backend; use backend: memory"
 			default:
 				return "", "", "", false, fmt.Sprintf("unknown group_by %q", pass.ResolvedGroupBy())
 			}

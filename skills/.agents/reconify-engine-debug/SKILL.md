@@ -47,6 +47,8 @@ the unexpected counter is tied to concrete event rows and source names.
 | One- or two-day `timing_diff` events | A documented settlement delay explains the offset |
 | Duplicate events | The mapped reference is unique, or the config intentionally groups repeats; `reconify duplicates FILE` checks a single file for repeats by key or by amount, date, and name |
 | Ambiguous groups | The chosen group key and pass express the real cardinality |
+| `subset_sum_ambiguous` or `subset_sum_skipped` events | `alternatives`/`alternative_matches` show the competing subsets; `reason` says why a row was skipped. A `group_by` key or tighter `candidate_filters` narrows each search |
+| Every row of a batch reported as a duplicate | The batch column is mapped as `group_col`; map it as `settlement_col` and group with `group_by: settlement_key` |
 | A pair you did not expect | Its `match.pass` and `match.keys` show which pass paired it and on what; a later, looser pass may be claiming rows |
 | Empty names | Each parser maps the intended name column |
 

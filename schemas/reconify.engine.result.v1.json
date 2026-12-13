@@ -532,6 +532,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -641,6 +644,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -810,6 +816,9 @@
               "group_key": {
                 "type": "string"
               },
+              "settlement_key": {
+                "type": "string"
+              },
               "financials": {
                 "type": "object",
                 "additionalProperties": {
@@ -925,6 +934,9 @@
                 }
               },
               "group_key": {
+                "type": "string"
+              },
+              "settlement_key": {
                 "type": "string"
               },
               "financials": {
@@ -1047,6 +1059,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -1156,6 +1171,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -1332,6 +1350,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -1441,6 +1462,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -1628,6 +1652,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -1757,6 +1784,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -1871,6 +1901,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -2044,6 +2077,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -2158,6 +2194,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -2335,6 +2374,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -2449,6 +2491,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -2631,6 +2676,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -2746,6 +2794,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -2924,6 +2975,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -3039,6 +3093,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -3221,6 +3278,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -3336,6 +3396,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -3521,6 +3584,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -3636,6 +3702,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -3767,6 +3836,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -3881,6 +3953,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -4054,6 +4129,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -4175,6 +4253,9 @@
                       "group_key": {
                         "type": "string"
                       },
+                      "settlement_key": {
+                        "type": "string"
+                      },
                       "financials": {
                         "type": "object",
                         "additionalProperties": {
@@ -4254,6 +4335,61 @@
                     "additionalProperties": false
                   }
                 }
+              },
+              "reason": {
+                "type": "string"
+              },
+              "alternatives_truncated": {
+                "type": "boolean"
+              },
+              "alternative_matches": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "pass": {
+                      "type": "string"
+                    },
+                    "pass_index": {
+                      "type": "integer"
+                    },
+                    "keys": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "amount_delta_minor": {
+                      "type": "integer"
+                    },
+                    "date_delta_days": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "pass_index",
+                    "keys",
+                    "amount_delta_minor",
+                    "date_delta_days"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -4302,6 +4438,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -4432,6 +4571,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -4593,6 +4735,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -4750,6 +4895,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -4911,6 +5059,9 @@
                   "group_key": {
                     "type": "string"
                   },
+                  "settlement_key": {
+                    "type": "string"
+                  },
                   "financials": {
                     "type": "object",
                     "additionalProperties": {
@@ -5068,6 +5219,9 @@
                     }
                   },
                   "group_key": {
+                    "type": "string"
+                  },
+                  "settlement_key": {
                     "type": "string"
                   },
                   "financials": {
@@ -5777,6 +5931,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -5886,6 +6043,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -6071,6 +6231,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -6180,6 +6343,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -6369,6 +6535,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -6478,6 +6647,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -6664,6 +6836,9 @@
                 "group_key": {
                   "type": "string"
                 },
+                "settlement_key": {
+                  "type": "string"
+                },
                 "financials": {
                   "type": "object",
                   "additionalProperties": {
@@ -6792,6 +6967,9 @@
                   }
                 },
                 "group_key": {
+                  "type": "string"
+                },
+                "settlement_key": {
                   "type": "string"
                 },
                 "financials": {
@@ -6927,6 +7105,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -7041,6 +7222,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -7227,6 +7411,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -7341,6 +7528,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -7531,6 +7721,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -7645,6 +7838,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -7840,6 +8036,9 @@
                       "group_key": {
                         "type": "string"
                       },
+                      "settlement_key": {
+                        "type": "string"
+                      },
                       "financials": {
                         "type": "object",
                         "additionalProperties": {
@@ -7955,6 +8154,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -8146,6 +8348,9 @@
                       "group_key": {
                         "type": "string"
                       },
+                      "settlement_key": {
+                        "type": "string"
+                      },
                       "financials": {
                         "type": "object",
                         "additionalProperties": {
@@ -8261,6 +8466,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -8456,6 +8664,9 @@
                       "group_key": {
                         "type": "string"
                       },
+                      "settlement_key": {
+                        "type": "string"
+                      },
                       "financials": {
                         "type": "object",
                         "additionalProperties": {
@@ -8571,6 +8782,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -8769,6 +8983,9 @@
                       "group_key": {
                         "type": "string"
                       },
+                      "settlement_key": {
+                        "type": "string"
+                      },
                       "financials": {
                         "type": "object",
                         "additionalProperties": {
@@ -8884,6 +9101,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -9037,6 +9257,9 @@
                         }
                       },
                       "group_key": {
+                        "type": "string"
+                      },
+                      "settlement_key": {
                         "type": "string"
                       },
                       "financials": {
@@ -9774,6 +9997,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -9944,6 +10170,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {
@@ -10118,6 +10347,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -10290,6 +10522,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {
@@ -10460,6 +10695,9 @@
                       }
                     },
                     "group_key": {
+                      "type": "string"
+                    },
+                    "settlement_key": {
                       "type": "string"
                     },
                     "financials": {

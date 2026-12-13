@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -605,13 +607,18 @@ func TestConfigValidate_OneToManyGroupBy_DefaultsToReference(t *testing.T) {
 }
 
 func TestConfigValidate_OneToManyGroupBy_KnownKeysValid(t *testing.T) {
-	for _, key := range []string{GroupByReference, GroupByName, GroupByGroupKey} {
+	for _, key := range GroupByKeys {
 		t.Run(key, func(t *testing.T) {
 			cfg := baseValidConfig()
+			for name, src := range cfg.Sources {
+				src.Parser.SettlementCol = "batch_id"
+				cfg.Sources[name] = src
+			}
 			p := cfg.Pairs["p"]
 			p.Passes = []PassConfig{
 				{Type: PassTypeOneToMany, GroupBy: key},
 				{Type: PassTypeManyToMany, GroupBy: key},
+				{Type: PassTypeSubsetSum, GroupBy: key},
 			}
 			cfg.Pairs["p"] = p
 
@@ -663,6 +670,72 @@ func TestConfigValidate_OneToManyGroupBy_UnknownKeyRejected(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected error identifying passes[0].group_by, got: %v", errs)
+	}
+}
+
+func TestConfigValidate_SubsetSumGroupBy_UnknownKeyRejected(t *testing.T) {
+	cfg := baseValidConfig()
+	p := cfg.Pairs["p"]
+	p.Passes = []PassConfig{{Type: PassTypeSubsetSum, GroupBy: "batch"}}
+	cfg.Pairs["p"] = p
+
+	errs := cfg.Validate()
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "passes[0].group_by") || !strings.Contains(errs[0].Error(), "settlement_key") {
+		t.Fatalf("want one passes[0].group_by error listing the built-in keys, got: %v", errs)
+	}
+}
+
+func TestConfigValidate_SettlementKeyRequiresSettlementCol(t *testing.T) {
+	cfg := baseValidConfig()
+	left := cfg.Sources["left"]
+	left.Parser.SettlementCol = "batch_id"
+	cfg.Sources["left"] = left
+	p := cfg.Pairs["p"]
+	p.Passes = []PassConfig{{Type: PassTypeManyToMany, GroupBy: GroupBySettlementKey}}
+	cfg.Pairs["p"] = p
+
+	errs := cfg.Validate()
+	if len(errs) != 1 {
+		t.Fatalf("want exactly one error for the right source, got: %v", errs)
+	}
+	if msg := errs[0].Error(); !strings.Contains(msg, "settlement_col") || !strings.Contains(msg, `"right"`) {
+		t.Fatalf("error %q should name settlement_col and the right source", msg)
+	}
+}
+
+func TestConfigLoad_SettlementCol(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "reconify.yaml")
+	yaml := `version: 1
+sources:
+  ledger:
+    file_pattern: ledger.csv
+    parser: {type: csv, date_col: date, date_layout: "2006-01-02", amount_col: amount, multiplier: 100, settlement_col: batch_id}
+  bank:
+    file_pattern: bank.csv
+    parser: {type: csv, date_col: date, date_layout: "2006-01-02", amount_col: amount, multiplier: 100, settlement_col: payout}
+pairs:
+  ledger_vs_bank:
+    left: ledger
+    right: bank
+    passes:
+      - type: many_to_many
+        group_by: settlement_key
+      - type: subset_sum
+        group_by: date
+`
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Sources["bank"].Parser.SettlementCol; got != "payout" {
+		t.Fatalf("settlement_col=%q, want payout", got)
+	}
+	if errs := cfg.Validate(); len(errs) > 0 {
+		t.Fatalf("unexpected validation errors: %v", errs)
 	}
 }
 

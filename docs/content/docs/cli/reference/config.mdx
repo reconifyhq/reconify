@@ -49,6 +49,7 @@ sources:
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |
 | `ref_col` | no | Reference or transaction ID column. |
 | `group_col` | no | Duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use when rows share an identifier, such as an invoice number, but each has a unique matching reference. |
+| `settlement_col` | no | Settlement-unit key, such as a batch ID, payout ID, or payment run, selected by a pass with `group_by: settlement_key`. Unlike `group_col` it never affects duplicate detection, so rows in one batch are not flagged as duplicates. |
 | `name_col` | no | Description or merchant column. |
 | `currency_col` | no | Currency code column. |
 | `tz` | no | Timezone for date parsing. Defaults to `UTC`. |
@@ -219,6 +220,35 @@ The `many_to_many` pass handles grouped settlements where both sides split the s
 
 Use this for PSP payouts, partial payments, marketplace settlements, and fee/refund/adjustment rows that reconcile only at the settlement group level. It does not search arbitrary row combinations and does not use fuzzy matching; rows must share the configured group key.
 
+### Settlement units (`group_by`)
+
+`one_to_many`, `many_to_many`, and `subset_sum` accept `group_by` to choose the key that defines a settlement unit:
+
+| `group_by` | Groups rows by |
+|---|---|
+| `reference` | `ref_col`. Default for `one_to_many` and `many_to_many`. |
+| `name` | `name_col`. |
+| `group_key` | `group_col`, falling back to `ref_col`. Also the duplicate-detection key. |
+| `settlement_key` | `settlement_col`. Requires `settlement_col` on every source of the pair. |
+| `date` | The parsed date as a calendar day. Not supported by the partitioned backend. |
+
+To group by a batch column, set `settlement_col` on each source and use `group_by: settlement_key`; grouping by `group_col` instead would also flag every batch as duplicates. Rows with an empty key never join a unit. See the [engine documentation](/docs/cli/engine/#settlement-units-group_by).
+
+### `subset_sum` pass (no shared key)
+
+The `subset_sum` pass matches one left row to a bounded set of right rows whose amounts sum to it within `amount_tolerance_minor`, for settlements without a reliable shared key. It is opt-in and bounded: candidates are filtered (`candidate_filters`: `currency`, `date_window`, `same_sign`, all `true` by default), and `max_candidates` (24), `max_subset_size` (8), `max_alternatives` (3), and `timeout_ms` (50, per left row) cap the work. A row over a limit is reported as `subset_sum_skipped` with `reason` `candidate_limit_exceeded` or `timeout`. More than one valid subset is reported as `subset_sum_ambiguous` (`reason: multiple_subsets`) instead of picking one. With `group_by`, candidates come only from right rows in the left row's settlement unit.
+
+```yaml
+passes:
+  - type: reference_one_to_one
+  - type: subset_sum
+    max_candidates: 24
+    max_subset_size: 8
+    group_by: settlement_key   # optional
+```
+
+It is not a general-purpose solver for large candidate sets; see the [engine documentation](/docs/cli/engine/#subset_sum-pass) for the search, outcomes, and how to choose limits.
+
 ## Reconciliation Passes
 
 By default, Reconify runs reference matching first, then optional name-token matching when `name_mode: tokens` is set. You can make the matching pipeline explicit with `passes`:
@@ -241,8 +271,9 @@ Passes run in configured order. Each pass only sees rows that were not matched b
 |---|---|
 | `reference_one_to_one` | Matches one left row to one right row by reference. This is the default first tier. |
 | `name_tokens_one_to_one` | Matches unmatched rows by Jaccard token similarity on the name field. Equivalent to `name_mode: tokens` in the legacy model. |
-| `one_to_many` | Matches one left row against N right rows sharing the same grouping key by summing their amounts. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key`; defaults to `reference`). See "one_to_many pass" above. |
-| `many_to_many` | Matches M left rows against N right rows sharing the same grouping key by summing both sides. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key`; defaults to `reference`). See "many_to_many pass" above. |
+| `one_to_many` | Matches one left row against N right rows sharing the same grouping key by summing their amounts. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "one_to_many pass" above. |
+| `many_to_many` | Matches M left rows against N right rows sharing the same grouping key by summing both sides. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "many_to_many pass" above. |
+| `subset_sum` | Matches one left row against a bounded subset of right rows whose amounts sum within tolerance. Optional `group_by` scopes candidates to one settlement unit. See "subset_sum pass" above. |
 
 **`passes` vs `rights`**: `rights` selects which counterpart *sources* to reconcile against in order. `passes` defines the matching *strategy* used within each counterpart. They are orthogonal — you can combine them.
 

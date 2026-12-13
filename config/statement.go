@@ -184,6 +184,7 @@ func validateStatementSource(name, statementType string, parser ParserCfg) []err
 		{"ref_col", parser.RefCol},
 		{"name_col", parser.NameCol},
 		{"group_col", parser.GroupCol},
+		{"settlement_col", parser.SettlementCol},
 	} {
 		if col.value != "" && !known[strings.ToLower(strings.TrimSpace(col.value))] {
 			errs = append(errs, fmt.Errorf("sources.%s.parser.%s: %q is not a %s field (valid: %s)", name, col.key, col.value, statementType, fields))

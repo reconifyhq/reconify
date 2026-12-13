@@ -93,8 +93,13 @@ Apply these rules together with the schema:
   Statement files (`ofx`, `camt053`, `mt940`) report their own balances without a `parser.balance`
   block (`opening_from: statement`); OFX states only a closing balance, so set `opening_minor` to
   check it. A statement holding several accounts is `unchecked` with reason `multiple_accounts`.
-- Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
-  carries one-to-many or many-to-many semantics.
+- Map `ref_col` to the shared transaction identifier. `group_col` is the duplicate-detection key;
+  set it only when repeats of a different column are true duplicates.
+- When rows settle together under a batch, payout, or payment-run column that is not the
+  reference, map it as `settlement_col` on each source and group with `group_by: settlement_key`;
+  rows in a batch are then not reported as duplicates. Use `group_by: date` when units are value
+  dates. Without any shared key, a bounded `subset_sum` pass can find the rows that sum to a
+  total; give it a `group_by` when a unit key exists so each unit is searched on its own.
 - Map `name_col` when name-token matching or names in result rows are required.
 - Choose one `right` or an ordered `rights` list according to the business flow.
 - Select matching `passes` from `capabilities`; keep their order intentional.

@@ -279,7 +279,9 @@ Optional matching passes include:
 - `name_tokens_one_to_one`, using Jaccard similarity for rows without a reference match;
 - `one_to_many`, for one aggregate row against several rows sharing a group key;
 - `many_to_many`, for groups on both sides whose totals should be compared; and
-- `subset_sum`, for a bounded subset of right-side rows whose amounts sum within tolerance.
+- `subset_sum`, for a bounded subset of right-side rows whose amounts sum within tolerance; ambiguous answers are reported, never picked.
+
+Grouped passes read their settlement unit from `group_by`: `reference`, `name`, `group_key`, `settlement_key` (a batch or payout column set with `settlement_col`, independent of duplicate detection), or `date` (value date). `subset_sum` accepts the same `group_by` to search one settlement unit at a time.
 
 Duplicate detection is an annotation pass. It reports duplicate groups but does not discard rows or prevent them from participating in matching.
 
