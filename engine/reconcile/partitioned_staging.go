@@ -218,6 +218,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 	parser.RecordInputStats(ctx, source, input, parser.InputCount{
 		RowsRead: read, RowsKept: rows, RowsFiltered: read - passed,
 		RowsSkipped: skipped, Skipped: skippedRows,
+		Balance: validator.Balance(),
 	})
 
 	for i := range writers {

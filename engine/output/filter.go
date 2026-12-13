@@ -13,6 +13,8 @@ import (
 type filteredWriter struct {
 	inner          ResultWriter
 	inputs         func() []InputSummary
+	balances       func() []BalanceSummary
+	balanceLeft    string
 	mode           config.ResultMode
 	runID          string
 	warnings       WarningObserver
@@ -20,6 +22,7 @@ type filteredWriter struct {
 	warnedNoM2M    bool
 	warnedNoSubset bool
 	warnedSkipped  bool
+	warnedBalance  bool
 }
 
 func (f *filteredWriter) ObserveWarning(warning Warning) {
@@ -94,7 +97,32 @@ func (f *filteredWriter) WriteSummary(s Summary) error {
 		s.Inputs = f.inputs()
 		f.warnSkippedRows(s.Inputs)
 	}
+	if f.balances != nil {
+		s.Balances = f.balances()
+		f.warnBalanceMismatch(s.Balances)
+	}
 	return f.inner.WriteSummary(s)
+}
+
+// warnBalanceMismatch reports, once per run, each source whose closing
+// balance differs from its opening balance plus movement.
+func (f *filteredWriter) warnBalanceMismatch(balances []BalanceSummary) {
+	if f.warnedBalance {
+		return
+	}
+	f.warnedBalance = true
+	for _, balance := range balances {
+		if msg := BalanceMismatchMessage(balance); msg != "" {
+			f.ObserveWarning(Warning{Code: WarningBalanceMismatch, Message: msg})
+		}
+	}
+}
+
+// SetBalanceSummaries installs a provider for Summary.Balances. It is called
+// when a summary is written, after every input has been read. A
+// counterpart's source summary receives the entry of leftSource and its own.
+func (f *filteredWriter) SetBalanceSummaries(leftSource string, provider func() []BalanceSummary) {
+	f.balanceLeft, f.balances = leftSource, provider
 }
 
 // warnSkippedRows reports, once per run, each source that skipped rows that
@@ -224,6 +252,14 @@ func (f *filteredWriter) WriteSourceSummary(sourceName string, sum Summary) erro
 		for i, input := range f.inputs() {
 			if i == 0 || input.Source == sourceName {
 				sum.Inputs = append(sum.Inputs, input)
+			}
+		}
+	}
+	if f.balances != nil {
+		sum.Balances = nil
+		for _, balance := range f.balances() {
+			if balance.Source == f.balanceLeft || balance.Source == sourceName {
+				sum.Balances = append(sum.Balances, balance)
 			}
 		}
 	}

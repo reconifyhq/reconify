@@ -101,6 +101,8 @@ Each line is `{"type":"<name>","data":{...}}`. Events are emitted in this order:
 
 The `summary` event carries three additive metadata fields: `currency` (base currency for monetary totals), `result_mode` (emission mode applied; omitted when `all`), and `run_id` (telemetry run identifier; omitted when telemetry is disabled).
 
+When a source sets `parser.balance` (`running_col` for a running-balance column, and/or `opening_minor` and `closing_minor`), the summary carries `balances[]` per such source: `opening_minor`, `movement_minor` (sum of the amounts of rows that entered matching), `closing_minor`, `computed_closing_minor` (opening + movement), `difference_minor`, and `status` `match`, `diff`, or `unchecked` with a `reason`. Unknown balances are omitted, not zero. A `diff` prints a `balance_mismatch` warning on stderr and usually means rows are missing, filtered, skipped, or the export was truncated. A running balance alone cannot see truncation at either end of the file; set `opening_minor` and `closing_minor` from the statement header to catch it. Movement excludes rows left out by `filter` or `on_row_error: skip`, so those sources report `diff` when rows were dropped. A balance `diff` never changes the exit code (`--fail-if-exceptions` ignores it); check `summary.balances[].status` to gate on it. CSV output writes one `balance` event per source with `balance_*` columns.
+
 ## Result Emission Modes
 
 Use `--result-mode` or `result_mode` in pair config to control which events appear in the output.

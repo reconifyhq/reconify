@@ -279,6 +279,75 @@ type Summary struct {
 	// run configures parser.filter or parser.on_row_error: skip; it is
 	// omitted otherwise.
 	Inputs []InputSummary `json:"inputs,omitempty"`
+
+	// Balances reports, per source that configures parser.balance, its
+	// opening, movement, and closing balance and whether they agree. The
+	// left source comes first, then counterparts in pair order. It is
+	// omitted when no source in the run configures parser.balance.
+	Balances []BalanceSummary `json:"balances,omitempty"`
+}
+
+// Balance check statuses reported in BalanceSummary.Status.
+const (
+	// BalanceMatch means the closing balance equals opening + movement.
+	BalanceMatch = "match"
+	// BalanceDiff means the closing balance differs from opening + movement.
+	BalanceDiff = "diff"
+	// BalanceUnchecked means the cross-check could not run; Reason says why.
+	BalanceUnchecked = "unchecked"
+)
+
+// Reasons a balance cross-check is unchecked, reported in
+// BalanceSummary.Reason.
+const (
+	BalanceReasonOpeningUnknown  = "opening_unknown"
+	BalanceReasonClosingUnknown  = "closing_unknown"
+	BalanceReasonMixedCurrencies = "mixed_currencies"
+)
+
+// Where a balance came from, reported in BalanceSummary.OpeningFrom and
+// ClosingFrom.
+const (
+	BalanceFromConfig  = "config"
+	BalanceFromRunning = "running_balance"
+)
+
+// BalanceSummary is the statement balance of one source's input for the
+// period. All amounts are in minor units. A balance that is not known is
+// omitted, never reported as zero.
+type BalanceSummary struct {
+	Source string `json:"source"`
+	// Currency is the currency of the source's rows (currency_col or the
+	// amount's currency symbol); empty when the input does not say.
+	Currency string `json:"currency,omitempty"`
+	// Rows counts the rows whose amounts make up MovementMinor: the rows that
+	// entered matching.
+	Rows int `json:"rows"`
+	// OpeningMinor is the balance before the first row of the period, from
+	// parser.balance.opening_minor or derived from the running balance.
+	OpeningMinor *int64 `json:"opening_minor,omitempty"`
+	OpeningFrom  string `json:"opening_from,omitempty"`
+	// MovementMinor is the sum of the signed amounts of the rows that entered
+	// matching. Rows excluded by parser.filter or skipped because they failed
+	// to parse are not in it.
+	MovementMinor int64 `json:"movement_minor"`
+	// ClosingMinor is the balance stated at the end of the period, from
+	// parser.balance.closing_minor or the newest running balance.
+	ClosingMinor *int64 `json:"closing_minor,omitempty"`
+	ClosingFrom  string `json:"closing_from,omitempty"`
+	// ComputedClosingMinor is OpeningMinor + MovementMinor, set when the
+	// opening balance is known.
+	ComputedClosingMinor *int64 `json:"computed_closing_minor,omitempty"`
+	// DifferenceMinor is ClosingMinor - ComputedClosingMinor, set when both
+	// are known.
+	DifferenceMinor *int64 `json:"difference_minor,omitempty"`
+	// Status is match, diff, or unchecked; Reason is set when unchecked.
+	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
+	// RunningOrder is the row order the running balance was read in,
+	// "oldest_first" or "newest_first"; set when a running-balance column
+	// supplied a balance.
+	RunningOrder string `json:"running_order,omitempty"`
 }
 
 // InputSummary is the row count of one source's input file. RowsKept is the

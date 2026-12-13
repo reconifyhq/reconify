@@ -64,6 +64,15 @@ Apply these rules together with the schema:
   `parser.on_row_error: skip` for any unparseable row: they are left out of matching and listed
   with their row, column, value, and reason in `summary.inputs[].skipped_rows`. Always tell the
   user how many rows were skipped. Do not use `skip` to hide a wrong mapping or `date_layout`.
+- When the user has statement or book balances, declare them under `parser.balance`: `running_col`
+  for a balance-after-each-row column, and/or `opening_minor` and `closing_minor` (minor units)
+  from the statement header. The summary's `balances[]` then reports opening, movement, and
+  closing per source, and `status: diff` with `difference_minor` when closing is not opening +
+  movement. Report that difference; never adjust a balance to make it match.
+  A running balance alone does not notice an export cut short at either end: when the statement
+  header gives the opening and closing balances, set them too. Movement leaves out rows dropped by
+  `filter` or `on_row_error: skip`, so such a source reports `diff` whenever rows were dropped;
+  explain it with `summary.inputs`.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.

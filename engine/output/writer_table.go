@@ -133,7 +133,7 @@ func (t *tableWriter) WriteSummary(s Summary) error {
 	t.rows = append(t.rows, tableRow{
 		typ: "summary",
 		note: fmt.Sprintf("matched=%d unmatched_left=%d unmatched_right=%d rate=%.1f%% reconciled_rate=%.1f%%",
-			s.MatchedCount, s.UnmatchedLeft, s.UnmatchedRight, s.MatchRatePct, s.ReconciledRatePct) + filteredNote(s.Inputs),
+			s.MatchedCount, s.UnmatchedLeft, s.UnmatchedRight, s.MatchRatePct, s.ReconciledRatePct) + filteredNote(s.Inputs) + balancesNote(s.Balances),
 	})
 	return nil
 }
@@ -159,6 +159,23 @@ func filteredNote(inputs []InputSummary) string {
 		note += " skipped=" + strings.Join(skipped, ",")
 	}
 	return note
+}
+
+// balancesNote lists each source's balance check, with the difference in
+// minor units when it failed, e.g. " balances=bank:diff(-1500),ledger:match".
+func balancesNote(balances []BalanceSummary) string {
+	if len(balances) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(balances))
+	for _, b := range balances {
+		part := b.Source + ":" + b.Status
+		if b.Status == BalanceDiff && b.DifferenceMinor != nil {
+			part += fmt.Sprintf("(%d)", *b.DifferenceMinor)
+		}
+		parts = append(parts, part)
+	}
+	return " balances=" + strings.Join(parts, ",")
 }
 
 func (t *tableWriter) WriteFinancialEffectMatch(f FinancialEffectFinding) error {

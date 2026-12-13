@@ -95,21 +95,27 @@ type RecordValidator struct {
 	headers    []string
 	normalizer *rowNormalizer
 	skips      *rowSkips
+	balance    *balanceTally
 }
 
 // NewRecordValidator returns a validator for records of filePath read under
 // headers. Skipped rows report the file as LocationFile(ctx, filePath). It
-// returns nil when cfg never skips rows: then the later parse of the staged
-// rows reports the first bad row itself.
+// returns nil when cfg neither skips rows nor configures parser.balance: then
+// the later parse of the staged rows reports the first bad row itself. With
+// parser.balance, kept rows are tallied in file order, which the partitioned
+// spill files no longer keep.
 func NewRecordValidator(ctx context.Context, sourceName, filePath string, cfg config.ParserCfg, headers []string) *RecordValidator {
-	if !cfg.MaySkipRows() {
+	if !cfg.MaySkipRows() && cfg.Balance == nil {
 		return nil
 	}
 	cfg.SkipRaw = true
+	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer.locationFile = LocationFile(ctx, filePath)
 	return &RecordValidator{
 		headers:    headers,
-		normalizer: newRowNormalizer(sourceName, filePath, cfg),
-		skips:      newRowSkips(cfg, LocationFile(ctx, filePath)),
+		normalizer: normalizer,
+		skips:      newRowSkips(cfg, normalizer.locationFile),
+		balance:    newBalanceTally(cfg),
 	}
 }
 
@@ -121,13 +127,26 @@ func (v *RecordValidator) Keep(record []string, dataRow int) (bool, error) {
 	if v == nil {
 		return true, nil
 	}
-	if _, err := v.normalizer.fromRecord(v.headers, record, dataRow, dataRow+1); err != nil {
+	tx, err := v.normalizer.fromRecord(v.headers, record, dataRow, dataRow+1)
+	if err != nil {
 		if err := v.skips.handle(err, ""); err != nil {
 			return false, err
 		}
 		return false, nil
 	}
+	if err := v.balance.add(tx, v.normalizer); err != nil {
+		return false, err
+	}
 	return true, nil
+}
+
+// Balance returns the statement balance tallied over the kept rows; nil
+// unless the source configures parser.balance.
+func (v *RecordValidator) Balance() *BalanceCount {
+	if v == nil {
+		return nil
+	}
+	return v.balance.result()
 }
 
 // Skipped returns the number of skipped rows and the listed ones.

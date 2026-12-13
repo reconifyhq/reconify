@@ -29,6 +29,11 @@ type rowNormalizer struct {
 	// A normalizer serves one file on one goroutine, so no locking is needed.
 	currency    string
 	currencyRow int
+
+	// balance is the running balance of the row last normalized, when
+	// hasBalance is set (parser.balance.running_col).
+	balance    int64
+	hasBalance bool
 }
 
 func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) *rowNormalizer {
@@ -116,6 +121,9 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 
 	amount, err := n.amount(values, fileRowNum)
 	if err != nil {
+		return Transaction{}, err
+	}
+	if err := n.runningBalance(values, fileRowNum); err != nil {
 		return Transaction{}, err
 	}
 	var financials map[string]int64

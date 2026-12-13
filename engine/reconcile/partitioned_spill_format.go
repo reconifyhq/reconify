@@ -48,5 +48,8 @@ func spillParserCfg(cfg config.ParserCfg) config.ParserCfg {
 	// row's restored ID and location.
 	cfg.OnRowError = config.RowErrorFail
 	cfg.SkipBlankAmount = false
+	// Staging tallied the balance in file order; spill files hold the rows
+	// partition by partition, so a re-parse must not tally them again.
+	cfg.Balance = nil
 	return cfg
 }

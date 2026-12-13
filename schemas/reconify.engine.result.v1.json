@@ -400,6 +400,75 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "balances": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "integer"
+                  },
+                  "opening_minor": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "opening_from": {
+                    "type": "string"
+                  },
+                  "movement_minor": {
+                    "type": "integer"
+                  },
+                  "closing_minor": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "closing_from": {
+                    "type": "string"
+                  },
+                  "computed_closing_minor": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "difference_minor": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "running_order": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "rows",
+                  "movement_minor",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -5310,6 +5379,75 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "balances": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "integer"
+                    },
+                    "opening_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "opening_from": {
+                      "type": "string"
+                    },
+                    "movement_minor": {
+                      "type": "integer"
+                    },
+                    "closing_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "closing_from": {
+                      "type": "string"
+                    },
+                    "computed_closing_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "difference_minor": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "running_order": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "rows",
+                    "movement_minor",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -9193,6 +9331,75 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "balances": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer"
+                          },
+                          "opening_minor": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "opening_from": {
+                            "type": "string"
+                          },
+                          "movement_minor": {
+                            "type": "integer"
+                          },
+                          "closing_minor": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "closing_from": {
+                            "type": "string"
+                          },
+                          "computed_closing_minor": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "difference_minor": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "running_order": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "rows",
+                          "movement_minor",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -9418,6 +9625,75 @@
                       "rows_read",
                       "rows_kept",
                       "rows_filtered"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "balances": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "rows": {
+                        "type": "integer"
+                      },
+                      "opening_minor": {
+                        "type": [
+                          "null",
+                          "integer"
+                        ]
+                      },
+                      "opening_from": {
+                        "type": "string"
+                      },
+                      "movement_minor": {
+                        "type": "integer"
+                      },
+                      "closing_minor": {
+                        "type": [
+                          "null",
+                          "integer"
+                        ]
+                      },
+                      "closing_from": {
+                        "type": "string"
+                      },
+                      "computed_closing_minor": {
+                        "type": [
+                          "null",
+                          "integer"
+                        ]
+                      },
+                      "difference_minor": {
+                        "type": [
+                          "null",
+                          "integer"
+                        ]
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "running_order": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "rows",
+                      "movement_minor",
+                      "status"
                     ],
                     "additionalProperties": false
                   }

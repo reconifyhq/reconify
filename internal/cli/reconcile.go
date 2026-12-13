@@ -295,6 +295,18 @@ Formats:
 					setter.SetInputSummaries(inputSummaryProvider(inputStats, pair.Left, leftPath, counterparts, rightPaths))
 				}
 			}
+			// When a source declares parser.balance, its movement is tallied
+			// while it is parsed and the summary reports its balances.
+			if runReportsBalances(cfg, pair.Left, counterparts) {
+				inputStats, _ := parser.InputStatsFrom(ctx)
+				if inputStats == nil {
+					inputStats = parser.NewInputStats()
+					ctx = parser.WithInputStats(ctx, inputStats)
+				}
+				if setter, ok := w.(engine.BalanceSummarySetter); ok {
+					setter.SetBalanceSummaries(pair.Left, balanceSummaryProvider(cfg, inputStats, pair.Left, leftPath, counterparts, rightPaths))
+				}
+			}
 
 			// Audit mode: hash both input files and embed run provenance in output.
 			// Not yet supported for multi-counterpart (rights) pairs — BuildRunInfo's
@@ -755,6 +767,39 @@ func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, count
 				RowsSkipped:  count.RowsSkipped,
 				SkippedRows:  count.Skipped,
 			})
+		}
+		return out
+	}
+}
+
+// runReportsBalances reports whether any source in the run configures
+// parser.balance.
+func runReportsBalances(cfg *config.Config, left string, counterparts []string) bool {
+	for _, name := range append([]string{left}, counterparts...) {
+		if cfg.Sources[name].Parser.Balance != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// balanceSummaryProvider reports the balances of the sources that configure
+// parser.balance, the left source first, then counterparts in pair order.
+// Sources whose input was not read to the end are omitted.
+func balanceSummaryProvider(cfg *config.Config, stats *parser.InputStats, left, leftPath string, counterparts []string, rightPaths map[string]string) func() []engine.BalanceSummary {
+	return func() []engine.BalanceSummary {
+		sources := append([]string{left}, counterparts...)
+		var out []engine.BalanceSummary
+		for i, source := range sources {
+			balanceCfg := cfg.Sources[source].Parser.Balance
+			if balanceCfg == nil {
+				continue
+			}
+			count, ok := stats.Lookup(source, inputPath(i, leftPath, source, rightPaths))
+			if !ok || count.Balance == nil {
+				continue
+			}
+			out = append(out, count.Balance.BalanceSummary(source, balanceCfg))
 		}
 		return out
 	}
