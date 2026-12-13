@@ -21,6 +21,11 @@ type ConfigProposal struct {
 // in full but has fewer rows than the inference sample target.
 const ProposalWarningSmallSample = "small_sample"
 
+// ProposalWarningDateLayoutTie is the warning code for a date column whose
+// every sampled value reads equally under several layouts (all days 12 or
+// less), when evidence from the other file or the row order chose one.
+const ProposalWarningDateLayoutTie = "date_layout_tie"
+
 // ProposalWarning is a non-blocking note about one source of a proposal.
 type ProposalWarning struct {
 	Code    string `json:"code"`
@@ -30,6 +35,11 @@ type ProposalWarning struct {
 	// warning: the rows confidence was judged on, and the sample target.
 	SuccessfulRows int `json:"successful_rows,omitempty"`
 	TargetRows     int `json:"target_rows,omitempty"`
+	// Column and DateLayouts carry a date_layout_tie warning: the date
+	// column and the layouts that read it equally. The chosen one is the
+	// source's parser.date_layout in proposed_yaml.
+	Column      string   `json:"column,omitempty"`
+	DateLayouts []string `json:"date_layouts,omitempty"`
 }
 
 // InferredSource describes one source file and its proposed mappings.

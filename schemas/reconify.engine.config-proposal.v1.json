@@ -169,6 +169,18 @@
               },
               "target_rows": {
                 "type": "integer"
+              },
+              "column": {
+                "type": "string"
+              },
+              "date_layouts": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
