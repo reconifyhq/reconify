@@ -221,7 +221,9 @@ See [examples/reconify.yaml](examples/reconify.yaml) for a larger configuration 
 
 ## Inputs and normalization
 
-Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files. Set `type: auto` or omit `type` to infer the parser from the file extension. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
+Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files. Set `type: auto` or omit `type` to infer the parser from the file extension; `.csv`, `.tsv`, and `.txt` are read as CSV. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
+
+CSV sources may be separated by commas, semicolons, tabs, or pipes. Set `delimiter: ";"` for the semicolon exports of French and German banks and accounting tools (where `,` is the decimal separator), `delimiter: "\t"` for tabs, or `delimiter: "|"`. When `delimiter` is unset, `.tsv` files are tab-separated, `.txt` files have their separator detected from the header and first lines, and every other file, `.csv` included, stays comma-separated. `reconify inspect` detects and reports the separator of any delimited file, and `config infer` writes it into the proposed parser.
 
 Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator.
 

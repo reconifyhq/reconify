@@ -7,8 +7,8 @@ description: Parser types, fields, defaults, and format behavior.
 
 | Type | Files |
 |---|---|
-| `auto` or empty | Infer from `.csv`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. |
-| `csv` | CSV files with header row. |
+| `auto` or empty | Infer from `.csv`, `.tsv`, `.txt`, `.json`, `.ndjson`, `.xlsx`, `.xlsm`. |
+| `csv` | Delimited files with a header row: comma, semicolon, tab, or pipe. See [Delimiters](#delimiters). |
 | `json` | JSON arrays and NDJSON objects. |
 | `xlsx` | Modern Excel workbooks. |
 
@@ -19,6 +19,7 @@ Legacy `.xls` files are not supported.
 | Field | Required | Description |
 |---|---|---|
 | `type` | no | `csv`, `json`, `xlsx`, or `auto`. |
+| `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"` (tab), or `"\|"`. See [Delimiters](#delimiters). |
 | `sheet` | no | XLSX sheet name; first sheet is used when omitted. |
 | `date_col` | yes | Date column/key. |
 | `date_layout` | yes | Go time layout, for example `2006-01-02`. |
@@ -36,6 +37,44 @@ Legacy `.xls` files are not supported.
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
+
+## Delimiters
+
+French and German bank and accounting exports separate fields with `;` because `,` is their decimal separator. Set `delimiter` to read them as they are:
+
+```yaml
+type: auto
+delimiter: ";"
+date_col: "Date"
+date_layout: "02/01/2006"
+amount_col: "Montant"
+decimal: ","
+thousands: " "
+multiplier: 100
+```
+
+`Date;Libellé;Montant` with `03/11/2024;Loyer;-4 150,00` becomes an amount of `-415000`.
+
+| `delimiter` | Separator |
+|---|---|
+| `","` | Comma. |
+| `";"` | Semicolon. |
+| `"\t"` | Tab. Write it double-quoted; the plain or single-quoted escape `\t` is also accepted. |
+| `"\|"` | Pipe. Quote it: a bare `\|` starts a YAML block scalar. |
+
+An explicit `delimiter` always wins. When it is unset:
+
+| File | Separator |
+|---|---|
+| `.tsv` | Tab. |
+| `.txt` | Detected from the header and first lines. |
+| `.csv` and any other `csv` source | Comma, as before. A `.csv` file is never re-detected, so existing configs keep their behavior. |
+
+Detection reads at most the first 64 KiB, parses the header and up to 50 rows with each of comma, semicolon, tab, and pipe (respecting quotes, so a quoted `"Shop, Paris"` does not count), and keeps the separator that splits the header into more than one field with the same field count on every sampled row. A separator that gives a consistent count beats one that does not, then more fields wins, then comma wins a tie. It is deterministic.
+
+`reconify inspect` always detects the separator, whatever the extension, reports it as `delimiter` when it is not a comma, and accepts `--delimiter` to override detection. `config infer` writes `delimiter` into each proposed parser unless the extension already implies it (comma for `.csv`, tab for `.tsv`). When a comma read finds a single header column containing another separator, the parse error says which `delimiter` to set.
+
+A cell may contain the delimiter when it is quoted, so a comma-separated file with quoted `"1 234,56"` amounts reads with `decimal: ","` and the default comma delimiter. Large files reconciled with the partitioned backend stage rows to internal comma-separated spill files; the source delimiter is applied only when reading the source, so results are identical in every backend.
 
 ## Date layouts
 

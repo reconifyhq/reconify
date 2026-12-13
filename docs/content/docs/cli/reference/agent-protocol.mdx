@@ -99,6 +99,11 @@ By default `inspect` scans up to 1,000 rows; `--full` performs an exact scan of 
 to three representative, distinct raw values per column are included by default, configurable with
 `--sample-values` (`0` disables sample collection entirely).
 
+For delimited files (`.csv`, `.tsv`, `.txt`, or any file read as `csv`), `inspect` detects the field
+separator from the header and first lines among comma, semicolon, tab, and pipe, and reports it as
+`delimiter` when it is not a comma; a profile without `delimiter` is comma-separated. `--delimiter`
+overrides detection. `config infer` writes the detected separator into `parser.delimiter`.
+
 ```json
 {
   "schema": "reconify.engine.profile.v1",

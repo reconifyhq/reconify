@@ -31,7 +31,8 @@ sources:
 
 | Field | Required | Description |
 |---|---|---|
-| `type` | yes | Parser type: `csv`, `json`, `xlsx`, or `auto`. |
+| `type` | yes | Parser type: `csv`, `json`, `xlsx`, or `auto`. `auto` reads `.csv`, `.tsv`, and `.txt` as `csv`. |
+| `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"`, or `"\|"`. Unset: tab for `.tsv`, detected for `.txt`, comma otherwise. See [Parsers](./parsers#delimiters). |
 | `date_col` | yes | Column that contains the transaction date. |
 | `date_layout` | yes | Go time layout, such as `2006-01-02`. |
 | `amount_col` | yes, unless split | Column that contains the signed amount. |

@@ -103,7 +103,13 @@ alone are not sufficient evidence.
 - engine/reconcile/partitioned_queue.go: chunk event format, replay, bounded
   worker pool, cancellation, and queue metrics.
 - engine/reconcile/partitioned_staging.go: CSV partition files and row
-  sidecars.
+  sidecars. Staging reads each source with its own `parser.delimiter`.
+- engine/reconcile/partitioned_spill_format.go: the spill file format. Every
+  partition, duplicate, sorted, and carry-forward file is comma-separated
+  whatever the source delimiter; raw readers use newSpillReader and parser
+  reads use spillParserCfg, never the source's delimiter.
+- engine/reconcile/partitioned_delimiter_test.go: partitioned parity for
+  semicolon-, tab-, and pipe-separated sources.
 - engine/reconcile/partitioned_grouped.go: external sort and group merge.
 - engine/reconcile/partitioned_carry.go: multi-source unmatched carry-forward
   manifests.
