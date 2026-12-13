@@ -88,6 +88,29 @@
               "date_layout": {
                 "type": "string"
               },
+              "date_layout_candidates": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "layout": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "layout",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Date layouts that read the same, highest share of values when more than one did (for example 01/02/2006 and 02/01/2006 when every day is 12 or less). The column is then ambiguous and date_layout is only the first of them."
+              },
               "amount_format": {
                 "type": [
                   "null",

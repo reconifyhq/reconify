@@ -38,8 +38,14 @@ type ColumnProfile struct {
 	Ambiguous     bool            `json:"ambiguous"`
 	Candidates    []TypeCandidate `json:"candidates"`
 	DateLayout    string          `json:"date_layout,omitempty"`
-	AmountFormat  *AmountFormat   `json:"amount_format,omitempty"`
-	SampleValues  []string        `json:"sample_values,omitempty"`
+	// DateLayoutCandidates lists every date layout that read the same,
+	// highest number of values, when more than one did: a column whose days
+	// are all 12 or less reads equally as 01/02/2006 (month first) and
+	// 02/01/2006 (day first). The column is then ambiguous, and DateLayout is
+	// only the first candidate in priority order, not a settled reading.
+	DateLayoutCandidates []DateLayoutCandidate `json:"date_layout_candidates,omitempty" jsonschema:"Date layouts that read the same, highest share of values when more than one did (for example 01/02/2006 and 02/01/2006 when every day is 12 or less). The column is then ambiguous and date_layout is only the first of them."`
+	AmountFormat         *AmountFormat         `json:"amount_format,omitempty"`
+	SampleValues         []string              `json:"sample_values,omitempty"`
 	// DistinctCount and ValueCounts describe categorical columns (at most 20
 	// distinct values with a repeat, or values repeating four times on
 	// average; at most 1,000 distinct values; not date-typed), so a caller
@@ -59,6 +65,13 @@ type ValueCount struct {
 // confidence (fraction of non-empty sampled values that matched).
 type TypeCandidate struct {
 	Type       string  `json:"type"`
+	Confidence float64 `json:"confidence"`
+}
+
+// DateLayoutCandidate is one Go date layout that read a date column, with
+// the fraction of non-empty sampled values it parsed.
+type DateLayoutCandidate struct {
+	Layout     string  `json:"layout"`
 	Confidence float64 `json:"confidence"`
 }
 

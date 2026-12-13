@@ -154,6 +154,7 @@ func (c *columnCollector) buildColumnProfile(name string) schemas.ColumnProfile 
 	col.Ambiguous = classification.ambiguous
 	col.Candidates = classification.candidates
 	col.DateLayout = classification.dateLayout
+	col.DateLayoutCandidates = classification.dateCandidates
 	col.AmountFormat = classification.amountFormat
 	if c.sampleValues > 0 {
 		col.SampleValues = s.sampleValues
