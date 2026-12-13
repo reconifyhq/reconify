@@ -58,6 +58,12 @@ Apply these rules together with the schema:
   `config infer` as `sources[].currency`; neither writes a config key. A column that mixes symbols
   fails with `INPUT_MIXED_CURRENCY`: ask the user, then split the file or map `currency_col`. Set
   `strict_amounts: true` only when symbols must be rejected.
+- A row whose date or amount is empty or unparseable fails the run with `ROW_PARSE_ERROR` naming
+  the row and column. When the user confirms such rows are not transactions (draft invoices, memo
+  lines), set `parser.skip_blank_amount: true` when only their amount is blank, or
+  `parser.on_row_error: skip` for any unparseable row: they are left out of matching and listed
+  with their row, column, value, and reason in `summary.inputs[].skipped_rows`. Always tell the
+  user how many rows were skipped. Do not use `skip` to hide a wrong mapping or `date_layout`.
 - Map `ref_col` to the shared transaction identifier. Use `group_col` when a separate grouping key
   carries one-to-many or many-to-many semantics.
 - Map `name_col` when name-token matching or names in result rows are required.

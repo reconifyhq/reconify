@@ -192,6 +192,7 @@ stable `code`; recover by code:
 | `INPUT_MISMATCH`, `INPUT_UNREADABLE` | The file does not fit the mapping, or cannot be read. Rerun `inspect` on the real file and `check-source`; fix the path, `file_pattern`, header, or date layout. |
 | `INPUT_LIMIT_EXCEEDED` | The file breached a safety limit (`details.limit`, `details.value`, `details.max`). Do not raise or disable the limit on your own: report it to the user, who decides whether the file is trusted. |
 | `INPUT_MIXED_CURRENCY` | An amount column mixes currencies (`details.row`, `details.first`, `details.found`). Ask the user which currency applies; split the file by currency or map `currency_col`. Do not strip symbols yourself. |
+| `ROW_PARSE_ERROR` | One row's `details.column` did not parse at `details.row` (`details.value`, `details.reason`). Inspect that row. Fix the mapping or `date_layout` when the row is a real transaction; when it is not (a draft, a memo line), ask the user before setting `parser.on_row_error: skip`. Never skip rows only to make the run pass. |
 | `INFERENCE_AMBIGUOUS` | Read `details.reasons`, choose each uncertain mapping from the `inspect` profile, and write it explicitly. |
 | `VERIFICATION_FAILED` | Read the failing entries in `checks[]` and fix the artifact or mapping each names. |
 

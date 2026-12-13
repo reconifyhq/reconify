@@ -87,6 +87,40 @@ type ParserCfg struct {
 	// values before normalization. Excluded rows are counted, not reported as
 	// parse errors, and do not appear in results.
 	Filter []RowFilterCfg `yaml:"filter,omitempty"`
+	// OnRowError decides what a row that fails to parse (an empty or
+	// unparseable date, amount, or financial column) does to the run: "fail"
+	// (default) stops with a ROW_PARSE_ERROR diagnostic; "skip" leaves the row
+	// out of matching and lists it in summary.inputs[].skipped_rows.
+	OnRowError RowErrorPolicy `yaml:"on_row_error,omitempty"`
+	// SkipBlankAmount leaves out rows whose amount is blank (the amount
+	// column, or both debit and credit columns), such as draft invoices and
+	// memo lines, while every other row error still follows OnRowError.
+	// Skipped rows are reported like on_row_error: skip.
+	SkipBlankAmount bool `yaml:"skip_blank_amount,omitempty"`
+}
+
+// RowErrorPolicy is the parser.on_row_error setting.
+type RowErrorPolicy string
+
+const (
+	// RowErrorFail stops the run at the first row that fails to parse.
+	// Default when on_row_error is unset.
+	RowErrorFail RowErrorPolicy = "fail"
+	// RowErrorSkip leaves rows that fail to parse out of matching and reports
+	// them in the summary.
+	RowErrorSkip RowErrorPolicy = "skip"
+)
+
+// SkipRowErrors reports whether rows that fail to parse are skipped rather
+// than failing the run.
+func (p ParserCfg) SkipRowErrors() bool {
+	return p.OnRowError == RowErrorSkip
+}
+
+// MaySkipRows reports whether the parser may leave rows out because they
+// fail to parse: on_row_error: skip, or skip_blank_amount.
+func (p ParserCfg) MaySkipRows() bool {
+	return p.SkipRowErrors() || p.SkipBlankAmount
 }
 
 // RowFilterCfg is one row filter condition on a raw input column. Exactly one
@@ -652,6 +686,11 @@ func validateSource(name string, source Source) []error {
 
 	errs = append(errs, validateAmountColumns(name, parser)...)
 	errs = append(errs, validateRowFilter(name, parser.Filter)...)
+	switch parser.OnRowError {
+	case "", RowErrorFail, RowErrorSkip:
+	default:
+		errs = append(errs, fmt.Errorf("sources.%s.parser.on_row_error: must be one of [fail, skip] (got %q)", name, parser.OnRowError))
+	}
 
 	if len(parser.Decimal) > 1 {
 		errs = append(errs, fmt.Errorf("sources.%s.parser.decimal: must be a single character or empty (got %q)", name, parser.Decimal))

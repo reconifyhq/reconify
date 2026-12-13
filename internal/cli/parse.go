@@ -11,6 +11,7 @@ import (
 
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/spf13/cobra"
 )
 
@@ -61,6 +62,13 @@ Formats:
 				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("file %q not found", filePath), diagnosticCodeInputUnreadable)
 			}
 			resolvedPath := filePath
+			// A source that skips bad rows reports them on stderr after the
+			// parse, so the output never looks complete when rows were left out.
+			var inputStats *parser.InputStats
+			if source.Parser.MaySkipRows() {
+				inputStats = parser.NewInputStats()
+				cmd.SetContext(parser.WithInputStats(cmd.Context(), inputStats))
+			}
 
 			var parseErr error
 			switch format {
@@ -77,6 +85,11 @@ Formats:
 			}
 			if limitErr := inputDataErr(parseErr); limitErr != nil {
 				return limitErr
+			}
+			if parseErr == nil {
+				if count, ok := inputStats.Lookup(sourceName, resolvedPath); ok {
+					writeSkippedRows(cmd.ErrOrStderr(), sourceName, count)
+				}
 			}
 			return parseErr
 		},

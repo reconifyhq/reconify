@@ -18,6 +18,7 @@ import (
 	"github.com/reconifyhq/reconify/engine/duplicates"
 	"github.com/reconifyhq/reconify/engine/inference"
 	"github.com/reconifyhq/reconify/engine/matching"
+	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/reconifyhq/reconify/schemas"
 	"github.com/spf13/cobra"
 )
@@ -193,6 +194,11 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 		return err
 	}
 	cmd.PrintErrf("Scanning %q for duplicates...\n", filePath)
+	var inputStats *parser.InputStats
+	if parserCfg.MaySkipRows() {
+		inputStats = parser.NewInputStats()
+		ctx = parser.WithInputStats(ctx, inputStats)
+	}
 	report, err := duplicates.Find(ctx, sourceName, absPath, filePath, parserCfg, opts)
 	if err != nil {
 		if limitErr := inputLimitErr(err); limitErr != nil {
@@ -208,6 +214,9 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 	}
 	for _, warning := range report.Warnings {
 		cmd.PrintErrf("warning: %s\n", warning)
+	}
+	if count, ok := inputStats.Lookup(sourceName, absPath); ok {
+		writeSkippedRows(cmd.ErrOrStderr(), sourceName, count)
 	}
 	s := report.Summary
 	cmd.PrintErrf("Scanned %d rows: %d duplicate groups (%d exact, %d fuzzy), %d duplicate rows\n",

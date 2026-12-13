@@ -163,6 +163,10 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "An input file does not match its configured source mapping.",
 		},
+		diagnosticCodeRowParseError: {
+			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
+			Description: "A data row's configured date, amount, or financial column is empty or does not parse. details name the source, file, row (1-based, header is row 1), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
+		},
 		diagnosticCodeInferenceAmbiguous: {
 			Category: diagnosticCategoryInference, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
 			Description: "Inference could not select confident date, amount, or reference mappings.",

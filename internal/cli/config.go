@@ -211,16 +211,31 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 		if err != nil {
 			return inputErrFrom(attributeLimitSource(err, name), fmt.Sprintf("failed to parse sample rows: %v", err), diagnosticCodeInputMismatch)
 		}
+		// Sampled rows the source would skip (on_row_error: skip, or a blank
+		// amount under skip_blank_amount) are reported as warnings. If no
+		// sampled row parses, the mapping or layout is wrong and skipping
+		// would drop the whole file, so that still fails.
+		canSkip := result.MixedCurrency == nil && result.SuccessfulRows > 0
+		skipped, fatal := 0, 0
 		for _, rowErr := range result.Errors {
+			if canSkip && (source.Parser.SkipRowErrors() || (source.Parser.SkipBlankAmount && rowErr.BlankAmount)) {
+				skipped++
+				logf("[!] row %d: %s\n", rowErr.Row, rowErr.Message)
+				continue
+			}
+			fatal++
 			logf("[x] row %d: %s\n", rowErr.Row, rowErr.Message)
+		}
+		if skipped > 0 {
+			logf("[!] %d of %d sampled rows failed to parse and would be skipped\n", skipped, result.RowsScanned)
 		}
 		if len(result.Errors) > 0 && result.MixedCurrency != nil {
 			result.MixedCurrency.Source = name
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
 			return mixedCurrencyErr(result.MixedCurrency)
 		}
-		if len(result.Errors) > 0 {
-			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
+		if fatal > 0 {
+			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", fatal, result.RowsScanned)
 			return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("source %q has invalid sample rows", name), diagnosticCodeInputMismatch)
 		}
 		if result.RowsFiltered > 0 {
@@ -313,25 +328,27 @@ Agents can call this once to self-bootstrap context without reading the source c
 							"parser": map[string]interface{}{
 								"type": "object", "required": true,
 								"fields": map[string]interface{}{
-									"type":           map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension: .csv, .tsv, and .txt are csv; .json and .ndjson are json; .xlsx and .xlsm are xlsx."},
-									"delimiter":      map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv source: \",\", \";\", \"\\t\" (tab; write it double-quoted in YAML), or \"|\". Explicit values always win. When unset, .tsv is tab, .txt is detected from the header and first lines, and every other file (.csv included) is comma. Ignored for json and xlsx."},
-									"date_col":       map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date."},
-									"date_layout":    map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format."},
-									"amount_col":     map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},
-									"debit_col":      map[string]interface{}{"type": "string", "required": false, "description": "Debit column of a split-amount export (ledgers, FEC). Set together with credit_col instead of amount_col. Each row fills one side; the other is empty or zero."},
-									"credit_col":     map[string]interface{}{"type": "string", "required": false, "description": "Credit column of a split-amount export. Set together with debit_col instead of amount_col."},
-									"sign":           map[string]interface{}{"type": "string", "enum": []string{"debit_positive", "credit_positive"}, "default": "debit_positive", "description": "Split-amount sign. debit_positive: amount = debit - credit (ledger convention). credit_positive: amount = credit - debit (bank-statement convention, credits are money in). Only valid with debit_col and credit_col."},
-									"multiplier":     map[string]interface{}{"type": "integer", "required": true, "description": "Multiply parsed amount to convert to minor units (e.g. 100 for dollar→cents)."},
-									"decimal":        map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator character."},
-									"thousands":      map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
-									"currency_col":   map[string]interface{}{"type": "string", "required": false, "description": "Column name for currency code."},
-									"name_col":       map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
-									"ref_col":        map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
-									"group_col":      map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
-									"tz":             map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
-									"sheet":          map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
-									"skip_raw":       map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
-									"strict_amounts": map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code ($1,234.56, 1 234,56 €, EUR 12,00) is ignored, a trailing minus (45.00-) is read as negative, and a column mixing currencies fails with INPUT_MIXED_CURRENCY."},
+									"type":              map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension: .csv, .tsv, and .txt are csv; .json and .ndjson are json; .xlsx and .xlsm are xlsx."},
+									"delimiter":         map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv source: \",\", \";\", \"\\t\" (tab; write it double-quoted in YAML), or \"|\". Explicit values always win. When unset, .tsv is tab, .txt is detected from the header and first lines, and every other file (.csv included) is comma. Ignored for json and xlsx."},
+									"date_col":          map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date."},
+									"date_layout":       map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format."},
+									"amount_col":        map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},
+									"debit_col":         map[string]interface{}{"type": "string", "required": false, "description": "Debit column of a split-amount export (ledgers, FEC). Set together with credit_col instead of amount_col. Each row fills one side; the other is empty or zero."},
+									"credit_col":        map[string]interface{}{"type": "string", "required": false, "description": "Credit column of a split-amount export. Set together with debit_col instead of amount_col."},
+									"sign":              map[string]interface{}{"type": "string", "enum": []string{"debit_positive", "credit_positive"}, "default": "debit_positive", "description": "Split-amount sign. debit_positive: amount = debit - credit (ledger convention). credit_positive: amount = credit - debit (bank-statement convention, credits are money in). Only valid with debit_col and credit_col."},
+									"multiplier":        map[string]interface{}{"type": "integer", "required": true, "description": "Multiply parsed amount to convert to minor units (e.g. 100 for dollar→cents)."},
+									"decimal":           map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator character."},
+									"thousands":         map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
+									"currency_col":      map[string]interface{}{"type": "string", "required": false, "description": "Column name for currency code."},
+									"name_col":          map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
+									"ref_col":           map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
+									"group_col":         map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
+									"tz":                map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
+									"sheet":             map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
+									"skip_raw":          map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
+									"strict_amounts":    map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code ($1,234.56, 1 234,56 €, EUR 12,00) is ignored, a trailing minus (45.00-) is read as negative, and a column mixing currencies fails with INPUT_MIXED_CURRENCY."},
+									"on_row_error":      map[string]interface{}{"type": "string", "enum": []string{"fail", "skip"}, "default": "fail", "description": "What a row whose date, amount, or financial column is empty or unparseable does. fail stops with ROW_PARSE_ERROR (exit 2) naming the row and column. skip leaves the row out of matching, counts it in summary.inputs[].rows_skipped, and lists it (row, column, value, reason) in summary.inputs[].skipped_rows. Mixed currencies and malformed CSV still fail."},
+									"skip_blank_amount": map[string]interface{}{"type": "boolean", "default": false, "description": "Leave out rows whose amount (amount_col, or both debit_col and credit_col) is blank, such as draft invoices and memo lines, even when their date is blank too. Other row errors still follow on_row_error. Skipped rows are reported in summary.inputs[].skipped_rows."},
 									"filter": map[string]interface{}{"type": "array[condition]", "required": false, "description": "Keep only rows matching every condition, evaluated on trimmed raw cell values before normalization (case-sensitive). Excluded rows are counted in summary.inputs, not reported as errors. A missing filter column is an error.", "item_schema": map[string]interface{}{
 										"column": map[string]interface{}{"type": "string", "required": true, "description": "Raw input column to test."},
 										"equals": map[string]interface{}{"type": "string", "required": false, "description": "Keep rows whose value equals this string."},

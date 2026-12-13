@@ -37,6 +37,8 @@ Legacy `.xls` files are not supported.
 | `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. See [Currency symbols in amounts](#currency-symbols-in-amounts). |
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
+| `on_row_error` | no | `fail` (default) or `skip`. See [Rows that fail to parse](#rows-that-fail-to-parse). |
+| `skip_blank_amount` | no | `true` skips only rows with a blank amount. See [Rows that fail to parse](#rows-that-fail-to-parse). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
 
 ## Delimiters
@@ -161,6 +163,35 @@ Excluded rows are not parsed, so they cannot cause parse errors, and they do not
 When any source in a run has a filter, the result summary reports `inputs`, one entry per source with `rows_read`, `rows_kept`, and `rows_filtered`. `config check-source` reports the rows excluded from its sample. To find a filter value, run `reconify inspect`: categorical columns list their `value_counts`.
 
 Filters behave identically for CSV, JSON, NDJSON, and XLSX inputs, and in every index backend, including partitioned runs.
+
+## Rows that fail to parse
+
+A row whose date, amount, debit/credit, or financial column is empty or does not parse stops the run by default (`on_row_error: fail`). The failure is the diagnostic `ROW_PARSE_ERROR` (category `input`, exit `2`), whose `details` name the `source`, `file`, `row` (the header is row 1; for JSON, the object number), `sheet` for XLSX, `column`, raw `value`, and `reason`.
+
+When the file is right and some rows are not transactions, such as draft invoices with a blank amount or memo lines, skip them:
+
+```yaml
+on_row_error: skip
+```
+
+To skip only rows whose amount is blank (the amount column, or both `debit_col` and `credit_col`) and keep failing on every other bad row, set `skip_blank_amount` instead:
+
+```yaml
+skip_blank_amount: true
+```
+
+With `skip_blank_amount`, the blank amount is checked before the date, so a memo line whose date is blank too is skipped. A bad date on a row that has an amount still fails with `ROW_PARSE_ERROR`.
+
+Skipped rows are left out of matching and never hidden. When any source in a run skips rows, the summary reports `inputs`, and each source's entry gains `rows_skipped` and `skipped_rows`:
+
+```json
+{"source": "invoices", "rows_read": 3, "rows_kept": 2, "rows_filtered": 0, "rows_skipped": 1,
+ "skipped_rows": [{"file": "invoices.csv", "row": 3, "column": "Amount", "value": "", "reason": "amount column \"Amount\" is empty"}]}
+```
+
+`rows_kept` counts only the rows that entered matching (`rows_read - rows_filtered - rows_skipped`). `skipped_rows` lists the first 100; `rows_skipped` is always the full count. `reconcile` and `parse` also print a `skipped_rows` warning on stderr, the table summary adds `skipped=invoices:1/3`, and `reconify explain` reports a `skipped_rows` finding. With `--format csv`, each listed row is a `skipped_row` event before the `summary` row, with its `source`, its location in the `left_*` columns (left source) or `right_*` columns (counterpart), and `skipped_column`, `skipped_value`, and `skipped_reason`; the summary row's `rows_skipped` is the total. `config check-source` reports bad sampled rows as warnings, but still fails when no sampled row parses, because that points to a wrong column or `date_layout`.
+
+`skip` covers only rows whose own cells do not parse. A column that mixes currencies (`INPUT_MIXED_CURRENCY`), malformed CSV, and input limit breaches still fail. Transaction IDs and locations keep the physical row in every backend, including partitioned runs.
 
 ## Split debit and credit columns
 

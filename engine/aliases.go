@@ -36,6 +36,7 @@ type DuplicateGroup = domain.DuplicateGroup
 type Summary = domain.Summary
 type SourceSummary = domain.SourceSummary
 type InputSummary = domain.InputSummary
+type SkippedRow = domain.SkippedRow
 type Result = domain.Result
 type RunInfo = domain.RunInfo
 type FileInfo = domain.FileInfo

@@ -15,6 +15,9 @@ import (
 type RowError struct {
 	Row     int    `json:"row"`
 	Message string `json:"message"`
+	// BlankAmount marks a row whose amount (or both debit and credit) is
+	// blank, which parser.skip_blank_amount skips.
+	BlankAmount bool `json:"-"`
 }
 
 // Result describes a bounded validation scan.
@@ -77,6 +80,12 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 			result.RowsFiltered++
 			return nil
 		}
+		// Mirror the parser: with skip_blank_amount a blank amount is found
+		// before the date is checked.
+		if cfg.SkipBlankAmount && blankAmount(row, cfg) {
+			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: blankAmountMessage(cfg), BlankAmount: true})
+			return nil
+		}
 		date := strings.TrimSpace(value(row, cfg.DateCol))
 		if date == "" {
 			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("date column %q is empty", cfg.DateCol)})
@@ -100,7 +109,7 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 		}
 		amount := strings.TrimSpace(value(row, cfg.AmountCol))
 		if amount == "" {
-			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("amount column %q is empty", cfg.AmountCol)})
+			result.Errors = append(result.Errors, RowError{Row: rowNum, Message: fmt.Sprintf("amount column %q is empty", cfg.AmountCol), BlankAmount: true})
 			return nil
 		}
 		_, currency, err := parser.ParseAmountCurrency(amount, decimal, cfg.Thousands, cfg.Multiplier, cfg.StrictAmounts)
@@ -129,4 +138,20 @@ func value(row map[string]string, column string) string {
 		}
 	}
 	return ""
+}
+
+func blankAmountMessage(cfg config.ParserCfg) string {
+	if cfg.SplitAmount() {
+		return fmt.Sprintf("split amount (debit_col %q, credit_col %q) is empty", cfg.DebitCol, cfg.CreditCol)
+	}
+	return fmt.Sprintf("amount column %q is empty", cfg.AmountCol)
+}
+
+// blankAmount reports whether row's amount column, or both its debit and
+// credit columns, are empty after trimming.
+func blankAmount(row map[string]string, cfg config.ParserCfg) bool {
+	if cfg.SplitAmount() {
+		return strings.TrimSpace(value(row, cfg.DebitCol)) == "" && strings.TrimSpace(value(row, cfg.CreditCol)) == ""
+	}
+	return strings.TrimSpace(value(row, cfg.AmountCol)) == ""
 }

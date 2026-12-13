@@ -19,6 +19,7 @@ type filteredWriter struct {
 	warnedNoGroup  bool
 	warnedNoM2M    bool
 	warnedNoSubset bool
+	warnedSkipped  bool
 }
 
 func (f *filteredWriter) ObserveWarning(warning Warning) {
@@ -91,8 +92,26 @@ func (f *filteredWriter) WriteSummary(s Summary) error {
 	}
 	if f.inputs != nil {
 		s.Inputs = f.inputs()
+		f.warnSkippedRows(s.Inputs)
 	}
 	return f.inner.WriteSummary(s)
+}
+
+// warnSkippedRows reports, once per run, each source that skipped rows that
+// failed to parse, so a terminal run never looks clean when data was left out.
+func (f *filteredWriter) warnSkippedRows(inputs []InputSummary) {
+	if f.warnedSkipped {
+		return
+	}
+	f.warnedSkipped = true
+	for _, input := range inputs {
+		if input.RowsSkipped > 0 {
+			f.ObserveWarning(Warning{
+				Code:    WarningSkippedRows,
+				Message: SkippedRowsMessage(input.Source, input.RowsSkipped, input.SkippedRows),
+			})
+		}
+	}
 }
 
 // SetInputSummaries installs a provider for Summary.Inputs. It is called when
