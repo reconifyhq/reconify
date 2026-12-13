@@ -12,11 +12,31 @@ type ConfigProposal struct {
 	Sources      []InferredSource `json:"sources"`
 	ProposedYAML string           `json:"proposed_yaml"`
 	Reasons      []string         `json:"reasons,omitempty"`
+	// Warnings never block a ready status; they flag facts a caller may want
+	// to confirm with the user before relying on the proposal.
+	Warnings []ProposalWarning `json:"warnings,omitempty"`
+}
+
+// ProposalWarningSmallSample is the warning code for a source that was read
+// in full but has fewer rows than the inference sample target.
+const ProposalWarningSmallSample = "small_sample"
+
+// ProposalWarning is a non-blocking note about one source of a proposal.
+type ProposalWarning struct {
+	Code    string `json:"code"`
+	Source  string `json:"source"`
+	Message string `json:"message"`
+	// SuccessfulRows and TargetRows carry the row counts of a small_sample
+	// warning: the rows confidence was judged on, and the sample target.
+	SuccessfulRows int `json:"successful_rows,omitempty"`
+	TargetRows     int `json:"target_rows,omitempty"`
 }
 
 // InferredSource describes one source file and its proposed mappings.
 type InferredSource struct {
-	Name       string              `json:"name"`
+	Name string `json:"name"`
+	// File is the path written to the source's file_pattern: as given, or
+	// relative to the --out directory.
 	File       string              `json:"file"`
 	Format     string              `json:"format"`
 	Validation InferenceValidation `json:"validation"`

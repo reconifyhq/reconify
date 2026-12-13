@@ -448,7 +448,7 @@ func TestInferConfigTool(t *testing.T) {
 }
 
 func TestInferConfigAmbiguousIsError(t *testing.T) {
-	dir := settlementWorkspace(t) // 2-row inputs cannot pass the 100-row gate
+	dir := ambiguousWorkspace(t)
 	c := startToolClient(t, dir)
 	out := c.callTool("infer_config", map[string]any{"left": "inputs/left.csv", "right": "inputs/right.csv", "out": "x.yaml"})
 	if !out.IsError || diagnosticCode(t, out) != "INFERENCE_AMBIGUOUS" {
@@ -489,7 +489,7 @@ func TestReconcileAutoTool(t *testing.T) {
 }
 
 func TestReconcileAutoAmbiguousIsError(t *testing.T) {
-	dir := settlementWorkspace(t)
+	dir := ambiguousWorkspace(t)
 	c := startToolClient(t, dir)
 	out := c.callTool("reconcile_auto", map[string]any{"left": "inputs/left.csv", "right": "inputs/right.csv", "out": "auto.ndjson"})
 	if !out.IsError || diagnosticCode(t, out) != "INFERENCE_AMBIGUOUS" {

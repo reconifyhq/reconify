@@ -1,0 +1,30 @@
+Date,Transaction Type,Num,Name,Memo/Description,Split,Amount,Balance
+11/01/2024,Expense,4100,Acme Supplies,Acme Supplies Nov,Operating Expenses,-99.38,24900.62
+11/02/2024,Expense,4101,Blue Bottle,Blue Bottle Nov,Operating Expenses,-1857.01,23043.61
+11/03/2024,Expense,4102,City Utilities,City Utilities Nov,Operating Expenses,-687.88,22355.73
+11/04/2024,Deposit,4103,Stripe Transfer,Stripe Transfer Nov,Accounts Receivable,1598.82,23954.55
+11/05/2024,Expense,4104,Gusto Payroll,Gusto Payroll Nov,Operating Expenses,-2039.16,21915.39
+11/06/2024,Expense,4105,Comcast,Comcast Nov,Operating Expenses,-305.09,21610.30
+11/07/2024,Expense,4106,Staples,Staples Nov,Operating Expenses,-2179.48,19430.82
+11/08/2024,Expense,4107,AWS,AWS Nov,Operating Expenses,-1107.24,18323.58
+11/09/2024,Expense,4108,WeWork,WeWork Nov,Operating Expenses,-1602.93,16720.65
+11/10/2024,Deposit,4109,Client Payment,Client Payment Nov,Accounts Receivable,2374.56,19095.21
+11/11/2024,Expense,4110,Acme Supplies,Acme Supplies Nov,Operating Expenses,-670.67,18424.54
+11/12/2024,Expense,4111,Blue Bottle,Blue Bottle Nov,Operating Expenses,-747.98,17676.56
+11/13/2024,Expense,4112,City Utilities,City Utilities Nov,Operating Expenses,-1715.32,15961.24
+11/14/2024,Deposit,4113,Stripe Transfer,Stripe Transfer Nov,Accounts Receivable,2687.78,18649.02
+11/15/2024,Expense,4114,Gusto Payroll,Gusto Payroll Nov,Operating Expenses,-1907.30,16741.72
+11/16/2024,Expense,4115,Comcast,Comcast Nov,Operating Expenses,-269.05,16472.67
+11/17/2024,Expense,4116,Staples,Staples Nov,Operating Expenses,-553.70,15918.97
+11/19/2024,Expense,4118,WeWork,WeWork Nov,Operating Expenses,-1953.03,13965.94
+11/20/2024,Deposit,4119,Client Payment,Client Payment Nov,Accounts Receivable,255.50,14221.44
+11/21/2024,Expense,4120,Acme Supplies,Acme Supplies Nov,Operating Expenses,-1125.22,13096.22
+11/22/2024,Expense,4121,Blue Bottle,Blue Bottle Nov,Operating Expenses,-218.85,12877.37
+11/23/2024,Expense,4122,City Utilities,City Utilities Nov,Operating Expenses,-2485.06,10392.31
+11/24/2024,Deposit,4123,Stripe Transfer,Stripe Transfer Nov,Accounts Receivable,2164.70,12557.01
+11/25/2024,Expense,4124,Gusto Payroll,Gusto Payroll Nov,Operating Expenses,-3099.40,9457.61
+11/26/2024,Expense,4125,Comcast,Comcast Nov,Operating Expenses,-919.45,8538.16
+11/27/2024,Expense,4126,Staples,Staples Nov,Operating Expenses,-1441.49,7096.67
+11/28/2024,Expense,4127,AWS,AWS Nov,Operating Expenses,-32.06,7064.61
+11/01/2024,Expense,4128,WeWork,WeWork Nov,Operating Expenses,-1910.24,5154.37
+11/02/2024,Deposit,4129,Client Payment,Client Payment Nov,Accounts Receivable,672.74,5827.11

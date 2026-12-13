@@ -101,3 +101,65 @@ func TestConfigInferMissingFileUsesUnreadableDiagnostic(t *testing.T) {
 		t.Fatalf("diagnostic code = %q, want %q", cliErr.Diagnostic.Code, diagnosticCodeInputUnreadable)
 	}
 }
+
+// TestConfigInferOutWritesPortablePatterns covers #160: with --out, each
+// file_pattern is relative to the config's directory, so the saved config
+// still runs after the whole directory is moved.
+func TestConfigInferOutWritesPortablePatterns(t *testing.T) {
+	root := t.TempDir()
+	workspace := filepath.Join(root, "workspace")
+	inputs := filepath.Join(workspace, "inputs")
+	if err := os.MkdirAll(inputs, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bank.csv", "ledger.csv"} {
+		data, err := os.ReadFile(writeInferInput(t, "reference")) // #nosec G304 -- test path is created above.
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(inputs, name), data, 0o600); err != nil { // #nosec G703 -- test temp dir.
+			t.Fatal(err)
+		}
+	}
+	outPath := filepath.Join(workspace, "reconify.yaml")
+	root1 := newRootCmd("test", "test")
+	var stdout bytes.Buffer
+	root1.SetOut(&stdout)
+	root1.SetArgs([]string{"config", "infer", "--left", filepath.Join(inputs, "bank.csv"), "--right", filepath.Join(inputs, "ledger.csv"), "--out", outPath})
+	if err := root1.Execute(); err != nil {
+		t.Fatalf("infer: %v", err)
+	}
+	data, err := os.ReadFile(outPath) // #nosec G304 -- test path is created above.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "file_pattern: inputs/bank.csv") || !strings.Contains(string(data), "file_pattern: inputs/ledger.csv") || strings.Contains(string(data), root) {
+		t.Fatalf("file_pattern is not relative to the config directory:\n%s", data)
+	}
+
+	moved := filepath.Join(root, "moved")
+	if err := os.Rename(workspace, moved); err != nil {
+		t.Fatal(err)
+	}
+	resultPath := filepath.Join(root, "result.json")
+	reconcile := newRootCmd("test", "test")
+	reconcile.SetArgs([]string{"reconcile", "--config", filepath.Join(moved, "reconify.yaml"), "--format", "json", "--out", resultPath})
+	if err := reconcile.Execute(); err != nil {
+		t.Fatalf("reconcile after move: %v", err)
+	}
+	var result struct {
+		Summary struct {
+			Matched int `json:"matched"`
+		} `json:"summary"`
+	}
+	raw, err := os.ReadFile(resultPath) // #nosec G304 -- test path is created above.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Summary.Matched != 100 {
+		t.Fatalf("matched = %d after move, want 100", result.Summary.Matched)
+	}
+}
