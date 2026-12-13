@@ -164,7 +164,8 @@ A stdio JSON-RPC server, identity `reconify-engine`, with no extra module depend
 re-executes the current binary with `--agent`, so MCP responses follow the same diagnostics and exit
 codes as the CLI. Results stay in files; `get_summary` and `list_exceptions` stream them.
 `find_duplicates` wraps `reconify duplicates`: a bounded, deterministic single-file scan that returns the
-`reconify.engine.duplicates.v1` report inline, or only its summary when `out` is set. See
+`reconify.engine.duplicates.v1` report inline, or only its summary when `out` is set.
+`three_way_match` wraps `reconify three-way` the same way, with the `reconify.engine.three-way.v1` report. See
 `docs/content/docs/cli/mcp/index.md`.
 
 ## Gates

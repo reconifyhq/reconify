@@ -19,6 +19,7 @@ order from the directory that will contain `reconify.yaml`.
 | Memory, wall time, or artifact size is the binding constraint | `reconify-engine-performance` |
 | The workflow must run unattended with an exit-code policy | `reconify-engine-ci` |
 | Find payments made twice inside one file, with no counterpart to reconcile against | `reconify-engine-cli` (`duplicates`) |
+| Check supplier invoices against purchase orders and goods receipts (three-way match) | `reconify-engine-cli` (`three-way`) |
 
 This skill owns the end-to-end sequence. Delegate only for config detail at checkpoint 3, a large
 input at checkpoint 4, and diagnosis at checkpoint 5 or 6, then return here. Do not hand the whole

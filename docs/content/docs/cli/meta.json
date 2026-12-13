@@ -16,6 +16,7 @@
     "guides/ingestion",
     "guides/reconcile",
     "guides/find-duplicates",
+    "guides/three-way-match",
     "guides/read-results",
     "guides/large-files",
     "guides/audit-and-deterministic-runs",

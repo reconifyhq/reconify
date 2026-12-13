@@ -77,6 +77,7 @@ with a `USAGE_ERROR` diagnostic so the model can correct itself.
 | `reconcile` | Run one configured pair and write the result to a file. | `out`, `config?`, `pair?`, `format?`, `result_mode?`, `deterministic?` | `out` |
 | `reconcile_auto` | Infer a config and reconcile two files in one call, when confident. | `left`, `right`, `out` | `out` |
 | `find_duplicates` | Find duplicate payments in one file: exact key and fuzzy amount, date, and name rules. | `file`, `auto?`, `source?`, `config?`, `rules?`, `key?`, `name_col?`, `amount_tolerance_minor?`, `date_window_days?`, `name_threshold?`, `max_candidates?`, `fail_if_duplicates?`, `out?` | `out` only |
+| `three_way_match` | Match purchase order, goods receipt, and invoice lines with quantity and price checks. | `purchase_orders?`, `goods_receipts?`, `invoices?`, `config?`, `match_on?`, `price_tolerance_percent?`, `price_tolerance_minor?`, `quantity_tolerance?`, `quantity_tolerance_percent?`, `amount_tolerance_minor?`, `fail_if_exceptions?`, `out?` | `out` only |
 | `get_summary` | Read only the summary counters from a result file. | `result` | no |
 | `list_exceptions` | Page through exception events in a result file. | `result`, `types?`, `limit?`, `offset?` | no |
 | `explain_result` | Deterministic `reconify.engine.explanation.v1` summary of a result. | `result`, `top?` | no |
@@ -88,6 +89,13 @@ with a `USAGE_ERROR` diagnostic so the model can correct itself.
 `reconify.engine.duplicates.v1` report inline, or, when `out` is set, writes it there and returns only the
 status, `rules`, `summary`, and any `warnings`. Duplicates found are not an error; with `fail_if_duplicates`
 the reported `exit_code` is 4. Pass `auto: true` to infer the columns, or `source` to use a configured one.
+
+### Three-way match
+
+`three_way_match` mirrors `reconify three-way`: it returns the `reconify.engine.three-way.v1` report inline, or,
+when `out` is set, writes it there and returns the status, `match_on`, `documents`, `tolerances`, `summary`,
+and the per-PO and per-invoice totals. Files come from the three file arguments or from `three_way` in the
+config. Exception lines are not an error; with `fail_if_exceptions` the reported `exit_code` is 4.
 
 ### Results go to files, not into the conversation
 

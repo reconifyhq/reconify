@@ -80,6 +80,37 @@ Finding duplicates exits `0`. Add `--fail-if-duplicates` for a gate: exit `4` (d
 `DUPLICATES_FOUND`) after the report is written. A fuzzy group is a candidate, not a verdict: report
 the rows and let the user decide whether a repeat is a real second payment.
 
+## Three-way match purchase orders, receipts, and invoices
+
+```bash
+reconify three-way --purchase-orders po.csv --goods-receipts gr.csv --invoices inv.csv --price-tolerance-percent 2
+reconify three-way --format csv --out three-way.csv      # files and columns from three_way: in reconify.yaml
+```
+
+`three-way` checks each supplier invoice line against its purchase order line and the goods received,
+joined by PO number and line number (or item code with `--match-on item`; the default picks line when
+every file has a line column). It prints `reconify.engine.three-way.v1` (`reconify schema three-way`).
+Columns not set under `three_way.<document>.parser` are detected from header names; before trusting a
+result, read `documents.<document>.columns` and `detected` and confirm each field read the column the
+user means. A missing column fails with `INPUT_MISMATCH` and lists the headers: set the column in
+`reconify.yaml` rather than renaming the file's headers.
+
+| Status | Meaning | Exception |
+|---|---|---|
+| `not_ordered` | receipt or invoice line with no PO line | yes |
+| `not_received` | invoiced, nothing received | yes |
+| `quantity_variance` | invoiced more than received or ordered, beyond tolerance | yes |
+| `price_variance` | unit price outside tolerance, currency mismatch, or line total ≠ quantity × unit price | yes |
+| `not_invoiced` | open PO line | no |
+| `matched` | none of the above | no |
+
+`issues` lists every problem on a line; the status is the most severe. Tolerances default to `0`;
+each pair (`--price-tolerance-percent`/`--price-tolerance-minor`,
+`--quantity-tolerance`/`--quantity-tolerance-percent`) allows the larger limit. Quantities and unit
+prices are exact decimal strings, and unit prices are in minor units per unit. Exceptions exit `0`; add
+`--fail-if-exceptions` for a gate: exit `4` (diagnostic `THREE_WAY_EXCEPTIONS_FOUND`) after the report
+is written. Report variances with their rows and deltas; whether to pay is the user's call.
+
 ## Verify the deliverables
 
 ```bash

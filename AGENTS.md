@@ -47,6 +47,7 @@ Use `make check-fast` (or `go test ./...`) for quick verification while iteratin
 - Status, progress, and validation messages go to stderr.
 - `parse` formats: `ndjson`, `csv`, `table`, `json`.
 - `duplicates` scans one file (a configured `--source` or `--auto`) and emits `reconify.engine.duplicates.v1` as `json`, `csv`, or `table`. Duplicates found exit `0`; `--fail-if-duplicates` exits `4` with diagnostic `DUPLICATES_FOUND`. Its fuzzy rule is bounded by `--max-candidates`. The MCP tool is `find_duplicates`.
+- `three-way` matches purchase order, goods receipt, and invoice lines (files from flags or `three_way` in `reconify.yaml`; unset columns are detected from headers) and emits `reconify.engine.three-way.v1` as `json`, `csv`, or `table`. Exceptions exit `0`; `--fail-if-exceptions` exits `4` with diagnostic `THREE_WAY_EXCEPTIONS_FOUND`. The MCP tool is `three_way_match`.
 - `reconcile` formats: `json`, `json-stream`, `ndjson`, `csv`, `table`.
 - Prefer `ndjson` or `csv` for large reconciliation jobs.
 - `--result-mode` controls event emission: `all` (default), `exceptions_only` (suppress clean matches), `summary_only` (suppress all item events). Can also be set per-pair as `result_mode` in YAML. CLI flag overrides pair config.
