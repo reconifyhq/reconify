@@ -120,6 +120,9 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "currency": {
+                "type": "string"
               }
             },
             "required": [

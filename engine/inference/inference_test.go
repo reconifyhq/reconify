@@ -639,3 +639,60 @@ func TestInferWritesFilePatternAsGiven(t *testing.T) {
 		t.Fatalf("proposal leaks the working directory:\n%s", got.ProposedYAML)
 	}
 }
+
+// currencyCSV writes 100 rows whose amount cells come from cell(i).
+func currencyCSV(t *testing.T, cell func(i int) string) string {
+	t.Helper()
+	var data strings.Builder
+	data.WriteString("date,amount,reference\n")
+	for i := 0; i < 100; i++ {
+		fmt.Fprintf(&data, "2024-01-%02d,\"%s\",REF-%03d\n", (i%28)+1, cell(i), i)
+	}
+	path := filepath.Join(t.TempDir(), "input.csv")
+	if err := os.WriteFile(path, []byte(data.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestInferReportsSourceCurrencyFromAmountSymbols(t *testing.T) {
+	usd := currencyCSV(t, func(i int) string { return fmt.Sprintf("$%d.00", i+1) })
+	eur := currencyCSV(t, func(i int) string { return fmt.Sprintf("%d,00 €", i+1) })
+	got, cfg, err := InferWithConfig(context.Background(), usd, eur)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "ready" {
+		t.Fatalf("status = %q, want ready; reasons: %v", got.Status, got.Reasons)
+	}
+	if got.Sources[0].Currency != "USD" || got.Sources[1].Currency != "EUR" {
+		t.Fatalf("currencies = %q, %q; want USD, EUR", got.Sources[0].Currency, got.Sources[1].Currency)
+	}
+	for _, source := range got.Sources {
+		for _, mapping := range source.Mappings {
+			if mapping.Role == "amount" && (mapping.Column != "amount" || !mapping.Ready) {
+				t.Fatalf("%s amount mapping = %+v, want ready amount column", source.Name, mapping)
+			}
+		}
+	}
+	if cfg == nil || cfg.Sources["right"].Parser.Decimal != "," {
+		t.Fatalf("right source decimal not inferred: %+v", cfg)
+	}
+}
+
+func TestInferNeedsInputForMixedCurrencyColumn(t *testing.T) {
+	mixed := currencyCSV(t, func(i int) string {
+		if i == 50 {
+			return "€1.00"
+		}
+		return fmt.Sprintf("$%d.00", i+1)
+	})
+	got, err := Infer(context.Background(), mixed, mixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "needs_input" || got.Sources[0].Validation.ParseErrorCount != 1 || got.Sources[0].Currency != "" {
+		t.Fatalf("status = %q, parse errors = %d, currency = %q; want needs_input, 1, empty",
+			got.Status, got.Sources[0].Validation.ParseErrorCount, got.Sources[0].Currency)
+	}
+}
