@@ -2,6 +2,7 @@
 package parser
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -22,6 +23,13 @@ type rowNormalizer struct {
 	multiplier   int64
 	dateCache    map[string]time.Time
 	cacheEnabled bool
+
+	// currency is the first currency symbol or code seen in an amount column
+	// of this file ("" until one appears). A later row with a different one is
+	// a *MixedCurrencyError. Rows without a symbol neither set nor break it.
+	// A normalizer serves one file on one goroutine, so no locking is needed.
+	currency    string
+	currencyRow int
 }
 
 func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) *rowNormalizer {
@@ -101,8 +109,12 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		date = t
 	}
 
-	amount, err := n.amount(values)
+	amount, err := n.amount(values, fileRowNum)
 	if err != nil {
+		var mixed *MixedCurrencyError
+		if errors.As(err, &mixed) {
+			return Transaction{}, err
+		}
 		return Transaction{}, fmt.Errorf("%s: row %d: source %q: %w", n.filePath, fileRowNum, n.sourceName, err)
 	}
 	var financials map[string]int64
@@ -123,9 +135,14 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 			if value == "" {
 				return Transaction{}, fmt.Errorf("%s: row %d: source %q: financial column %q (%s) is empty", n.filePath, fileRowNum, n.sourceName, col, name)
 			}
-			parsed, parseErr := parseAmount(value, n.decimal, n.cfg.Thousands, n.multiplier)
+			parsed, currency, parseErr := parseAmountCurrency(value, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 			if parseErr != nil {
 				return Transaction{}, fmt.Errorf("%s: row %d: source %q: parse financial %q (%s): %w", n.filePath, fileRowNum, n.sourceName, value, name, parseErr)
+			}
+			if currency != "" {
+				if err := n.noteCurrency(col, currency, fileRowNum); err != nil {
+					return Transaction{}, err
+				}
 			}
 			financials[name] = parsed
 		}
@@ -228,12 +245,22 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 
 // amount reads the row's signed amount from either the single amount column
 // or the configured debit/credit pair.
-func (n *rowNormalizer) amount(values map[string]string) (int64, error) {
+func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (int64, error) {
 	if n.cfg.SplitAmount() {
-		amount, err := ParseSplitAmount(getMapCol(values, n.cfg.DebitCol), getMapCol(values, n.cfg.CreditCol),
-			n.cfg.ResolvedSign(), n.decimal, n.cfg.Thousands, n.multiplier)
+		amount, debitCur, creditCur, err := ParseSplitAmountCurrency(getMapCol(values, n.cfg.DebitCol), getMapCol(values, n.cfg.CreditCol),
+			n.cfg.ResolvedSign(), n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 		if err != nil {
 			return 0, fmt.Errorf("split amount (debit_col %q, credit_col %q): %w", n.cfg.DebitCol, n.cfg.CreditCol, err)
+		}
+		if debitCur != "" {
+			if err := n.noteCurrency(n.cfg.DebitCol, debitCur, fileRowNum); err != nil {
+				return 0, err
+			}
+		}
+		if creditCur != "" {
+			if err := n.noteCurrency(n.cfg.CreditCol, creditCur, fileRowNum); err != nil {
+				return 0, err
+			}
 		}
 		return amount, nil
 	}
@@ -241,11 +268,33 @@ func (n *rowNormalizer) amount(values map[string]string) (int64, error) {
 	if amtStr == "" {
 		return 0, fmt.Errorf("amount column %q is empty", n.cfg.AmountCol)
 	}
-	amount, err := parseAmount(amtStr, n.decimal, n.cfg.Thousands, n.multiplier)
+	amount, currency, err := parseAmountCurrency(amtStr, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 	if err != nil {
 		return 0, fmt.Errorf("parse amount %q: %w", amtStr, err)
 	}
+	if currency != "" {
+		if err := n.noteCurrency(n.cfg.AmountCol, currency, fileRowNum); err != nil {
+			return 0, err
+		}
+	}
 	return amount, nil
+}
+
+// noteCurrency records the first currency token of the file and rejects a
+// different one on a later row. It is only called for cells that carried a
+// token, so plain numeric cells never reach it.
+func (n *rowNormalizer) noteCurrency(column, currency string, fileRowNum int) error {
+	if n.currency == "" {
+		n.currency, n.currencyRow = currency, fileRowNum
+		return nil
+	}
+	if currency == n.currency {
+		return nil
+	}
+	return &MixedCurrencyError{
+		Source: n.sourceName, File: n.filePath, Column: column, Row: fileRowNum,
+		First: n.currency, FirstRow: n.currencyRow, Found: currency,
+	}
 }
 
 func getMapCol(values map[string]string, colName string) string {
