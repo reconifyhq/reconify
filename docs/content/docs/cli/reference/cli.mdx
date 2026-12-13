@@ -315,6 +315,37 @@ Scans one file for the same payment made twice and prints `reconify.engine.dupli
 
 Prints the published `reconify.engine.duplicates.v1` JSON Schema.
 
+## `reconify three-way`
+
+```bash
+reconify three-way --purchase-orders po_lines.csv --goods-receipts receipts.csv --invoices invoice_lines.csv
+reconify three-way --config reconify.yaml --format table --fail-if-exceptions
+```
+
+Matches purchase order, goods receipt, and invoice lines by PO number and line number or item code, and prints `reconify.engine.three-way.v1`. See [Three-way match](/docs/cli/guides/three-way-match).
+
+| Flag | Required | Default | Description |
+|---|---|---:|---|
+| `--purchase-orders` | no | `three_way.purchase_orders.file_pattern` | Purchase order lines file. |
+| `--goods-receipts` | no | `three_way.goods_receipts.file_pattern` | Goods receipt lines file. |
+| `--invoices` | no | `three_way.invoices.file_pattern` | Supplier invoice lines file. |
+| `--match-on` | no | `line` when every file has a line column, else `item` | Line key joined with the PO number. |
+| `--price-tolerance-percent` | no | `0` | Largest invoice unit price difference, as a percentage of the PO unit price. |
+| `--price-tolerance-minor` | no | `0` | Largest invoice unit price difference, in minor units per unit. |
+| `--quantity-tolerance` | no | `0` | Largest quantity invoiced beyond received or ordered, in units. |
+| `--quantity-tolerance-percent` | no | `0` | Largest quantity invoiced beyond received or ordered, as a percentage of it. |
+| `--amount-tolerance-minor` | no | `0` | Largest difference between an invoice line total and quantity × unit price. |
+| `--format` | no | `json` | `json`, `csv`, or `table`. |
+| `--out`, `-o` | no | `-` | Output file path; `-` writes stdout. |
+| `--fail-if-exceptions` | no | `false` | Exit with code `4` after writing the report if any line is `not_ordered`, `not_received`, `quantity_variance`, or `price_variance`. |
+| `--max-rows`, `--max-input-bytes`, ... | no | | The input limit flags every command that reads files accepts. |
+
+Each file comes from its flag or from the document's `file_pattern` in the config; one of the two is required. The config is optional: without `three_way` columns, every column is detected from the headers.
+
+## `reconify schema three-way`
+
+Prints the published `reconify.engine.three-way.v1` JSON Schema.
+
 ## `reconify verify`
 
 Check the agent workflow deliverables: `reconify.yaml`, the retained result, and its explanation.

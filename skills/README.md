@@ -50,6 +50,7 @@ Start at `reconify-engine-reconcile` unless the situation clearly matches anothe
 | The workflow must run unattended with an exit-code policy | `reconify-engine-ci` |
 | A question about commands, flags, formats, or exit codes | `reconify-engine-cli` |
 | Find payments made twice inside one file, with no counterpart to reconcile against | `reconify-engine-cli` (`duplicates`) |
+| Check supplier invoices against purchase orders and goods receipts (three-way match) | `reconify-engine-cli` (`three-way`) |
 
 `reconify-engine-reconcile` owns the end-to-end sequence and delegates to the others for
 configuration detail, diagnosis, and large inputs rather than handing off the whole task.

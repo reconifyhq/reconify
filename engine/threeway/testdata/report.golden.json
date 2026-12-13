@@ -1,0 +1,832 @@
+{
+  "schema": "reconify.engine.three-way.v1",
+  "match_on": "line",
+  "documents": {
+    "purchase_orders": {
+      "file": "purchase_orders.csv",
+      "rows": 8,
+      "columns": {
+        "po_number": "PO Number",
+        "line": "Line",
+        "item": "Item Code",
+        "quantity": "Qty Ordered",
+        "unit_price": "Unit Price",
+        "currency": "Currency"
+      },
+      "detected": [
+        "po_number",
+        "line",
+        "item",
+        "quantity",
+        "unit_price",
+        "currency"
+      ]
+    },
+    "goods_receipts": {
+      "file": "goods_receipts.csv",
+      "rows": 7,
+      "columns": {
+        "document": "Receipt No",
+        "po_number": "PO Number",
+        "line": "Line",
+        "item": "Item Code",
+        "quantity": "Qty Received"
+      },
+      "detected": [
+        "po_number",
+        "document",
+        "line",
+        "item",
+        "quantity"
+      ]
+    },
+    "invoices": {
+      "file": "invoices.csv",
+      "rows": 8,
+      "columns": {
+        "document": "Invoice Number",
+        "po_number": "PO Number",
+        "line": "Line",
+        "item": "Item Code",
+        "quantity": "Qty Invoiced",
+        "unit_price": "Unit Price",
+        "amount": "Line Total",
+        "currency": "Currency"
+      },
+      "detected": [
+        "po_number",
+        "document",
+        "line",
+        "item",
+        "quantity",
+        "unit_price",
+        "amount",
+        "currency"
+      ]
+    }
+  },
+  "tolerances": {
+    "price_percent": "2",
+    "price_minor": "0",
+    "quantity": "0",
+    "quantity_percent": "0",
+    "amount_minor": 0
+  },
+  "summary": {
+    "lines": 10,
+    "matched": 3,
+    "price_variance": 1,
+    "quantity_variance": 1,
+    "not_received": 1,
+    "not_ordered": 2,
+    "not_invoiced": 2,
+    "exceptions": 5,
+    "totals": [
+      {
+        "currency": "USD",
+        "ordered_minor": 165500,
+        "received_minor": 139300,
+        "invoiced_minor": 114900,
+        "expected_minor": 96300,
+        "variance_minor": 18600
+      }
+    ]
+  },
+  "lines": [
+    {
+      "po_number": "PO-1001",
+      "line": "1",
+      "item": "WID-100",
+      "currency": "USD",
+      "status": "matched",
+      "issues": [],
+      "quantity": {
+        "ordered": "10",
+        "received": "10",
+        "invoiced": "10",
+        "invoiced_over_received": "0",
+        "invoiced_over_ordered": "0"
+      },
+      "unit_price_minor": "1250",
+      "amounts": {
+        "ordered_minor": 12500,
+        "received_minor": 12500,
+        "invoiced_minor": 12500,
+        "expected_minor": 12500,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1001",
+        "line": "1",
+        "item": "WID-100",
+        "quantity": "10",
+        "unit_price_minor": "1250",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 2
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-501",
+          "po_number": "PO-1001",
+          "line": "1",
+          "item": "WID-100",
+          "quantity": "10",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 2
+          }
+        }
+      ],
+      "invoices": [
+        {
+          "document": "INV-9001",
+          "po_number": "PO-1001",
+          "line": "1",
+          "item": "WID-100",
+          "quantity": "10",
+          "unit_price_minor": "1250",
+          "amount_minor": 12500,
+          "currency": "USD",
+          "price": {
+            "status": "match",
+            "expected_minor": "1250",
+            "actual_minor": "1250",
+            "delta_minor": "0",
+            "delta_percent": "0",
+            "tolerance_minor": "25"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 2
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1001",
+      "line": "2",
+      "item": "BOL-200",
+      "currency": "USD",
+      "status": "matched",
+      "issues": [],
+      "quantity": {
+        "ordered": "100",
+        "received": "60",
+        "invoiced": "60",
+        "invoiced_over_received": "0",
+        "invoiced_over_ordered": "-40"
+      },
+      "unit_price_minor": "80",
+      "amounts": {
+        "ordered_minor": 8000,
+        "received_minor": 4800,
+        "invoiced_minor": 4800,
+        "expected_minor": 4800,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1001",
+        "line": "2",
+        "item": "BOL-200",
+        "quantity": "100",
+        "unit_price_minor": "80",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 3
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-502",
+          "po_number": "PO-1001",
+          "line": "2",
+          "item": "BOL-200",
+          "quantity": "40",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 3
+          }
+        },
+        {
+          "document": "GR-507",
+          "po_number": "PO-1001",
+          "line": "2",
+          "item": "BOL-200",
+          "quantity": "20",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 8
+          }
+        }
+      ],
+      "invoices": [
+        {
+          "document": "INV-9001",
+          "po_number": "PO-1001",
+          "line": "2",
+          "item": "BOL-200",
+          "quantity": "60",
+          "unit_price_minor": "80",
+          "amount_minor": 4800,
+          "currency": "USD",
+          "price": {
+            "status": "match",
+            "expected_minor": "80",
+            "actual_minor": "80",
+            "delta_minor": "0",
+            "delta_percent": "0",
+            "tolerance_minor": "1.6"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 3
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1002",
+      "line": "1",
+      "item": "GEA-300",
+      "currency": "USD",
+      "status": "matched",
+      "issues": [],
+      "quantity": {
+        "ordered": "5",
+        "received": "5",
+        "invoiced": "5",
+        "invoiced_over_received": "0",
+        "invoiced_over_ordered": "0"
+      },
+      "unit_price_minor": "4000",
+      "amounts": {
+        "ordered_minor": 20000,
+        "received_minor": 20000,
+        "invoiced_minor": 20300,
+        "expected_minor": 20000,
+        "variance_minor": 300
+      },
+      "purchase_order": {
+        "po_number": "PO-1002",
+        "line": "1",
+        "item": "GEA-300",
+        "quantity": "5",
+        "unit_price_minor": "4000",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 4
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-503",
+          "po_number": "PO-1002",
+          "line": "1",
+          "item": "GEA-300",
+          "quantity": "5",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 4
+          }
+        }
+      ],
+      "invoices": [
+        {
+          "document": "INV-9002",
+          "po_number": "PO-1002",
+          "line": "1",
+          "item": "GEA-300",
+          "quantity": "5",
+          "unit_price_minor": "4060",
+          "amount_minor": 20300,
+          "currency": "USD",
+          "price": {
+            "status": "within_tolerance",
+            "expected_minor": "4000",
+            "actual_minor": "4060",
+            "delta_minor": "60",
+            "delta_percent": "1.5",
+            "tolerance_minor": "80"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 4
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1002",
+      "line": "2",
+      "item": "BEL-400",
+      "currency": "USD",
+      "status": "price_variance",
+      "issues": [
+        "price_variance"
+      ],
+      "quantity": {
+        "ordered": "8",
+        "received": "8",
+        "invoiced": "8",
+        "invoiced_over_received": "0",
+        "invoiced_over_ordered": "0"
+      },
+      "unit_price_minor": "2500",
+      "amounts": {
+        "ordered_minor": 20000,
+        "received_minor": 20000,
+        "invoiced_minor": 20800,
+        "expected_minor": 20000,
+        "variance_minor": 800
+      },
+      "purchase_order": {
+        "po_number": "PO-1002",
+        "line": "2",
+        "item": "BEL-400",
+        "quantity": "8",
+        "unit_price_minor": "2500",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 5
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-504",
+          "po_number": "PO-1002",
+          "line": "2",
+          "item": "BEL-400",
+          "quantity": "8",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 5
+          }
+        }
+      ],
+      "invoices": [
+        {
+          "document": "INV-9002",
+          "po_number": "PO-1002",
+          "line": "2",
+          "item": "BEL-400",
+          "quantity": "8",
+          "unit_price_minor": "2600",
+          "amount_minor": 20800,
+          "currency": "USD",
+          "price": {
+            "status": "variance",
+            "expected_minor": "2500",
+            "actual_minor": "2600",
+            "delta_minor": "100",
+            "delta_percent": "4",
+            "tolerance_minor": "50"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 5
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1003",
+      "line": "1",
+      "item": "MOT-500",
+      "currency": "USD",
+      "status": "not_invoiced",
+      "issues": [
+        "not_invoiced"
+      ],
+      "quantity": {
+        "ordered": "2",
+        "received": "2",
+        "invoiced": "0",
+        "invoiced_over_received": "-2",
+        "invoiced_over_ordered": "-2"
+      },
+      "unit_price_minor": "30000",
+      "amounts": {
+        "ordered_minor": 60000,
+        "received_minor": 60000,
+        "invoiced_minor": 0,
+        "expected_minor": 0,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1003",
+        "line": "1",
+        "item": "MOT-500",
+        "quantity": "2",
+        "unit_price_minor": "30000",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 6
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-505",
+          "po_number": "PO-1003",
+          "line": "1",
+          "item": "MOT-500",
+          "quantity": "2",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 6
+          }
+        }
+      ],
+      "invoices": []
+    },
+    {
+      "po_number": "PO-1003",
+      "line": "2",
+      "item": "PUL-600",
+      "currency": "USD",
+      "status": "not_invoiced",
+      "issues": [
+        "not_invoiced"
+      ],
+      "quantity": {
+        "ordered": "4",
+        "received": "0",
+        "invoiced": "0",
+        "invoiced_over_received": "0",
+        "invoiced_over_ordered": "-4"
+      },
+      "unit_price_minor": "1500",
+      "amounts": {
+        "ordered_minor": 6000,
+        "received_minor": 0,
+        "invoiced_minor": 0,
+        "expected_minor": 0,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1003",
+        "line": "2",
+        "item": "PUL-600",
+        "quantity": "4",
+        "unit_price_minor": "1500",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 7
+        }
+      },
+      "receipts": [],
+      "invoices": []
+    },
+    {
+      "po_number": "PO-1004",
+      "line": "1",
+      "item": "SEN-700",
+      "currency": "USD",
+      "status": "quantity_variance",
+      "issues": [
+        "invoiced_over_received"
+      ],
+      "quantity": {
+        "ordered": "6",
+        "received": "4",
+        "invoiced": "6",
+        "invoiced_over_received": "2",
+        "invoiced_over_ordered": "0"
+      },
+      "unit_price_minor": "5500",
+      "amounts": {
+        "ordered_minor": 33000,
+        "received_minor": 22000,
+        "invoiced_minor": 33000,
+        "expected_minor": 33000,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1004",
+        "line": "1",
+        "item": "SEN-700",
+        "quantity": "6",
+        "unit_price_minor": "5500",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 8
+        }
+      },
+      "receipts": [
+        {
+          "document": "GR-506",
+          "po_number": "PO-1004",
+          "line": "1",
+          "item": "SEN-700",
+          "quantity": "4",
+          "location": {
+            "file": "goods_receipts.csv",
+            "row": 7
+          }
+        }
+      ],
+      "invoices": [
+        {
+          "document": "INV-9003",
+          "po_number": "PO-1004",
+          "line": "1",
+          "item": "SEN-700",
+          "quantity": "6",
+          "unit_price_minor": "5500",
+          "amount_minor": 33000,
+          "currency": "USD",
+          "price": {
+            "status": "match",
+            "expected_minor": "5500",
+            "actual_minor": "5500",
+            "delta_minor": "0",
+            "delta_percent": "0",
+            "tolerance_minor": "110"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 6
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1004",
+      "line": "2",
+      "item": "CAB-800",
+      "currency": "USD",
+      "status": "not_received",
+      "issues": [
+        "not_received"
+      ],
+      "quantity": {
+        "ordered": "20",
+        "received": "0",
+        "invoiced": "20",
+        "invoiced_over_received": "20",
+        "invoiced_over_ordered": "0"
+      },
+      "unit_price_minor": "300",
+      "amounts": {
+        "ordered_minor": 6000,
+        "received_minor": 0,
+        "invoiced_minor": 6000,
+        "expected_minor": 6000,
+        "variance_minor": 0
+      },
+      "purchase_order": {
+        "po_number": "PO-1004",
+        "line": "2",
+        "item": "CAB-800",
+        "quantity": "20",
+        "unit_price_minor": "300",
+        "currency": "USD",
+        "location": {
+          "file": "purchase_orders.csv",
+          "row": 9
+        }
+      },
+      "receipts": [],
+      "invoices": [
+        {
+          "document": "INV-9003",
+          "po_number": "PO-1004",
+          "line": "2",
+          "item": "CAB-800",
+          "quantity": "20",
+          "unit_price_minor": "300",
+          "amount_minor": 6000,
+          "currency": "USD",
+          "price": {
+            "status": "match",
+            "expected_minor": "300",
+            "actual_minor": "300",
+            "delta_minor": "0",
+            "delta_percent": "0",
+            "tolerance_minor": "6"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 7
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "",
+      "line": "1",
+      "item": "MISC-900",
+      "currency": "USD",
+      "status": "not_ordered",
+      "issues": [
+        "not_ordered"
+      ],
+      "quantity": {
+        "ordered": "0",
+        "received": "0",
+        "invoiced": "1",
+        "invoiced_over_received": "1",
+        "invoiced_over_ordered": "1"
+      },
+      "amounts": {
+        "ordered_minor": 0,
+        "received_minor": 0,
+        "invoiced_minor": 9500,
+        "expected_minor": 0,
+        "variance_minor": 9500
+      },
+      "receipts": [],
+      "invoices": [
+        {
+          "document": "INV-9004",
+          "po_number": "",
+          "line": "1",
+          "item": "MISC-900",
+          "quantity": "1",
+          "unit_price_minor": "9500",
+          "amount_minor": 9500,
+          "currency": "USD",
+          "price": {
+            "status": "unchecked",
+            "actual_minor": "9500"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 8
+          }
+        }
+      ]
+    },
+    {
+      "po_number": "PO-1002",
+      "line": "3",
+      "item": "GEA-300",
+      "currency": "USD",
+      "status": "not_ordered",
+      "issues": [
+        "not_ordered"
+      ],
+      "quantity": {
+        "ordered": "0",
+        "received": "0",
+        "invoiced": "2",
+        "invoiced_over_received": "2",
+        "invoiced_over_ordered": "2"
+      },
+      "amounts": {
+        "ordered_minor": 0,
+        "received_minor": 0,
+        "invoiced_minor": 8000,
+        "expected_minor": 0,
+        "variance_minor": 8000
+      },
+      "receipts": [],
+      "invoices": [
+        {
+          "document": "INV-9005",
+          "po_number": "PO-1002",
+          "line": "3",
+          "item": "GEA-300",
+          "quantity": "2",
+          "unit_price_minor": "4000",
+          "amount_minor": 8000,
+          "currency": "USD",
+          "price": {
+            "status": "unchecked",
+            "actual_minor": "4000"
+          },
+          "location": {
+            "file": "invoices.csv",
+            "row": 9
+          }
+        }
+      ]
+    }
+  ],
+  "purchase_orders": [
+    {
+      "po_number": "PO-1001",
+      "currency": "USD",
+      "status": "matched",
+      "lines": 2,
+      "exceptions": 0,
+      "amounts": {
+        "ordered_minor": 20500,
+        "received_minor": 17300,
+        "invoiced_minor": 17300,
+        "expected_minor": 17300,
+        "variance_minor": 0
+      }
+    },
+    {
+      "po_number": "PO-1002",
+      "currency": "USD",
+      "status": "price_variance",
+      "lines": 2,
+      "exceptions": 1,
+      "amounts": {
+        "ordered_minor": 40000,
+        "received_minor": 40000,
+        "invoiced_minor": 41100,
+        "expected_minor": 40000,
+        "variance_minor": 1100
+      }
+    },
+    {
+      "po_number": "PO-1003",
+      "currency": "USD",
+      "status": "not_invoiced",
+      "lines": 2,
+      "exceptions": 0,
+      "amounts": {
+        "ordered_minor": 66000,
+        "received_minor": 60000,
+        "invoiced_minor": 0,
+        "expected_minor": 0,
+        "variance_minor": 0
+      }
+    },
+    {
+      "po_number": "PO-1004",
+      "currency": "USD",
+      "status": "not_received",
+      "lines": 2,
+      "exceptions": 2,
+      "amounts": {
+        "ordered_minor": 39000,
+        "received_minor": 22000,
+        "invoiced_minor": 39000,
+        "expected_minor": 39000,
+        "variance_minor": 0
+      }
+    }
+  ],
+  "invoices": [
+    {
+      "document": "INV-9001",
+      "po_numbers": [
+        "PO-1001"
+      ],
+      "currency": "USD",
+      "status": "matched",
+      "lines": 2,
+      "amount_minor": 17300,
+      "expected_minor": 17300,
+      "variance_minor": 0
+    },
+    {
+      "document": "INV-9002",
+      "po_numbers": [
+        "PO-1002"
+      ],
+      "currency": "USD",
+      "status": "price_variance",
+      "lines": 2,
+      "amount_minor": 41100,
+      "expected_minor": 40000,
+      "variance_minor": 1100
+    },
+    {
+      "document": "INV-9003",
+      "po_numbers": [
+        "PO-1004"
+      ],
+      "currency": "USD",
+      "status": "not_received",
+      "lines": 2,
+      "amount_minor": 39000,
+      "expected_minor": 39000,
+      "variance_minor": 0
+    },
+    {
+      "document": "INV-9004",
+      "po_numbers": [],
+      "currency": "USD",
+      "status": "not_ordered",
+      "lines": 1,
+      "amount_minor": 9500,
+      "expected_minor": 0,
+      "variance_minor": 9500
+    },
+    {
+      "document": "INV-9005",
+      "po_numbers": [
+        "PO-1002"
+      ],
+      "currency": "USD",
+      "status": "not_ordered",
+      "lines": 1,
+      "amount_minor": 8000,
+      "expected_minor": 0,
+      "variance_minor": 8000
+    }
+  ]
+}

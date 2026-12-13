@@ -287,6 +287,12 @@ with these clarified applications:
   `--fail-if-duplicates` it returns exit code `4` with diagnostic code `DUPLICATES_FOUND` (category
   `execution`, legacy code `duplicates`) after the report is written. Code `4` is reused rather than adding a
   new numeric code; the diagnostic code distinguishes it from `EXCEPTIONS_FOUND`.
+- `three-way` returns exit code `0` when the match completes, whatever the line statuses. With
+  `--fail-if-exceptions` it returns exit code `4` with diagnostic code `THREE_WAY_EXCEPTIONS_FOUND` (category
+  `execution`, legacy code `exceptions`) after the report is written, when any line is `not_ordered`,
+  `not_received`, `quantity_variance`, or `price_variance`. A quantity, price, or amount cell that does not
+  parse is `ROW_PARSE_ERROR` with `details.document`; a missing column or a PO line listed twice is
+  `INPUT_MISMATCH`.
 
 ## Config inference gates
 

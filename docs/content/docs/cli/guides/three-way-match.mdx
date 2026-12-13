@@ -1,0 +1,166 @@
+---
+title: Three-Way Match
+description: Check supplier invoice lines against purchase order lines and goods receipts, with quantity and price tolerances.
+---
+
+Accounts payable approves a supplier invoice only when it agrees with what was ordered and what arrived. `reconify three-way` runs that check line by line: each invoice line is compared with its purchase order (PO) line and with the goods received for it. Quantities and unit prices are checked against tolerances, and every line comes out with one status and the deltas behind it.
+
+## What you'll learn
+
+By the end of this guide, you know:
+
+- how to run a match from three files, with or without a config,
+- how lines are joined, and how columns are found,
+- what each status means and which ones block payment,
+- and how to read quantities, price checks, and totals in the report.
+
+## Run a match
+
+Pass the three files. Columns with common names (`PO Number`, `Line`, `Item Code`, `Qty Received`, `Unit Price`, `Line Total`, `Invoice Number`, ...) are detected from the headers:
+
+```bash
+reconify three-way \
+  --purchase-orders po_lines.csv \
+  --goods-receipts receipts.csv \
+  --invoices invoice_lines.csv \
+  --price-tolerance-percent 2 \
+  --out three-way.json
+```
+
+Each file can be CSV (any supported delimiter), JSON/NDJSON, or XLSX. For a repeatable setup, put the files, columns, and tolerances in `reconify.yaml` under `three_way`. A config holding only `three_way` needs no `sources` or `pairs`:
+
+```yaml
+version: 1
+three_way:
+  purchase_orders:
+    file_pattern: exports/po_lines.csv
+    parser:
+      po_col: PO
+      line_col: Pos
+      quantity_col: Ordered
+      unit_price_col: Net Price
+  goods_receipts:
+    file_pattern: exports/grn.xlsx
+    parser:
+      sheet: Receipts
+  invoices:
+    file_pattern: exports/ap_invoice_lines.csv
+    parser:
+      decimal: ","
+      thousands: "."
+  tolerances:
+    price_percent: 2
+    quantity: 0
+```
+
+```bash
+reconify three-way --config reconify.yaml --format table
+```
+
+A file flag overrides the document's `file_pattern`, and a tolerance flag overrides the config value.
+
+## How lines are joined
+
+Rows are joined by PO number and by a line key:
+
+- `match_on: line` uses the PO line number (`line_col`). It is the default when all three files have a line column.
+- `match_on: item` uses the item code (`item_col`). It is used when a file has no line column but all three have an item column. A goods receipt export often has the item but no PO line number.
+
+PO numbers and keys ignore case and surrounding spaces, and integer line numbers ignore leading zeros, so ERP line `00010` matches `10`. Several receipts (partial deliveries) or invoices for one PO line are summed. A PO line listed twice is an input error naming both rows; with `match_on: item`, map `line_col` to tell apart two lines for the same item.
+
+## How columns are found
+
+Each field reads the column configured under `three_way.<document>.parser`, or else the first header that matches one of its common names. Headers are compared without case, spaces, or punctuation, so `PO Number`, `po_number`, and `PO-No.` all match.
+
+| Field | Key | Needed in | Without it |
+|---|---|---|---|
+| PO number | `po_col` | every document | the document cannot be read |
+| Line number | `line_col` | every document, for `match_on: line` | match on item |
+| Item code | `item_col` | every document, for `match_on: item` | match on line |
+| Quantity | `quantity_col` | every document | the document cannot be read |
+| Unit price | `unit_price_col` | POs and invoices, or the amount | amount ÷ quantity |
+| Line total | `amount_col` | POs and invoices, or the unit price | quantity × unit price |
+| Currency | `currency_col` | optional | a symbol or code in the price or amount (`$12.50`, `EUR 40`) |
+| Receipt or invoice number | `document_col` | optional | no per-invoice totals |
+
+Unit prices and amounts are in major units and become minor units through `multiplier` (default `100`; `1` for JPY). The report's `documents.<document>.columns` names the column each field came from, and `detected` lists the fields that were not configured, so you can check the mapping before trusting the result. A configured column that is missing, or a required field with no matching header, fails with `INPUT_MISMATCH` and lists the file's headers.
+
+## Statuses
+
+Each line gets the most severe status among its issues:
+
+| Status | Meaning | Blocks payment |
+|---|---|---|
+| `not_ordered` | A receipt or invoice line with no PO line: no PO number, an unknown PO, or a line that is not on the PO. | yes |
+| `not_received` | Invoiced, but nothing was received. | yes |
+| `quantity_variance` | More invoiced than received (`invoiced_over_received`) or than ordered (`invoiced_over_ordered`), beyond the quantity tolerance. | yes |
+| `price_variance` | An invoice unit price outside the price tolerance (`price_variance`), an invoice in another currency than its PO (`currency_mismatch`), or an invoice line total that is not quantity × unit price within `amount_minor` (`line_total_mismatch`). | yes |
+| `not_invoiced` | A PO line with no invoice line yet. The line is open (received goods not yet invoiced, or goods not yet delivered). | no |
+| `matched` | None of the above. | no |
+
+`issues` lists every issue on the line in a fixed order, so a line that is both short-received and overpriced shows `invoiced_over_received` and `price_variance`, with status `quantity_variance`.
+
+A partial receipt invoiced for what was received is `matched`: 100 ordered, 60 received, 60 invoiced. Invoicing all 100 against the 60 received is a `quantity_variance`.
+
+## Tolerances
+
+| Config | Flag | Applies to |
+|---|---|---|
+| `price_percent` | `--price-tolerance-percent` | invoice unit price vs PO unit price, as a percentage of the PO price |
+| `price_minor` | `--price-tolerance-minor` | the same, in minor units per unit |
+| `quantity` | `--quantity-tolerance` | quantity invoiced beyond received and beyond ordered, in units |
+| `quantity_percent` | `--quantity-tolerance-percent` | the same, as a percentage of the quantity received or ordered |
+| `amount_minor` | `--amount-tolerance-minor` | an invoice line total vs its quantity × unit price |
+
+Each pair allows the larger of its two limits, so `price_percent: 2` with `price_minor: 1` lets a 0.10 item drift by one cent. All tolerances default to `0`: exact prices, and no more invoiced than received. A delta exactly at the limit is within tolerance.
+
+## Read the report
+
+The JSON report is `reconify.engine.three-way.v1` (`reconify schema three-way`). The summary counts lines by status. `exceptions` counts the lines that block payment, and `totals` sums the amounts per currency:
+
+```json
+"summary": {
+  "lines": 10, "matched": 3, "price_variance": 1, "quantity_variance": 1,
+  "not_received": 1, "not_ordered": 2, "not_invoiced": 2, "exceptions": 5,
+  "totals": [{"currency": "USD", "ordered_minor": 165500, "received_minor": 139300,
+              "invoiced_minor": 114900, "expected_minor": 96300, "variance_minor": 18600}]
+}
+```
+
+Each entry of `lines` is one PO line, or one receipt or invoice line that matched no PO line. Lines are listed in order of first appearance: PO file order, then receipts, then invoices. A line carries:
+
+- `quantity`: `ordered`, `received`, `invoiced`, `invoiced_over_received`, and `invoiced_over_ordered`.
+- `unit_price_minor`: the PO unit price.
+- `amounts`: `ordered_minor`, `received_minor` (received × PO price), `invoiced_minor`, `expected_minor` (invoiced quantity × PO price), and `variance_minor` (invoiced − expected).
+- `purchase_order`, `receipts`, and `invoices`: every input row, with its document number and its `location` (file, sheet, and row, with the header as row 1).
+
+Each invoice row also has a `price` check:
+
+```json
+"price": {
+  "status": "variance", "expected_minor": "2500", "actual_minor": "2600",
+  "delta_minor": "100", "delta_percent": "4", "tolerance_minor": "50"
+}
+```
+
+`status` is `match`, `within_tolerance`, `variance`, or `unchecked`. A price is unchecked when there is no PO price to compare with, the quantity is zero, or the currencies differ.
+
+`purchase_orders` totals each PO and gives it the most severe status of its lines. `invoices` totals each invoice (when invoice numbers are read) with `amount_minor`, `expected_minor`, and `variance_minor`, so you can approve or hold whole invoices.
+
+Quantities, unit prices, and tolerances are exact decimal strings, because quantities like `2.5` kg and unit prices like `0.125` are not whole minor units. Values that do not terminate, such as a unit price derived as 100 ÷ 3, are rounded half away from zero to 6 places. Amounts are integers in minor units.
+
+`--format csv` writes one row per line with the status, issues, quantities, prices, amounts, and the receipt and invoice numbers. `--format table` writes the same columns aligned.
+
+## Use it as a gate
+
+The command exits `0` whenever the match completes, with or without exceptions. Add `--fail-if-exceptions` to exit `4` with diagnostic `THREE_WAY_EXCEPTIONS_FOUND` when any line blocks payment. The report is written first. `not_invoiced` lines never trigger it.
+
+```bash
+reconify three-way --config reconify.yaml --fail-if-exceptions --out three-way.json
+```
+
+The same match is available to agents as the MCP tool `three_way_match`.
+
+## Determinism
+
+Two runs over the same files and settings produce byte-identical reports. Line order follows the files, prices are compared as exact decimals, and nothing depends on hashing or wall-clock time.

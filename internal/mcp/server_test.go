@@ -152,6 +152,7 @@ var expectedTools = []struct {
 	{"reconcile", []string{"out"}, false},
 	{"reconcile_auto", []string{"left", "right", "out"}, false},
 	{"find_duplicates", []string{"file"}, false},
+	{"three_way_match", nil, false},
 	{"get_summary", []string{"result"}, true},
 	{"list_exceptions", []string{"result"}, true},
 	{"explain_result", []string{"result"}, true},

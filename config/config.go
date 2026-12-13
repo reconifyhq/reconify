@@ -22,6 +22,9 @@ type Config struct {
 	Limits   LimitsCfg         `yaml:"limits,omitempty"`
 	Sources  map[string]Source `yaml:"sources"`
 	Pairs    map[string]Pair   `yaml:"pairs"`
+	// ThreeWay configures `reconify three-way`. A config holding only
+	// three_way needs no sources.
+	ThreeWay *ThreeWayCfg `yaml:"three_way,omitempty"`
 }
 
 // Source defines a data source configuration
@@ -535,7 +538,7 @@ type ValidationError struct {
 func (e *ValidationError) Error() string { return e.text }
 
 // pathPrefix matches the leading YAML path token of a validation message.
-var pathPrefix = regexp.MustCompile(`^(version|timezone|(?:index|limits|sources|pairs)(?:\.[A-Za-z0-9_\-\[\]]+)*)`)
+var pathPrefix = regexp.MustCompile(`^(version|timezone|(?:index|limits|sources|pairs|three_way)(?:\.[A-Za-z0-9_\-\[\]]+)*)`)
 
 func newValidationError(err error) *ValidationError {
 	text := err.Error()
@@ -601,8 +604,11 @@ func (c *Config) validate() []error {
 	errs = append(errs, validateLimits(c.Limits)...)
 
 	// Validate sources
-	if len(c.Sources) == 0 {
+	if len(c.Sources) == 0 && c.ThreeWay == nil {
 		errs = append(errs, fmt.Errorf("at least one source is required"))
+	}
+	if c.ThreeWay != nil {
+		errs = append(errs, validateThreeWay(c.ThreeWay)...)
 	}
 
 	for _, name := range getSourceNames(c.Sources) {

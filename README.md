@@ -334,6 +334,17 @@ Two rules run, each when the source has the column it needs:
 
 Each group reports the `rule`, a `score`, and the file, sheet, and row of every member, under `reconify.engine.duplicates.v1` (`reconify schema duplicates`). Output is deterministic, and each row is compared with at most `--max-candidates` others (default 50); `summary.candidate_limit_hits` reports when that limit skipped pairs. With `--auto` the date, amount, reference, and counterparty columns are inferred from the file; a column that is not confident only disables the rule that needs it. Finding duplicates exits `0`; add `--fail-if-duplicates` to exit `4`. The MCP tool is `find_duplicates`.
 
+## Three-way match
+
+`reconify three-way` runs the accounts payable three-way match: each supplier invoice line is checked against its purchase order line and the goods received for it.
+
+~~~bash
+reconify three-way --purchase-orders po_lines.csv --goods-receipts receipts.csv \
+  --invoices invoice_lines.csv --price-tolerance-percent 2 --format table
+~~~
+
+Lines are joined by PO number and line number (or item code when a file has no line column). Columns with common names (`PO Number`, `Line`, `Qty Received`, `Unit Price`, `Invoice Number`, ...) are detected, or set them under `three_way` in `reconify.yaml`. Each line gets one status: `matched`, `price_variance`, `quantity_variance`, `not_received`, `not_ordered`, or `not_invoiced` (open). It carries the quantities, the price delta of each invoice line, amounts in minor units, and the file row of every input row. The report also totals each PO, each invoice, and each currency, under `reconify.engine.three-way.v1` (`reconify schema three-way`). Exceptions exit `0`; add `--fail-if-exceptions` to exit `4`. The MCP tool is `three_way_match`. See the [three-way match guide](docs/content/docs/cli/guides/three-way-match.mdx).
+
 ## Large files and resource limits
 
 The right-side index can use one of four backends:
@@ -399,7 +410,7 @@ Exit codes are stable for scripts and CI:
 | `1` | Unexpected or internal error |
 | `2` | Configuration, validation, usage, or verification error (unknown command or flag, wrong argument count, invalid flag value, failing `reconify verify` check); the diagnostic code distinguishes them |
 | `3` | Reconciliation completed with unmatched rows when `--fail-if-unmatched` is set |
-| `4` | Reconciliation completed with exception events when `--fail-if-exceptions` is set; takes precedence over `3`. `reconify duplicates` also exits `4` when `--fail-if-duplicates` is set and duplicate groups were found |
+| `4` | Reconciliation completed with exception events when `--fail-if-exceptions` is set; takes precedence over `3`. `reconify duplicates` also exits `4` when `--fail-if-duplicates` is set and duplicate groups were found, and `reconify three-way` when `--fail-if-exceptions` is set and any line is an exception |
 
 Usage errors previously exited `1` as `INTERNAL_ERROR`. They now exit `2` with diagnostic code `USAGE_ERROR`, `details.usage`, and, when a close match exists, `details.did_you_mean`.
 
@@ -421,7 +432,7 @@ It confirms that the config validates, that each source's `file_pattern` still r
 
 To record every invocation, set `RECONIFY_TRACE_FILE=/path/trace.jsonl`; each `reconify` process then appends one JSON line with `argv`, `exit_code`, `duration_ms`, and `diagnostic_code`.
 
-The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, `reconify schema duplicates`, and `reconify config schema`.
+The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, `reconify schema duplicates`, `reconify schema three-way`, and `reconify config schema`.
 
 ## Go library
 

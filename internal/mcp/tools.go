@@ -322,6 +322,35 @@ func toolCatalogue() []*tool {
 			run:         runFindDuplicates,
 		},
 		{
+			Name:  "three_way_match",
+			Title: "Three-way match purchase orders, receipts, and invoices",
+			Description: "Accounts payable three-way match (reconify.engine.three-way.v1): each invoice line is checked against its purchase order " +
+				"line and the goods received, joined by PO number and line number or item code. Pass the three csv, json, or xlsx files, or set " +
+				"three_way.<document>.file_pattern in the config. Columns come from three_way.<document>.parser or are detected from headers " +
+				"(PO Number, Line, Item Code, Qty Received, Unit Price, Line Total, Invoice Number, ...); the report lists the column used for each " +
+				"field. Each line gets one status: not_ordered, not_received, quantity_variance (invoiced more than received or ordered), " +
+				"price_variance (unit price outside tolerance, currency mismatch, or line total not quantity x unit price), not_invoiced (open " +
+				"PO line), or matched, with every issue, the quantities, price deltas, amounts in minor units, and the file row of every input " +
+				"row. purchase_orders and invoices total each document. Without out the report is returned inline; set out to write it and get " +
+				"only the summary and totals. Exceptions are not an error (exit 0); fail_if_exceptions only changes the reported exit_code to 4.",
+			InputSchema: objectSchema(nil, map[string]any{
+				"purchase_orders":            strProp("Purchase order lines file. Overrides three_way.purchase_orders.file_pattern."),
+				"goods_receipts":             strProp("Goods receipt lines file. Overrides three_way.goods_receipts.file_pattern."),
+				"invoices":                   strProp("Supplier invoice lines file. Overrides three_way.invoices.file_pattern."),
+				"config":                     strProp("Path to the config file. Defaults to RECONIFY_CONFIG or reconify.yaml in the working directory; optional when all three files are passed."),
+				"match_on":                   enumProp("Line key joined with the PO number. Default: line when every file has a line column, else item.", "line", "item"),
+				"price_tolerance_percent":    numProp("Largest invoice unit price difference as a percentage of the PO unit price (default 0).", 0, 100),
+				"price_tolerance_minor":      numProp("Largest invoice unit price difference in minor units per unit (default 0).", 0, 1e12),
+				"quantity_tolerance":         numProp("Largest quantity invoiced beyond received or ordered, in units (default 0).", 0, 1e12),
+				"quantity_tolerance_percent": numProp("Largest quantity invoiced beyond received or ordered, as a percentage of it (default 0).", 0, 100),
+				"amount_tolerance_minor":     intProp("Largest difference between an invoice line total and quantity x unit price, in minor units (default 0).", 0, 0),
+				"fail_if_exceptions":         boolProp("Report exit_code 4 (completed with findings, not an error) when any line is not_ordered, not_received, quantity_variance, or price_variance."),
+				"out":                        strProp("Optional file to write the report to. Overwrites an existing file; '-' (stdout) is not allowed."),
+			}),
+			Annotations: annotations("Three-way match purchase orders, receipts, and invoices", false, true),
+			run:         runThreeWayMatch,
+		},
+		{
 			Name:  "get_summary",
 			Title: "Read result summary counters",
 			Description: "Read only the summary counters (matched, unmatched, diffs, totals, rates, per-source breakdowns) from a result " +

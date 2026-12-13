@@ -1,0 +1,10 @@
+version: 1
+three_way:
+  purchase_orders:
+    file_pattern: purchase_orders.csv
+  goods_receipts:
+    file_pattern: goods_receipts.csv
+  invoices:
+    file_pattern: invoices.csv
+  tolerances:
+    price_percent: 2

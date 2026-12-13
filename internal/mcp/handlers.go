@@ -191,6 +191,52 @@ func runFindDuplicates(ctx context.Context, s *Server, args map[string]any) tool
 	}
 	argv = append(argv, "--format=json", "--", argStr(args, "file"))
 
+	return s.reportResult(ctx, args, argv, out, []string{"source", "rules", "summary", "warnings"},
+		"The scan completed; this exit code reports that duplicate groups were found, it is not a failure.")
+}
+
+func runThreeWayMatch(ctx context.Context, s *Server, args map[string]any) toolResult {
+	out := argStr(args, "out")
+	if out != "" {
+		if res := rejectStdout(out); res != nil {
+			return *res
+		}
+	}
+	argv := append([]string{"three-way"}, configArgs(args)...)
+	for _, f := range []struct{ arg, flag string }{
+		{"purchase_orders", "--purchase-orders="}, {"goods_receipts", "--goods-receipts="}, {"invoices", "--invoices="}, {"match_on", "--match-on="},
+	} {
+		if v := argStr(args, f.arg); v != "" {
+			argv = append(argv, f.flag+v)
+		}
+	}
+	for _, f := range []struct{ arg, flag string }{
+		{"price_tolerance_percent", "--price-tolerance-percent="}, {"price_tolerance_minor", "--price-tolerance-minor="},
+		{"quantity_tolerance", "--quantity-tolerance="}, {"quantity_tolerance_percent", "--quantity-tolerance-percent="},
+	} {
+		if v, ok := args[f.arg].(float64); ok {
+			argv = append(argv, f.flag+strconv.FormatFloat(v, 'f', -1, 64))
+		}
+	}
+	if _, ok := args["amount_tolerance_minor"]; ok {
+		argv = append(argv, "--amount-tolerance-minor="+strconv.Itoa(argInt(args, "amount_tolerance_minor", 0)))
+	}
+	if argBool(args, "fail_if_exceptions", false) {
+		argv = append(argv, "--fail-if-exceptions")
+	}
+	if out != "" {
+		argv = append(argv, "--out="+out)
+	}
+	argv = append(argv, "--format=json")
+	return s.reportResult(ctx, args, argv, out, []string{"match_on", "documents", "tolerances", "summary", "purchase_orders", "invoices", "warnings"},
+		"The match completed; this exit code reports exception lines, it is not a failure.")
+}
+
+// reportResult runs a command that emits one JSON report, where exit code 4
+// means findings. Without out the report is the tool result, with exit_code
+// beside it when non-zero; with out only the given top-level keys are read
+// back from the file.
+func (s *Server) reportResult(ctx context.Context, args map[string]any, argv []string, out string, keys []string, findingsNote string) toolResult {
 	dir, errRes := s.workDirFor(args)
 	if errRes != nil {
 		return *errRes
@@ -218,7 +264,7 @@ func runFindDuplicates(ctx context.Context, s *Server, args map[string]any) tool
 	if data, err := os.ReadFile(outPath); err == nil { // #nosec G304 -- the caller's own out file, resolved against the working directory like every other path.
 		var report map[string]json.RawMessage
 		if json.Unmarshal(data, &report) == nil {
-			for _, key := range []string{"source", "rules", "summary", "warnings"} {
+			for _, key := range keys {
 				if v, ok := report[key]; ok {
 					result[key] = v
 				}
@@ -226,7 +272,7 @@ func runFindDuplicates(ctx context.Context, s *Server, args map[string]any) tool
 		}
 	}
 	if run.exitCode != 0 {
-		result["note"] = "The scan completed; this exit code reports that duplicate groups were found, it is not a failure."
+		result["note"] = findingsNote
 	}
 	return jsonResult(result)
 }

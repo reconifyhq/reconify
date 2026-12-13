@@ -126,6 +126,7 @@ It ingests financial data from multiple sources, normalizes them, and compares t
 	rootCmd.AddCommand(newCapabilitiesCmd())
 	rootCmd.AddCommand(newInspectCmd())
 	rootCmd.AddCommand(newDuplicatesCmd())
+	rootCmd.AddCommand(newThreeWayCmd())
 	rootCmd.AddCommand(newExplainCmd())
 	rootCmd.AddCommand(newVerifyCmd())
 	rootCmd.AddCommand(newMCPCmd())

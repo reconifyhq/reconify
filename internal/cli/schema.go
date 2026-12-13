@@ -20,6 +20,7 @@ func newSchemaCmd() *cobra.Command {
 	cmd.AddCommand(newExplanationSchemaCmd())
 	cmd.AddCommand(newVerificationSchemaCmd())
 	cmd.AddCommand(newDuplicatesSchemaCmd())
+	cmd.AddCommand(newThreeWaySchemaCmd())
 	cmd.AddCommand(newEvalScenarioSchemaCmd())
 	cmd.AddCommand(newEvalScenarioV2SchemaCmd())
 	return cmd
@@ -34,6 +35,21 @@ func newDuplicatesSchemaCmd() *cobra.Command {
 			_ = args
 			if _, err := cmd.OutOrStdout().Write(schemas.DuplicatesV1()); err != nil {
 				return fmt.Errorf("write duplicates schema: %w", err)
+			}
+			return nil
+		},
+	}
+}
+
+func newThreeWaySchemaCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "three-way",
+		Short: "Print the Engine three-way match report schema",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_ = args
+			if _, err := cmd.OutOrStdout().Write(schemas.ThreeWayV1()); err != nil {
+				return fmt.Errorf("write three-way schema: %w", err)
 			}
 			return nil
 		},

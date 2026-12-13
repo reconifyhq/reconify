@@ -27,6 +27,10 @@ func capabilityFormats() map[string]schemas.FormatCapability {
 			Formats: []string{"json", "csv", "table"},
 			Default: "json",
 		},
+		"three-way": {
+			Formats: []string{"json", "csv", "table"},
+			Default: "json",
+		},
 		"config infer": {
 			Formats: []string{"json"},
 			Default: "json",
@@ -77,7 +81,7 @@ func capabilityExitCodes() map[string]string {
 		"1": "Unexpected or internal error.",
 		"2": "Config, validation, usage, or verification error (bad YAML, missing pair/source, column not found, unknown command or flag, wrong argument count, failing verify check). The diagnostic code distinguishes them.",
 		"3": "Reconcile completed with unmatched rows. Only returned when --fail-if-unmatched is set.",
-		"4": "Reconcile completed with exception events (amount_diff, timing_diff, financial, settlement, or unmatched), only when --fail-if-exceptions is set; takes precedence over exit code 3 when both flags are set. Also returned by duplicates when --fail-if-duplicates is set and duplicate groups were found.",
+		"4": "Reconcile completed with exception events (amount_diff, timing_diff, financial, settlement, or unmatched), only when --fail-if-exceptions is set; takes precedence over exit code 3 when both flags are set. Also returned by duplicates when --fail-if-duplicates is set and duplicate groups were found, and by three-way when --fail-if-exceptions is set and any line is an exception.",
 	}
 }
 
@@ -86,6 +90,7 @@ func capabilityCommands() map[string]schemas.CommandCapability {
 		"capabilities":           {Description: "Describe the installed Reconify Engine interface and its versioned schemas.", Interactive: false},
 		"config check-source":    {Description: "Check whether an input file matches a configured source mapping.", Interactive: false},
 		"config infer":           {Description: "Infer a confidence-gated reconify.yaml proposal from two input files.", Interactive: false},
+		"three-way":              {Description: "Match purchase order, goods receipt, and invoice lines by PO number and line or item, checking quantities and unit prices against tolerances; emits reconify.engine.three-way.v1.", Interactive: false},
 		"duplicates":             {Description: "Find duplicate payments within one file by exact key or fuzzy amount, date, and counterparty name; emits reconify.engine.duplicates.v1.", Interactive: false},
 		"explain":                {Description: "Summarize a completed reconciliation result deterministically.", Interactive: false},
 		"config schema":          {Description: "Print the machine-readable configuration and output metadata schema.", Interactive: false},
@@ -99,6 +104,7 @@ func capabilityCommands() map[string]schemas.CommandCapability {
 		"schema config-proposal": {Description: "Print the published config proposal schema.", Interactive: false},
 		"schema diagnostic":      {Description: "Print the published structured diagnostic schema.", Interactive: false},
 		"schema duplicates":      {Description: "Print the published duplicates report schema.", Interactive: false},
+		"schema three-way":       {Description: "Print the published three-way match report schema.", Interactive: false},
 		"schema explanation":     {Description: "Print the published explanation schema.", Interactive: false},
 		"schema profile":         {Description: "Print the published file profile schema.", Interactive: false},
 		"schema result":          {Description: "Print the published reconciliation result schema.", Interactive: false},
@@ -191,6 +197,10 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 			Category: diagnosticCategoryExecution, LegacyCode: "exceptions", ExitCode: ErrCodeExceptions,
 			Description: "Reconciliation completed with exception events under --fail-if-exceptions.",
 		},
+		diagnosticCodeThreeWayExceptions: {
+			Category: diagnosticCategoryExecution, LegacyCode: "exceptions", ExitCode: ErrCodeExceptions,
+			Description: "The three-way match completed with not_ordered, not_received, quantity_variance, or price_variance lines under --fail-if-exceptions.",
+		},
 		diagnosticCodeDuplicatesFound: {
 			Category: diagnosticCategoryExecution, LegacyCode: "duplicates", ExitCode: ErrCodeExceptions,
 			Description: "The duplicate scan completed and found duplicate groups under --fail-if-duplicates.",
@@ -228,6 +238,7 @@ func buildCapabilities() schemas.Capabilities {
 			"config_proposal": schemas.ConfigProposalSchemaV1,
 			"diagnostic":      schemas.DiagnosticSchemaV1,
 			"duplicates":      schemas.DuplicatesSchemaV1,
+			"three_way":       schemas.ThreeWaySchemaV1,
 			"explanation":     schemas.ExplanationSchemaV1,
 			"profile":         schemas.ProfileSchemaV1,
 			"result":          schemas.ResultSchemaV1,

@@ -250,6 +250,61 @@ With `rights: [stripe, paypal]`, `many_to_many` runs against `stripe` first, car
 
 Omitting `passes` preserves the legacy behavior exactly. When `passes` is set, `name_mode: tokens` is rejected; add a `name_tokens_one_to_one` pass instead.
 
+## Three-way match (`three_way`)
+
+`three_way` configures [`reconify three-way`](/docs/cli/guides/three-way-match). A config holding only `three_way` needs no `sources` or `pairs`.
+
+```yaml
+three_way:
+  purchase_orders:
+    file_pattern: po_lines.csv
+    parser:
+      po_col: PO Number
+      line_col: Line
+      quantity_col: Qty Ordered
+      unit_price_col: Unit Price
+  goods_receipts:
+    file_pattern: receipts.csv
+  invoices:
+    file_pattern: invoice_lines.xlsx
+    parser:
+      sheet: Lines
+  match_on: line
+  tolerances:
+    price_percent: 2
+```
+
+Each of `purchase_orders`, `goods_receipts`, and `invoices` takes a `file_pattern` (relative to the config directory) and a `parser`:
+
+| Key | Description |
+|---|---|
+| `type` | `csv`, `json`, `xlsx`, or `auto` (default, by extension). |
+| `delimiter`, `sheet` | As for sources. |
+| `decimal`, `thousands` | Separators of quantities, unit prices, and amounts. |
+| `multiplier` | Major to minor units for unit prices and amounts. Default `100`. |
+| `strict_amounts` | Reject currency symbols and codes in unit prices and amounts. |
+| `po_col` | Purchase order number. Required in every document. |
+| `line_col` | PO line number. Integer values ignore leading zeros. |
+| `item_col` | Item code. |
+| `quantity_col` | Quantity ordered, received, or invoiced. Required. |
+| `unit_price_col` | Unit price in major units. POs and invoices need it or `amount_col`. Not used for goods receipts. |
+| `amount_col` | Line total in major units. Not used for goods receipts. |
+| `currency_col` | Currency code. |
+| `document_col` | Receipt or invoice number. Not used for purchase orders. |
+
+A column left unset is detected from the headers by common names; the report lists the column of each field and which were detected.
+
+| Key | Default | Description |
+|---|---|---|
+| `match_on` | `line` when every document has a line column, else `item` | Line key joined with the PO number. |
+| `tolerances.price_percent` | `0` | Largest invoice unit price difference, as a percentage of the PO unit price. |
+| `tolerances.price_minor` | `0` | Largest invoice unit price difference, in minor units per unit. |
+| `tolerances.quantity` | `0` | Largest quantity invoiced beyond received or ordered, in units. |
+| `tolerances.quantity_percent` | `0` | Largest quantity invoiced beyond received or ordered, as a percentage of it. |
+| `tolerances.amount_minor` | `0` | Largest difference between an invoice line total and quantity × unit price. |
+
+Each pair of tolerances allows the larger of its two limits.
+
 ## Input Limits
 
 The optional top-level `limits` block bounds the work one input file can cause.
