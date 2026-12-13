@@ -32,13 +32,28 @@ type Options struct {
 }
 
 // Inspect profiles filePath and returns its reconify.engine.profile.v1
-// document. cfg only needs format-resolution fields (Type, Sheet, TZ); column
-// mapping fields (DateCol, AmountCol, ...) are ignored because no mapping
-// exists yet at inspection time.
+// document. cfg only needs format-resolution fields (Type, Delimiter, Sheet,
+// TZ); column mapping fields (DateCol, AmountCol, ...) are ignored because no
+// mapping exists yet at inspection time.
+//
+// For a csv-format file an explicit cfg.Delimiter is used as given; otherwise
+// the separator is detected from the header and first lines, whatever the
+// file extension, and reported in the profile when it is not a comma.
 func Inspect(ctx context.Context, filePath string, cfg config.ParserCfg, opts Options) (schemas.Profile, error) {
 	format, err := parser.ResolveParserType(filePath, cfg)
 	if err != nil {
 		return schemas.Profile{}, err
+	}
+	delimiter := ""
+	if format == "csv" {
+		delim, err := profileDelimiter(filePath, cfg)
+		if err != nil {
+			return schemas.Profile{}, err
+		}
+		cfg.Delimiter = string(delim)
+		if delim != ',' {
+			delimiter = string(delim)
+		}
 	}
 
 	limit := DefaultScanLimit
@@ -61,9 +76,10 @@ func Inspect(ctx context.Context, filePath string, cfg config.ParserCfg, opts Op
 	}
 
 	return schemas.Profile{
-		Schema: schemas.ProfileSchemaV1,
-		File:   filePath,
-		Format: format,
+		Schema:    schemas.ProfileSchemaV1,
+		File:      filePath,
+		Format:    format,
+		Delimiter: delimiter,
 		Scan: schemas.ScanSummary{
 			Full:        opts.Full,
 			RowsScanned: collector.rowsScanned,
@@ -71,4 +87,12 @@ func Inspect(ctx context.Context, filePath string, cfg config.ParserCfg, opts Op
 		},
 		Columns: columns,
 	}, nil
+}
+
+// profileDelimiter returns the explicit delimiter, or detects one.
+func profileDelimiter(filePath string, cfg config.ParserCfg) (rune, error) {
+	if cfg.Delimiter != "" {
+		return parser.ResolveDelimiter(filePath, cfg)
+	}
+	return parser.DetectDelimiter(filePath)
 }

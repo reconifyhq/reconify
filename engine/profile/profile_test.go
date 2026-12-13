@@ -2,6 +2,7 @@ package profile
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -391,5 +392,80 @@ func TestInspectValueCountsStopAtTrackingLimit(t *testing.T) {
 	}
 	if col := columnByName(t, p, "code"); col.DistinctCount != 0 || col.ValueCounts != nil {
 		t.Fatalf("high-cardinality column reported %d distinct", col.DistinctCount)
+	}
+}
+
+// TestInspectDetectsDelimiter profiles the same bank export written with
+// each delimiter. The profile reports a non-comma delimiter, and the columns
+// and amount format are those of the comma file.
+func TestInspectDetectsDelimiter(t *testing.T) {
+	rows := []string{
+		"Date{d}Libellé{d}Montant{d}Référence",
+		"03/11/2024{d}VIR SEPA LOYER{d}-1 905,81{d}VIR24110001",
+		"05/11/2024{d}CB CARREFOUR{d}-34,73{d}VIR24110002",
+		"17/11/2024{d}PRLV URSSAF{d}4 150,00{d}VIR24110003",
+	}
+	render := func(delim string) string {
+		return strings.ReplaceAll(strings.Join(rows, "\n")+"\n", "{d}", delim)
+	}
+	tests := []struct {
+		name, file, delim string
+		cfg               config.ParserCfg
+		want              string
+	}{
+		{name: "semicolon csv", file: "bank.csv", delim: ";", want: ";"},
+		{name: "tab tsv", file: "bank.tsv", delim: "\t", want: "\t"},
+		{name: "tab txt", file: "bank.txt", delim: "\t", want: "\t"},
+		{name: "pipe csv", file: "bank.csv", delim: "|", want: "|"},
+		{name: "explicit semicolon", file: "bank.tsv", delim: ";", cfg: config.ParserCfg{Delimiter: ";"}, want: ";"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeFile(t, t.TempDir(), tt.file, render(tt.delim))
+			p, err := Inspect(context.Background(), path, tt.cfg, Options{SampleValues: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Format != "csv" || p.Delimiter != tt.want {
+				t.Fatalf("format %q delimiter %q, want csv and %q", p.Format, p.Delimiter, tt.want)
+			}
+			if len(p.Columns) != 4 || p.Columns[0].Name != "Date" || p.Columns[3].Name != "Référence" {
+				t.Fatalf("columns = %+v", p.Columns)
+			}
+			amount := columnByName(t, p, "Montant")
+			if amount.InferredType != "amount" || amount.AmountFormat == nil || amount.AmountFormat.Decimal != "," {
+				t.Fatalf("Montant = %+v (format %+v), want an amount with a decimal comma", amount, amount.AmountFormat)
+			}
+			if date := columnByName(t, p, "Date"); date.DateLayout != "02/01/2006" {
+				t.Fatalf("Date layout = %q", date.DateLayout)
+			}
+		})
+	}
+}
+
+// TestInspectCommaProfileUnchanged checks that a comma CSV profile carries no
+// delimiter key, so existing profiles are byte-identical, and that an
+// explicit delimiter overrides detection.
+func TestInspectCommaProfileUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	comma := writeFile(t, dir, "bank.csv", "date,amount\n2024-01-01,1.00\n")
+	p, err := Inspect(context.Background(), comma, config.ParserCfg{}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Delimiter != "" || strings.Contains(string(data), "delimiter") {
+		t.Fatalf("comma profile names a delimiter: %s", data)
+	}
+	semicolon := writeFile(t, dir, "fr.csv", "date;amount\n2024-01-01;100\n")
+	p, err = Inspect(context.Background(), semicolon, config.ParserCfg{Delimiter: ","}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Delimiter != "" || len(p.Columns) != 1 {
+		t.Fatalf("explicit comma: delimiter %q, %d columns; want comma and one column", p.Delimiter, len(p.Columns))
 	}
 }

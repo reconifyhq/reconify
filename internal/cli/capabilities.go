@@ -237,6 +237,7 @@ func capabilityParser() *schemas.ParserCapabilities {
 			},
 		},
 		RowFilterOperators: []string{"equals", "in", "prefix"},
+		Delimiters:         append([]string(nil), config.Delimiters...),
 	}
 }
 

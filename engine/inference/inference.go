@@ -149,11 +149,16 @@ type sourceDraft struct {
 	name, path string
 	pattern    string
 	format     string
-	columns    []schemas.ColumnProfile
-	stats      map[string]refStats
-	date       schemas.InferredRole
-	amount     schemas.InferredRole
-	split      *splitCandidate
+	// read carries the separator every raw read of the file uses. delimiter
+	// is the parser.delimiter written into the proposal: empty when the file
+	// extension already implies the detected separator.
+	read      config.ParserCfg
+	delimiter string
+	columns   []schemas.ColumnProfile
+	stats     map[string]refStats
+	date      schemas.InferredRole
+	amount    schemas.InferredRole
+	split     *splitCandidate
 }
 
 func draftSource(ctx context.Context, name, filePath string, opts Options) (*sourceDraft, error) {
@@ -172,14 +177,15 @@ func draftSource(ctx context.Context, name, filePath string, opts Options) (*sou
 	if len(p.Columns) == 0 {
 		return nil, fmt.Errorf("%q has no columns", filePath)
 	}
-	stats, err := collectReferenceStats(ctx, absPath)
+	read, delimiter := delimiterChoice(absPath, p)
+	stats, err := collectReferenceStats(ctx, absPath, read)
 	if err != nil {
 		return nil, err
 	}
-	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats}
+	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats, read: read, delimiter: delimiter}
 	d.date = rankTyped("date", p.Columns)
 	d.amount = rankAmount(p.Columns)
-	split, err := detectSplit(ctx, absPath, p.Columns)
+	split, err := detectSplit(ctx, absPath, read, p.Columns)
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +193,27 @@ func draftSource(ctx context.Context, name, filePath string, opts Options) (*sou
 		d.split = split
 	}
 	return d, nil
+}
+
+// delimiterChoice returns the raw-read config for a profiled file and the
+// parser.delimiter to propose. The profile reports the detected separator
+// (absent for comma). The proposal names it unless the file extension already
+// implies it (comma for .csv, tab for .tsv), so comma CSV proposals are
+// unchanged; .txt files, whose separator is otherwise re-detected on every
+// run, always get it.
+func delimiterChoice(path string, p schemas.Profile) (read config.ParserCfg, delimiter string) {
+	if p.Format != "csv" {
+		return config.ParserCfg{}, ""
+	}
+	detected := ","
+	if p.Delimiter != "" {
+		detected = p.Delimiter
+	}
+	read = config.ParserCfg{Delimiter: detected}
+	if def, ok := parser.DefaultDelimiter(path); ok && string(def) == detected {
+		return read, ""
+	}
+	return read, detected
 }
 
 // valueColumns lists the columns already mapped to date or money. Their
@@ -203,7 +230,7 @@ func (d *sourceDraft) valueColumns() []string {
 // parser config, and validates it on the sample.
 func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (schemas.InferredSource, config.ParserCfg, error) {
 	reference := rankReference(d.columns, d.stats, overlap)
-	cfg := config.ParserCfg{Type: "auto", DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
+	cfg := config.ParserCfg{Type: "auto", Delimiter: d.delimiter, DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
 	amountRoles := []schemas.InferredRole{d.amount}
 	if d.split != nil {
 		cfg.DebitCol, cfg.CreditCol = d.split.debit, d.split.credit
@@ -288,7 +315,7 @@ func (s *splitCandidate) roles(amount schemas.InferredRole) []schemas.InferredRo
 // amount-typed, and measures how often a sampled row fills exactly one side.
 // Confidence mirrors rankTyped: 0.9 for the weaker of type and complementarity
 // evidence, plus 0.1 because both headers name their side.
-func detectSplit(ctx context.Context, path string, columns []schemas.ColumnProfile) (*splitCandidate, error) {
+func detectSplit(ctx context.Context, path string, read config.ParserCfg, columns []schemas.ColumnProfile) (*splitCandidate, error) {
 	debit := bestSide(columns, isDebitHeader)
 	credit := bestSide(columns, isCreditHeader)
 	if debit == nil || credit == nil || sameHeader(debit.Name, credit.Name) {
@@ -303,7 +330,7 @@ func detectSplit(ctx context.Context, path string, columns []schemas.ColumnProfi
 	}
 	typeConf := math.Min(candidateConfidence(*debit, "amount"), candidateConfidence(*credit, "amount"))
 	rows, oneSided := 0, 0
-	_, _, err := parser.RawRowsEach(ctx, path, config.ParserCfg{}, sampleLimit, func(row map[string]string, _ int) error {
+	_, _, err := parser.RawRowsEach(ctx, path, read, sampleLimit, func(row map[string]string, _ int) error {
 		rows++
 		if _, err := parser.ParseSplitAmount(rowValue(row, debit.Name), rowValue(row, credit.Name), config.AmountSignDebitPositive, format.Decimal, format.Thousands, 100); err == nil {
 			oneSided++
@@ -397,7 +424,8 @@ func sampleAmounts(ctx context.Context, path string, cfg config.ParserCfg) (map[
 		decimal = "."
 	}
 	amounts := map[int64]int{}
-	_, _, err := parser.RawRowsEach(ctx, path, config.ParserCfg{}, sampleLimit, func(row map[string]string, _ int) error {
+	read := config.ParserCfg{Type: cfg.Type, Delimiter: cfg.Delimiter}
+	_, _, err := parser.RawRowsEach(ctx, path, read, sampleLimit, func(row map[string]string, _ int) error {
 		var amount int64
 		var parseErr error
 		if cfg.SplitAmount() {
@@ -441,12 +469,12 @@ type refStats struct {
 	values                   map[string]struct{}
 }
 
-func collectReferenceStats(ctx context.Context, path string) (map[string]refStats, error) {
+func collectReferenceStats(ctx context.Context, path string, read config.ParserCfg) (map[string]refStats, error) {
 	values := map[string]map[string]struct{}{}
 	keys := map[string]map[string]struct{}{}
 	nonEmpty := map[string]int{}
 	rows := 0
-	_, _, err := parser.RawRowsEach(ctx, path, config.ParserCfg{}, sampleLimit, func(row map[string]string, _ int) error {
+	_, _, err := parser.RawRowsEach(ctx, path, read, sampleLimit, func(row map[string]string, _ int) error {
 		rows++
 		for column, raw := range row {
 			key := statsKey(column)

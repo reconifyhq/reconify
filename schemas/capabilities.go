@@ -36,6 +36,9 @@ type ParserCapabilities struct {
 	// RowFilterOperators lists the operators accepted by parser.filter
 	// conditions.
 	RowFilterOperators []string `json:"row_filter_operators,omitempty"`
+	// Delimiters lists the values accepted by parser.delimiter for csv
+	// sources, comma (the default) first.
+	Delimiters []string `json:"delimiters,omitempty"`
 }
 
 // AmountModeCapability describes one amount mapping mode and its config keys.

@@ -10,11 +10,15 @@ const ProfileSchemaV1 = "reconify.engine.profile.v1"
 // structure: format, scan bounds, and per-column type inference. It does not
 // propose a column mapping or config; see `config infer` (AP-6) for that.
 type Profile struct {
-	Schema  string          `json:"schema"`
-	File    string          `json:"file"`
-	Format  string          `json:"format"`
-	Scan    ScanSummary     `json:"scan"`
-	Columns []ColumnProfile `json:"columns"`
+	Schema string `json:"schema"`
+	File   string `json:"file"`
+	Format string `json:"format"`
+	// Delimiter is the field separator of a csv-format file: the configured
+	// one, or the one detected from the header and first lines. It is omitted
+	// for comma-separated files, so a profile without it reads as ",".
+	Delimiter string          `json:"delimiter,omitempty" jsonschema:"Field separator of a csv-format file (; or a tab or |). Omitted when the file is comma-separated."`
+	Scan      ScanSummary     `json:"scan"`
+	Columns   []ColumnProfile `json:"columns"`
 }
 
 // ScanSummary describes how much of the file was read to build the profile.
