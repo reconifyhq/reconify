@@ -372,6 +372,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 							},
 						},
 					},
+					"three_way": configSchemaThreeWay(),
 					"pairs": map[string]interface{}{
 						"type": "map[name]pair", "required": true,
 						"description": "Map of pair names to reconciliation pair configs.",
