@@ -97,6 +97,22 @@ func settlementWorkspace(t *testing.T) string {
 	return dir
 }
 
+// ambiguousWorkspace writes two small inputs whose reference column cannot be
+// inferred: its header is not a known alias and no value recurs in the other
+// file. Inference must return needs_input for it whatever the row count.
+func ambiguousWorkspace(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, prefix := range map[string]string{"left.csv": "A", "right.csv": "B"} {
+		data := "date,amount,external_key\n"
+		for i := 0; i < 5; i++ {
+			data += fmt.Sprintf("2024-01-%02d,%d.00,%s-%03d\n", i+1, i+10, prefix, i)
+		}
+		writeFile(t, filepath.Join(dir, "inputs", name), data)
+	}
+	return dir
+}
+
 // client drives a Server over in-memory pipes the way an MCP host would.
 type client struct {
 	t      *testing.T

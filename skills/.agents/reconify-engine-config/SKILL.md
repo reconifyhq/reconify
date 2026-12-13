@@ -73,9 +73,12 @@ reconify config infer LEFT RIGHT
 ```
 
 The positional form is equivalent to `--left INPUT_LEFT --right INPUT_RIGHT`; do not mix the two.
-Read the proposal status, reasons, alternatives, and validation counts. Confirm every proposed
-mapping against the profiles before copying it. A `needs_input` proposal routes the uncertain
-mappings back to inspection and user policy; it is not a terminal state.
+Read the proposal status, reasons, warnings, alternatives, and validation counts. Confirm every
+proposed mapping against the profiles before copying it. A `needs_input` proposal routes the uncertain
+mappings back to inspection and user policy; it is not a terminal state. A `small_sample` warning
+means a file under 100 rows was read in full and judged on every row: the proposal can be `ready`,
+but say so when you report the mapping. Each `file_pattern` is the input path as given, or relative
+to the `--out` file's directory; keep it relative when you save the config next to the inputs.
 
 ## 5. Validate and prove every source
 

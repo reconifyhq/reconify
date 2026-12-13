@@ -20,6 +20,12 @@ import (
 
 const sampleLimit = profile.DefaultScanLimit
 
+// sampleTarget is the number of successfully parsed rows confidence is
+// normally judged on (Agent Protocol, config inference gates). A file read in
+// full with fewer rows is judged on every row instead, with a small_sample
+// warning.
+const sampleTarget = 100
+
 // aliases are compared after normalizeHeader, so accents, case, and
 // punctuation do not matter ("Pièce" matches "piece", "N° pièce" matches
 // "n piece").
@@ -48,40 +54,37 @@ var (
 	identifierSubstrings = []string{"compte", "account", "acct", "iban"}
 )
 
-// Option adjusts how a proposal is written without changing how it is inferred.
-type Option func(*options)
-
-type options struct {
-	leftPattern, rightPattern string
-}
-
-// WithFilePatterns sets the file_pattern written for each source. Inference
-// reads the files at the paths it is given; the pattern is what a saved config
-// will later resolve, so it must make sense from the config's own directory.
-// Without this option each pattern is the path exactly as it was passed.
-func WithFilePatterns(left, right string) Option {
-	return func(o *options) { o.leftPattern, o.rightPattern = left, right }
+// Options adjusts how a proposal is written.
+type Options struct {
+	// PatternDir is the directory the proposed config will be saved in. When
+	// set, each file_pattern is written relative to it, so the config keeps
+	// working after the directory is moved. A file outside PatternDir is
+	// written as an absolute path, because reconcile resolves relative
+	// patterns only inside the config directory. When empty, each
+	// file_pattern is the path exactly as given.
+	PatternDir string
 }
 
 // Infer returns a proposal for exactly two input files.
-func Infer(ctx context.Context, leftPath, rightPath string, opts ...Option) (schemas.ConfigProposal, error) {
-	proposal, _, err := InferWithConfig(ctx, leftPath, rightPath, opts...)
+func Infer(ctx context.Context, leftPath, rightPath string) (schemas.ConfigProposal, error) {
+	proposal, _, err := InferWithOptions(ctx, leftPath, rightPath, Options{})
 	return proposal, err
 }
 
 // InferWithConfig returns the proposal and the in-memory config that
 // produced its YAML. Callers that execute the proposal can therefore use the
 // same config representation without reparsing or reconstructing defaults.
-func InferWithConfig(ctx context.Context, leftPath, rightPath string, opts ...Option) (schemas.ConfigProposal, *config.Config, error) {
-	o := options{leftPattern: leftPath, rightPattern: rightPath}
-	for _, opt := range opts {
-		opt(&o)
-	}
-	leftDraft, err := draftSource(ctx, "left", leftPath)
+func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.ConfigProposal, *config.Config, error) {
+	return InferWithOptions(ctx, leftPath, rightPath, Options{})
+}
+
+// InferWithOptions is InferWithConfig with explicit Options.
+func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Options) (schemas.ConfigProposal, *config.Config, error) {
+	leftDraft, err := draftSource(ctx, "left", leftPath, opts)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
-	rightDraft, err := draftSource(ctx, "right", rightPath)
+	rightDraft, err := draftSource(ctx, "right", rightPath, opts)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
@@ -94,12 +97,12 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string, opts ...Op
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
-	if err := chooseSplitSigns(ctx, left.File, &leftCfg, right.File, &rightCfg); err != nil {
+	if err := chooseSplitSigns(ctx, leftDraft.path, &leftCfg, rightDraft.path, &rightCfg); err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
 	cfg := &config.Config{Version: 1, Sources: map[string]config.Source{
-		"left":  {FilePattern: o.leftPattern, Parser: leftCfg},
-		"right": {FilePattern: o.rightPattern, Parser: rightCfg},
+		"left":  {FilePattern: left.File, Parser: leftCfg},
+		"right": {FilePattern: right.File, Parser: rightCfg},
 	}, Pairs: map[string]config.Pair{
 		"left_to_right": {Left: "left", Right: "right", DateWindow: "1d", AmountToleranceMinor: 0, NameMode: "none"},
 	}}
@@ -113,9 +116,20 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string, opts ...Op
 			proposal.Status = "needs_input"
 			proposal.Reasons = append(proposal.Reasons, fmt.Sprintf("%s has %d unparsable sampled rows", source.Name, source.Validation.ParseErrorCount))
 		}
-		if source.Validation.SuccessfulRows < 100 {
+		switch v := source.Validation; {
+		case v.SuccessfulRows >= sampleTarget:
+			// The sample target is met; nothing to report.
+		case smallFullSample(v.SuccessfulRows, v.Truncated):
+			proposal.Warnings = append(proposal.Warnings, schemas.ProposalWarning{
+				Code:           schemas.ProposalWarningSmallSample,
+				Source:         source.Name,
+				Message:        fmt.Sprintf("%s was read in full and has only %d successfully parsed rows (target %d); confidence was judged on every row", source.Name, v.SuccessfulRows, sampleTarget),
+				SuccessfulRows: v.SuccessfulRows,
+				TargetRows:     sampleTarget,
+			})
+		default:
 			proposal.Status = "needs_input"
-			proposal.Reasons = append(proposal.Reasons, fmt.Sprintf("%s has only %d successfully parsed sample rows (need 100)", source.Name, source.Validation.SuccessfulRows))
+			proposal.Reasons = append(proposal.Reasons, fmt.Sprintf("%s has only %d successfully parsed sample rows (need %d)", source.Name, v.SuccessfulRows, sampleTarget))
 		}
 		for _, mapping := range source.Mappings {
 			if !mapping.Ready {
@@ -133,6 +147,7 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string, opts ...Op
 // evidence for the reference role whatever its header says.
 type sourceDraft struct {
 	name, path string
+	pattern    string
 	format     string
 	columns    []schemas.ColumnProfile
 	stats      map[string]refStats
@@ -141,10 +156,14 @@ type sourceDraft struct {
 	split      *splitCandidate
 }
 
-func draftSource(ctx context.Context, name, filePath string) (*sourceDraft, error) {
+func draftSource(ctx context.Context, name, filePath string, opts Options) (*sourceDraft, error) {
 	absPath, err := filepath.Abs(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %q: %w", filePath, err)
+	}
+	pattern, err := filePattern(filePath, absPath, opts.PatternDir)
+	if err != nil {
+		return nil, err
 	}
 	p, err := profile.Inspect(ctx, absPath, config.ParserCfg{}, profile.Options{SampleValues: 0})
 	if err != nil {
@@ -157,7 +176,7 @@ func draftSource(ctx context.Context, name, filePath string) (*sourceDraft, erro
 	if err != nil {
 		return nil, err
 	}
-	d := &sourceDraft{name: name, path: absPath, format: p.Format, columns: p.Columns, stats: stats}
+	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats}
 	d.date = rankTyped("date", p.Columns)
 	d.amount = rankAmount(p.Columns)
 	split, err := detectSplit(ctx, absPath, p.Columns)
@@ -205,9 +224,9 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 	mappings = append(mappings, amountRoles...)
 	mappings = append(mappings, reference)
 	for i := range mappings {
-		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors))
+		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors), validation.Truncated)
 	}
-	return schemas.InferredSource{Name: d.name, File: d.path, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
+	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings}, cfg, nil
 }
 
 // rankAmount ranks single amount columns. Identifier-like headers (account
@@ -566,21 +585,71 @@ func buildRole(role string, candidates []schemas.MappingCandidate) schemas.Infer
 	return schemas.InferredRole{Role: role, Column: selected.Column, Confidence: selected.Confidence, Lead: lead, Alternatives: candidates}
 }
 
-func setReadiness(role schemas.InferredRole, successful, parseErrors int) schemas.InferredRole {
-	role.Ready = role.Confidence >= 0.9 && role.Lead >= 0.1 && successful >= 100 && parseErrors == 0
+// setReadiness applies the confidence gates. Confidence is judged on at least
+// sampleTarget rows, or on every row of a file that was read in full.
+func setReadiness(role schemas.InferredRole, successful, parseErrors int, truncated bool) schemas.InferredRole {
+	enoughRows := successful >= sampleTarget || smallFullSample(successful, truncated)
+	role.Ready = role.Confidence >= 0.9 && role.Lead >= 0.1 && enoughRows && parseErrors == 0
 	if role.Confidence < 0.9 {
 		role.Reasons = append(role.Reasons, "confidence is below 0.90")
 	}
 	if role.Lead < 0.1 {
 		role.Reasons = append(role.Reasons, "confidence lead is below 0.10")
 	}
-	if successful < 100 {
-		role.Reasons = append(role.Reasons, "fewer than 100 successfully parsed sample rows")
+	if !enoughRows {
+		role.Reasons = append(role.Reasons, fmt.Sprintf("fewer than %d successfully parsed sample rows", sampleTarget))
 	}
 	if parseErrors > 0 {
 		role.Reasons = append(role.Reasons, "sample contains unparsable rows")
 	}
 	return role
+}
+
+// smallFullSample reports a file read in full whose every row was judged but
+// that has fewer than sampleTarget successfully parsed rows. A truncated scan
+// stopped before the end of the file, so its rows are not the whole file and
+// the sample target still applies.
+func smallFullSample(successful int, truncated bool) bool {
+	return !truncated && successful > 0 && successful < sampleTarget
+}
+
+// filePattern returns the file_pattern for one input. Without a pattern
+// directory it is the path as given (cleaned, with forward slashes when
+// relative), so a config saved next to the inputs runs anywhere. With one, it
+// is the path relative to that directory, or absolute when the file lies
+// outside it.
+func filePattern(given, absPath, patternDir string) (string, error) {
+	if patternDir == "" {
+		if filepath.IsAbs(given) {
+			return filepath.Clean(given), nil
+		}
+		return filepath.ToSlash(filepath.Clean(given)), nil
+	}
+	absDir, err := filepath.Abs(patternDir)
+	if err != nil {
+		return "", fmt.Errorf("resolve %q: %w", patternDir, err)
+	}
+	if rel, ok := relativeInside(absDir, absPath); ok {
+		return rel, nil
+	}
+	// The same directory may be reached through a symlink (/tmp and
+	// /private/tmp on macOS); compare the resolved paths too.
+	if realDir, err := filepath.EvalSymlinks(absDir); err == nil {
+		if realPath, err := filepath.EvalSymlinks(absPath); err == nil {
+			if rel, ok := relativeInside(realDir, realPath); ok {
+				return rel, nil
+			}
+		}
+	}
+	return absPath, nil
+}
+
+func relativeInside(dir, path string) (string, bool) {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
 }
 
 func candidateConfidence(column schemas.ColumnProfile, typ string) float64 {

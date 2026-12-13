@@ -193,16 +193,21 @@ reconify config infer --left data/ledger.csv --right data/bank.csv --out reconif
 Prints a `reconify.engine.config-proposal.v1` JSON document with candidate date,
 amount, and reference mappings. A proposal is `ready` only when all mappings meet
 the confidence gates and at least 100 sampled rows parse successfully per source.
+A file with fewer than 100 rows that was read in full is judged on every row
+instead; when its mappings pass the gates the proposal is `ready` and carries a
+`small_sample` warning with the row counts, so you can confirm it with the user.
+Each `file_pattern` is the path as given, or, with `--out`, relative to the
+output file's directory.
 Without `--out`, `needs_input` is a successful proposal. With `--out`, Reconify
 only writes a ready YAML config; ambiguous inference returns exit code `2` and
 leaves no output file.
 
-The proposed `file_pattern` values are portable: a file inside the config's
-directory is written relative to it (`file_pattern: bank.csv`), so the config keeps
-working when the directory moves. The config directory is the `--out` file's
-directory, or the working directory when `--out` is not set. A file outside that
-directory is written as an absolute path, because `reconcile` resolves relative
-patterns against the config directory and rejects any that leave it.
+The proposed `file_pattern` values are portable. Without `--out` each pattern is the
+path exactly as given (`--left bank.csv` proposes `file_pattern: bank.csv`). With
+`--out`, a file inside the output file's directory is written relative to it, so the
+config keeps working when the directory moves; a file outside it is written as an
+absolute path, because `reconcile` resolves relative patterns against the config
+directory and rejects any that leave it.
 
 | Flag | Required | Description |
 |---|---|---|

@@ -19,6 +19,11 @@ func newConfigInferCmd() *cobra.Command {
 		Long: `Infer date, amount, and reference mappings from two input files without prompts.
 The command prints reconify.engine.config-proposal.v1 JSON. It returns needs_input
 instead of guessing whenever confidence or sample-row gates are not satisfied.
+A file read in full with fewer than 100 rows is judged on every row and, when
+confident, returns ready with a small_sample warning.
+
+Each file_pattern is the path as given. With --out it is relative to the output
+file's directory (absolute when the input lies outside that directory).
 
 The input files may be given positionally (infer LEFT RIGHT) or with --left and
 --right. Mixing the two forms is a usage error.`,
@@ -53,17 +58,13 @@ The input files may be given positionally (infer LEFT RIGHT) or with --left and
 			if err != nil {
 				return err
 			}
-			// The config is saved next to --out, or in the working directory
-			// when the proposal is only printed.
-			configDir := "."
+			// file_pattern is written as given, or relative to the saved
+			// config's directory so the config survives a directory move.
+			opts := inference.Options{}
 			if out != "" {
-				configDir = filepath.Dir(out)
+				opts.PatternDir = filepath.Dir(out)
 			}
-			leftPattern, rightPattern, err := inferredFilePatterns(configDir, left, right)
-			if err != nil {
-				return configErrf("resolve input paths: %v", err)
-			}
-			proposal, err := inference.Infer(ctx, left, right, inference.WithFilePatterns(leftPattern, rightPattern))
+			proposal, _, err := inference.InferWithOptions(ctx, left, right, opts)
 			if err != nil {
 				return inputErrFrom(err, fmt.Sprintf("infer config: %v", err), diagnosticCodeInputMismatch)
 			}
@@ -87,41 +88,6 @@ The input files may be given positionally (infer LEFT RIGHT) or with --left and
 	cmd.Flags().StringVar(&out, "out", "", "Write the ready proposed YAML config to this path")
 	addInputLimitFlags(cmd)
 	return cmd
-}
-
-func inferredFilePatterns(configDir string, files ...string) (string, string, error) {
-	patterns := make([]string, len(files))
-	for i, file := range files {
-		pattern, err := portableFilePattern(configDir, file)
-		if err != nil {
-			return "", "", err
-		}
-		patterns[i] = pattern
-	}
-	return patterns[0], patterns[1], nil
-}
-
-// portableFilePattern returns the file_pattern to record for file in a config
-// saved in configDir. reconcile resolves a relative pattern against the config
-// directory and refuses one that leaves it, so a file inside configDir is
-// written relative to it (keeping the config valid when the directory moves).
-// A file outside it is written as an absolute path: any relative spelling
-// would be rejected, and a path typed relative to the working directory would
-// be re-read relative to the config directory, naming a different file.
-func portableFilePattern(configDir, file string) (string, error) {
-	fileAbs, err := filepath.Abs(file)
-	if err != nil {
-		return "", err
-	}
-	dirAbs, err := filepath.Abs(configDir)
-	if err != nil {
-		return "", err
-	}
-	rel, err := filepath.Rel(dirAbs, fileAbs)
-	if err != nil || rel == "." || startsWithParent(rel) {
-		return filepath.ToSlash(fileAbs), nil
-	}
-	return filepath.ToSlash(rel), nil
 }
 
 func inferenceAmbiguousErr(reasons []string) *Error {

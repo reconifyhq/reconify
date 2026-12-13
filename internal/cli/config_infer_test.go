@@ -102,7 +102,69 @@ func TestConfigInferMissingFileUsesUnreadableDiagnostic(t *testing.T) {
 	}
 }
 
-// writeInferInputAt writes the same fixture as writeInferInput at dir/name.
+// TestConfigInferOutWritesPortablePatterns covers #160: with --out, each
+// file_pattern is relative to the config's directory, so the saved config
+// still runs after the whole directory is moved.
+func TestConfigInferOutWritesPortablePatterns(t *testing.T) {
+	root := t.TempDir()
+	workspace := filepath.Join(root, "workspace")
+	inputs := filepath.Join(workspace, "inputs")
+	if err := os.MkdirAll(inputs, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bank.csv", "ledger.csv"} {
+		data, err := os.ReadFile(writeInferInput(t, "reference")) // #nosec G304 -- test path is created above.
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(inputs, name), data, 0o600); err != nil { // #nosec G703 -- test temp dir.
+			t.Fatal(err)
+		}
+	}
+	outPath := filepath.Join(workspace, "reconify.yaml")
+	root1 := newRootCmd("test", "test")
+	var stdout bytes.Buffer
+	root1.SetOut(&stdout)
+	root1.SetArgs([]string{"config", "infer", "--left", filepath.Join(inputs, "bank.csv"), "--right", filepath.Join(inputs, "ledger.csv"), "--out", outPath})
+	if err := root1.Execute(); err != nil {
+		t.Fatalf("infer: %v", err)
+	}
+	data, err := os.ReadFile(outPath) // #nosec G304 -- test path is created above.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "file_pattern: inputs/bank.csv") || !strings.Contains(string(data), "file_pattern: inputs/ledger.csv") || strings.Contains(string(data), root) {
+		t.Fatalf("file_pattern is not relative to the config directory:\n%s", data)
+	}
+
+	moved := filepath.Join(root, "moved")
+	if err := os.Rename(workspace, moved); err != nil {
+		t.Fatal(err)
+	}
+	resultPath := filepath.Join(root, "result.json")
+	reconcile := newRootCmd("test", "test")
+	reconcile.SetArgs([]string{"reconcile", "--config", filepath.Join(moved, "reconify.yaml"), "--format", "json", "--out", resultPath})
+	if err := reconcile.Execute(); err != nil {
+		t.Fatalf("reconcile after move: %v", err)
+	}
+	var result struct {
+		Summary struct {
+			Matched int `json:"matched"`
+		} `json:"summary"`
+	}
+	raw, err := os.ReadFile(resultPath) // #nosec G304 -- test path is created above.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Summary.Matched != 100 {
+		t.Fatalf("matched = %d after move, want 100", result.Summary.Matched)
+	}
+}
+
+// writeInferInputAt writes the standard inference fixture at dir/name.
 func writeInferInputAt(t *testing.T, dir, name string) {
 	t.Helper()
 	data, err := os.ReadFile(writeInferInput(t, "reference")) // #nosec G304 -- fixture path from t.TempDir.
@@ -150,73 +212,9 @@ func TestConfigInferKeepsRelativeFilePatterns(t *testing.T) {
 	}
 }
 
-func TestConfigInferOutWritesPatternsRelativeToOutputDir(t *testing.T) {
-	dir := t.TempDir()
-	writeInferInputAt(t, dir, "a.csv")
-	writeInferInputAt(t, dir, "b.csv")
-	other := t.TempDir()
-	t.Chdir(other)
-
-	// Absolute inputs, config written beside them: patterns become bare names.
-	yaml := inferProposedYAML(t, filepath.Join(dir, "a.csv"), filepath.Join(dir, "b.csv"), "--out", filepath.Join(dir, "reconify.yaml"))
-	data, err := os.ReadFile(filepath.Join(dir, "reconify.yaml")) // #nosec G304 -- test path.
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != yaml {
-		t.Fatal("written YAML differs from proposal")
-	}
-	for _, want := range []string{"file_pattern: a.csv", "file_pattern: b.csv"} {
-		if !strings.Contains(yaml, want) {
-			t.Fatalf("proposed YAML lacks %q:\n%s", want, yaml)
-		}
-	}
-
-	// The saved config keeps working after its directory is moved.
-	moved := filepath.Join(t.TempDir(), "moved")
-	if err := os.Rename(dir, moved); err != nil {
-		t.Fatal(err)
-	}
-	root := newRootCmd("test", "test")
-	root.SetOut(&bytes.Buffer{})
-	root.SetErr(&bytes.Buffer{})
-	root.SetArgs([]string{"reconcile", "--config", filepath.Join(moved, "reconify.yaml"), "--format", "ndjson", "--out", filepath.Join(t.TempDir(), "result.ndjson")})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("reconcile after move: %v", err)
-	}
-}
-
-func TestPortableFilePatternKeepsPathsOutsideConfigDir(t *testing.T) {
-	base := t.TempDir()
-	cfgDir := filepath.Join(base, "cfg")
-	tests := []struct {
-		name, file, want string
-	}{
-		{"inside", filepath.Join(cfgDir, "data", "a.csv"), "data/a.csv"},
-		// reconcile rejects a relative file_pattern that leaves the config
-		// directory, and re-reads a relative one against the config directory
-		// rather than the working directory, so these become absolute.
-		{"sibling absolute", filepath.Join(base, "a.csv"), filepath.ToSlash(filepath.Join(base, "a.csv"))},
-		{"outside relative", "../a.csv", filepath.ToSlash(filepath.Join(filepath.Dir(base), "a.csv"))},
-		{"relative to cwd, outside config dir", "data/a.csv", filepath.ToSlash(filepath.Join(base, "data", "a.csv"))},
-	}
-	t.Chdir(base)
-	if err := os.MkdirAll(cfgDir, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := portableFilePattern(cfgDir, tt.file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Fatalf("portableFilePattern = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
+// A relative input typed against the working directory must not be saved as a
+// relative pattern when the config lives elsewhere: reconcile would resolve it
+// against the config directory and name a different file.
 func TestConfigInferOutDifferentDirResolvesRelativeInputs(t *testing.T) {
 	work := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(work, "data"), 0o750); err != nil {
