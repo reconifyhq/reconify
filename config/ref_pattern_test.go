@@ -11,7 +11,7 @@ func TestValidateSourceReferencePattern(t *testing.T) {
 	}{
 		{"missing column", "", "(.*)", "requires ref_col"},
 		{"invalid expression", "Description", "(", "error parsing regexp"},
-		{"missing capture", "Description", "[0-9]+$", "capture group"},
+		{"missing capture", "Description", "[0-9]+$", "must contain a capture group"},
 		{"valid expression", "Description", "([0-9]+)$", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
