@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 )
 
 func TestCapabilitiesTool(t *testing.T) {
@@ -47,6 +49,32 @@ func TestInspectFileTool(t *testing.T) {
 	missing := c.callTool("inspect_file", map[string]any{"path": "inputs/nope.csv"})
 	if !missing.IsError || diagnosticCode(t, missing) != "INPUT_UNREADABLE" {
 		t.Fatalf("missing file: %+v", missing)
+	}
+}
+
+func TestReadCellsTool(t *testing.T) {
+	dir := settlementWorkspace(t)
+	f := excelize.NewFile()
+	for ref, v := range map[string]any{"A1": "Poste", "B1": "Janvier", "A2": "Ventes", "B2": 1200.5} {
+		if err := f.SetCellValue("Sheet1", ref, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.SaveAs(filepath.Join(dir, "inputs", "pnl.xlsx")); err != nil {
+		t.Fatal(err)
+	}
+	c := startToolClient(t, dir)
+	out := c.callTool("read_cells", map[string]any{"path": "inputs/pnl.xlsx", "max_cells": 3})
+	if out.IsError {
+		t.Fatalf("read_cells failed: %+v", out)
+	}
+	if out.Structured["schema"] != "reconify.engine.cells.v1" || out.Structured["truncated"] != true || out.Structured["truncated_at"] != "B2" {
+		t.Fatalf("read_cells = %v", out.Structured)
+	}
+
+	csv := c.callTool("read_cells", map[string]any{"path": "inputs/left.csv"})
+	if !csv.IsError || diagnosticCode(t, csv) != "INPUT_MISMATCH" {
+		t.Fatalf("csv input: %+v", csv)
 	}
 }
 
@@ -567,6 +595,8 @@ func TestToolArgumentsAreForwardedExplicitly(t *testing.T) {
 	}{
 		{"inspect", "inspect_file", map[string]any{"path": "-weird.csv", "full": true, "sample_values": 0, "sheet": "S1"},
 			"--agent inspect --format=json --full --sample-values=0 --sheet=S1 -- -weird.csv"},
+		{"cells", "read_cells", map[string]any{"path": "-pnl.xlsx", "sheet": "P&L", "range": "A1:C9", "max_cells": 50},
+			"--agent cells --format=json --sheet=P&L --range=A1:C9 --max-cells=50 -- -pnl.xlsx"},
 		{"explain", "explain_result", map[string]any{"result": "r.json", "top": 3},
 			"--agent explain --top=3 -- r.json"},
 		{"infer", "infer_config", map[string]any{"left": "a.csv", "right": "b.csv", "out": "c.yaml"},

@@ -215,6 +215,24 @@ func toolCatalogue() []*tool {
 			run:         runInspectFile,
 		},
 		{
+			Name:  "read_cells",
+			Title: "Read a workbook sheet as cells",
+			Description: "Read one sheet of an XLSX/XLSM workbook as a grid of cells (reconify.engine.cells.v1), for report sheets " +
+				"such as a P&L or balance sheet that are not a transaction table. Each non-empty cell carries its ref, type (number, date, " +
+				"text, bool, error), cached value, formula, and number format; the document also lists merged ranges (reported once, at " +
+				"the anchor cell) and hidden rows and columns. Formulas are not evaluated: a formula without a cached value is counted in " +
+				"formulas_without_values. Output stops at max_cells (default 10,000) and sets truncated. Use inspect_file first: its " +
+				"per-sheet layout says whether a sheet is a table or a report.",
+			InputSchema: objectSchema([]string{"path"}, map[string]any{
+				"path":      strProp("Workbook to read, relative to the working directory or absolute."),
+				"sheet":     strProp("Sheet name. Defaults to the first sheet."),
+				"range":     strProp("Optional A1 range to read, for example B5:F40. Defaults to the sheet's used range."),
+				"max_cells": intProp("Maximum cells to return (default 10,000).", 1, 1000000),
+			}),
+			Annotations: annotations("Read a workbook sheet as cells", true, true),
+			run:         runReadCells,
+		},
+		{
 			Name:  "infer_config",
 			Title: "Infer a reconify.yaml from two files",
 			Description: "Infer date, amount, and reference column mappings for two input files and return a config proposal " +
