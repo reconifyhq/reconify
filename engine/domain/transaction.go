@@ -205,11 +205,11 @@ type ManyToManyTimingDiffPair struct {
 	Match    *MatchInfo    `json:"match,omitempty"`
 }
 
-// AmbiguousGroupPair is emitted by the one_to_many pass when more than one left row
-// shares the same reference — grouping is undetermined and manual reconciliation is
-// required. All rows in the group are excluded from matching.
+// AmbiguousGroupPair identifies competing rows that require manual
+// reconciliation. All rows in the group are excluded from further matching.
 type AmbiguousGroupPair struct {
 	Reference string        `json:"reference"`
+	Reason    string        `json:"reason,omitempty"`
 	LeftRows  []Transaction `json:"left_rows"`
 	Rights    []Transaction `json:"rights"`
 }
@@ -291,8 +291,7 @@ type Summary struct {
 	ManyToManyMatchedCount    int `json:"many_to_many_matched_count,omitempty"`
 	ManyToManyAmountDiffCount int `json:"many_to_many_amount_diff_count,omitempty"`
 	ManyToManyTimingDiffCount int `json:"many_to_many_timing_diff_count,omitempty"`
-	// AmbiguousGroupCount is the number of reference groups where >1 left row shared the
-	// same reference, making grouping undetermined. These require manual reconciliation.
+	// AmbiguousGroupCount counts groups of competing rows that require manual review.
 	AmbiguousGroupCount int `json:"ambiguous_group_count,omitempty"`
 	// SubsetSum match counts (subset_sum pass). Omitted when zero.
 	SubsetSumMatchedCount     int `json:"subset_sum_matched_count,omitempty"`
@@ -472,8 +471,7 @@ type Result struct {
 	ManyToManyMatched    []ManyToManyMatchedPair    `json:"many_to_many_matched,omitempty"`
 	ManyToManyAmountDiff []ManyToManyAmountDiffPair `json:"many_to_many_amount_diff,omitempty"`
 	ManyToManyTimingDiff []ManyToManyTimingDiffPair `json:"many_to_many_timing_diff,omitempty"`
-	// AmbiguousGroups holds reference groups where >1 left row shares a reference,
-	// making grouping undetermined. These rows require manual reconciliation.
+	// AmbiguousGroups holds competing rows that require manual reconciliation.
 	AmbiguousGroups []AmbiguousGroupPair `json:"ambiguous_groups,omitempty"`
 	// SubsetSum slices are populated by the subset_sum pass. Omitted when empty
 	// so output remains backwards-compatible for runs without subset_sum.

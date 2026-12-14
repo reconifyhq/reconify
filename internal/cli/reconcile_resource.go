@@ -103,6 +103,11 @@ func estimateIndexResourcesFromShapes(left, right inputShape, leftCfg, rightCfg 
 	if pair.NameMode == "tokens" || containsIndexPass(pair.Passes, config.PassTypeNameTokensOneToOne) || counterpartCount > 1 || leftCfg.ResolvedDuplicatePolicy() == config.DuplicatePolicyLatest {
 		leftBufferBytes = leftPayloadBytes
 	}
+	if containsIndexPass(pair.Passes, config.PassTypeAmountDateOneToOne) {
+		// The pass retains both sides and an index of their candidate groups.
+		leftBufferBytes = leftPayloadBytes + estimateRowPayload(right.rows, right.bytes) +
+			(left.rows+right.rows)*resourceGroupedResultBytes
+	}
 	if containsBatchOnlyGroupedPass(pair.Passes) {
 		// Grouped reconciliation externally sorts partition rows and retains only
 		// bounded sort buffers plus the current grouped result.

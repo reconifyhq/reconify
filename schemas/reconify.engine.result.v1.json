@@ -3546,6 +3546,9 @@
               "reference": {
                 "type": "string"
               },
+              "reason": {
+                "type": "string"
+              },
               "left_rows": {
                 "type": [
                   "null",
@@ -8943,6 +8946,9 @@
               "type": "object",
               "properties": {
                 "reference": {
+                  "type": "string"
+                },
+                "reason": {
                   "type": "string"
                 },
                 "left_rows": {

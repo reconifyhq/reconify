@@ -73,7 +73,7 @@ func capabilityNDJSONEvents() map[string]string {
 		"financial_unchecked":      "Mapped financial field had no expectation rule; informational only. Payload: FinancialEffectFinding.",
 		"settlement_match":         "Gross-to-net settlement identity matched within tolerance. Payload: SettlementFinding.",
 		"settlement_diff":          "Gross-to-net settlement identity differed beyond tolerance. Payload: SettlementFinding.",
-		"ambiguous_group":          "Multiple left rows share the same reference; manual review required. Payload: {reference, left_rows, rights}.",
+		"ambiguous_group":          "Multiple rows share a reference or compete on amount and date. Manual review required. Payload: {reference, left_rows, rights, reason?}.",
 		"duplicate":                "Transactions within the same source sharing the same reference. Payload: {source, reference, transactions}.",
 		"source_summary":           "Per-counterpart summary for 1-N runs. One per counterpart, before final summary. Payload: {source: string, summary: Summary}.",
 		"summary":                  "Aggregate counts and match rate. Always the last line. Payload: Summary.",
@@ -86,7 +86,7 @@ func capabilityExitCodes() map[string]string {
 		"1": "Unexpected or internal error.",
 		"2": "Config, validation, usage, or verification error (bad YAML, missing pair/source, column not found, unknown command or flag, wrong argument count, failing verify check). The diagnostic code distinguishes them.",
 		"3": "Reconcile completed with unmatched rows. Only returned when --fail-if-unmatched is set.",
-		"4": "Reconcile completed with exception events (amount_diff, timing_diff, financial, settlement, or unmatched), only when --fail-if-exceptions is set; takes precedence over exit code 3 when both flags are set. Also returned by duplicates when --fail-if-duplicates is set and duplicate groups were found, and by three-way when --fail-if-exceptions is set and any line is an exception.",
+		"4": "Reconcile completed with exception events (amount_diff, timing_diff, financial, settlement, ambiguous_group, or unmatched), only when --fail-if-exceptions is set; takes precedence over exit code 3 when both flags are set. Also returned by duplicates when --fail-if-duplicates is set and duplicate groups were found, and by three-way when --fail-if-exceptions is set and any line is an exception.",
 	}
 }
 
@@ -134,6 +134,12 @@ func capabilityMatching() schemas.MatchingCapabilities {
 				Description: "Match remaining rows one-to-one by token similarity of counterpart names.",
 				Cardinality: "one_to_one",
 				Requires:    []string{"name"},
+			},
+			{
+				Type:        config.PassTypeAmountDateOneToOne,
+				Description: "Match pairs within amount and UTC calendar-day tolerances when at least one row has no reference. Competing candidates become ambiguous_group events.",
+				Cardinality: "one_to_one",
+				Requires:    []string{"amount", "date"},
 			},
 			{
 				Type:        config.PassTypeOneToMany,
@@ -287,6 +293,7 @@ func capabilityParser() *schemas.ParserCapabilities {
 		},
 		RowFilterOperators: []string{"equals", "in", "prefix"},
 		Delimiters:         append([]string(nil), config.Delimiters...),
+		RefPattern:         "Optional Go regular expression on ref_col. The first capture group is the reference, or empty if there is no capture.",
 		HeaderRow: &schemas.HeaderRowCapability{
 			Types: []string{"csv", "xlsx"}, Default: 1, Max: config.MaxHeaderRow,
 			Description: "1-based physical row holding the column names; rows above it are ignored. For csv it counts lines, blank ones included. Locations and skipped rows keep physical row numbers. inspect detects it and reports header_row; config infer proposes it.",

@@ -351,6 +351,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 									"currency_col":      map[string]interface{}{"type": "string", "required": false, "description": "Column name for currency code."},
 									"name_col":          map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
 									"ref_col":           map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
+									"ref_pattern":       map[string]interface{}{"type": "string", "required": false, "description": "Go regular expression applied to ref_col. The first capture group becomes the reference; rows without a capture have an empty reference."},
 									"group_col":         map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
 									"settlement_col":    map[string]interface{}{"type": "string", "required": false, "description": "Column identifying the settlement unit a row belongs to (batch ID, payout ID, remittance run). Selected by a pass with group_by: settlement_key. Unlike group_col it never affects duplicate detection."},
 									"tz":                map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
@@ -398,7 +399,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 								"type": "array[pass]", "required": false,
 								"description": "Explicit reconciliation pass pipeline. Inferred from name_mode when absent.",
 								"item_schema": map[string]interface{}{
-									"type":             map[string]interface{}{"type": "string", "enum": []string{"reference_one_to_one", "name_tokens_one_to_one", "one_to_many", "many_to_many", "subset_sum"}, "required": true},
+									"type":             map[string]interface{}{"type": "string", "enum": []string{"reference_one_to_one", "name_tokens_one_to_one", "amount_date_one_to_one", "one_to_many", "many_to_many", "subset_sum"}, "required": true},
 									"group_by":         map[string]interface{}{"type": "string", "enum": config.GroupByKeys, "required": false, "description": "Settlement-unit key. one_to_many and many_to_many group rows by it (default reference). subset_sum, when set, only searches right rows sharing the left row's non-empty key; unset means no key scoping. settlement_key requires parser.settlement_col on every source of the pair; date groups by calendar day and is not supported by the partitioned backend."},
 									"max_candidates":   map[string]interface{}{"type": "integer", "default": 24, "required": false, "description": "subset_sum only. Maximum eligible right rows per left row; more emits subset_sum_skipped with reason candidate_limit_exceeded."},
 									"max_subset_size":  map[string]interface{}{"type": "integer", "default": 8, "required": false, "description": "subset_sum only. Largest subset searched."},

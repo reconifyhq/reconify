@@ -3,6 +3,7 @@ package parser
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ type rowNormalizer struct {
 	filePath     string
 	locationFile string // reported in Location; defaults to filePath
 	cfg          config.ParserCfg
+	refPattern   *regexp.Regexp
 	loc          *time.Location
 	decimal      string
 	multiplier   int64
@@ -36,7 +38,11 @@ type rowNormalizer struct {
 	hasBalance bool
 }
 
-func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) *rowNormalizer {
+func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) (*rowNormalizer, error) {
+	refPattern, err := cfg.CompileRefPattern()
+	if err != nil {
+		return nil, fmt.Errorf("%s: source %q: ref_pattern: %w", filePath, sourceName, err)
+	}
 	loc := time.UTC
 	if cfg.TZ != "" {
 		if l, err := time.LoadLocation(cfg.TZ); err == nil {
@@ -59,12 +65,13 @@ func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) *rowNor
 		filePath:     filePath,
 		locationFile: filePath,
 		cfg:          cfg,
+		refPattern:   refPattern,
 		loc:          loc,
 		decimal:      decimal,
 		multiplier:   multiplier,
 		dateCache:    make(map[string]time.Time),
 		cacheEnabled: true,
-	}
+	}, nil
 }
 
 func (n *rowNormalizer) fromRecord(headers, record []string, idRowNum, fileRowNum int) (Transaction, error) {
@@ -233,6 +240,13 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 	}
 
 	reference := strings.TrimSpace(getMapCol(values, n.cfg.RefCol))
+	if n.refPattern != nil {
+		match := n.refPattern.FindStringSubmatch(reference)
+		reference = ""
+		if len(match) > 1 {
+			reference = strings.TrimSpace(match[1])
+		}
+	}
 	groupKey := reference
 	if n.cfg.GroupCol != "" {
 		groupKey = strings.TrimSpace(getMapCol(values, n.cfg.GroupCol))

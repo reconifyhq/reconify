@@ -221,6 +221,12 @@ See the [configuration reference](docs/content/docs/cli/reference/config.mdx) fo
 
 ## Inputs and normalization
 
+When the payment reference is embedded in a bank description, set `ref_col: Description` and
+`ref_pattern: '(\d{6})$'` to extract a six-digit voucher number at the end of the cell. For rows
+without a usable reference, opt in to `amount_date_one_to_one`. It matches unique pairs within
+the configured amount and date tolerances and reports competing candidates for review. A pair
+with `name_col` on both sources can also start with `name_tokens_one_to_one`.
+
 Sources can read CSV, JSON, NDJSON, XLSX, and XLSM files, and OFX, ISO 20022 camt.053, and MT940 bank statements. Set `type: auto` or omit `type` to infer the parser from the file extension; `.csv`, `.tsv`, and `.txt` are read as CSV, `.ofx` and `.qfx` as `ofx`, and `.sta`, `.mt940`, and `.940` as `mt940`. Legacy `.xls` files are not supported; save them as `.xlsx` or `.csv` first.
 
 Bank statements need no column mapping. `type: ofx`, `type: camt053`, or `type: mt940` reads every entry into fixed fields (`date`, `value_date`, `amount`, `currency`, `reference`, `counterparty`, `description`, `status`, `account`, and more), maps `date`, `amount`, `currency`, `reference`, and `counterparty` by default, and reports the balances the file states (camt.053 `OPBD`/`CLBD`, MT940 `:60F:`/`:62F:`, OFX `LEDGERBAL`) under `balances` without a `parser.balance` block. Point `ref_col` at another field, such as `end_to_end_id`, to match on it. Statement files are parsed as untrusted input: one that declares a `DOCTYPE` or entities is refused with `INPUT_STATEMENT_INVALID`, and the input limits below apply. See the [parser reference](docs/content/docs/cli/reference/parsers.mdx#bank-statements).

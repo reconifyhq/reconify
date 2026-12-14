@@ -6,7 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Added
+
+- **References in bank descriptions.** Set `parser.ref_pattern` to a Go regular expression with a capture group to extract a voucher or other reference from `ref_col`. An unmatched cell leaves the reference empty. The reference is available to one-to-one and grouped passes ([#180](https://github.com/reconifyhq/reconify/issues/180)).
+- **Amount and date fallback.** The opt-in `amount_date_one_to_one` pass matches unique pairs when either side has no reference. Competing candidates appear in `ambiguous_group` with `reason: multiple_amount_date_candidates` and count toward `--fail-if-exceptions`. The pass uses UTC calendar days and supports one right source with the memory or disk backend ([#180](https://github.com/reconifyhq/reconify/issues/180)).
 
 - **Header below title lines** — CSV and XLSX sources accept an optional `parser.header_row`, the 1-based physical row of the column names (default `1`, at most `1000`), for exports that open with a company name, an account number, a period, or blank lines. Rows above it are skipped as raw lines (in a CSV every line counts, blank ones included), and input limits still apply to them. Rows keep their physical numbers: with `header_row: 4` the first data row is `location.row` 5, and `ROW_PARSE_ERROR` details and `skipped_rows` count the same way, in the memory, disk, and partitioned backends. Transaction IDs keep counting data rows from 1. `inspect` detects the header (the first row of two or more cells, wider than the rows above it, under which a column reads as dates or amounts while its header cell does not) and reports `header_row` when it is not row 1; `--header-row` overrides detection. Separator detection also works under a title block. `config infer` and `config init` write `header_row`, and `capabilities` lists it under `parser.header_row`. `header_row` is rejected for JSON and bank statements. Rows after the table (totals, a closing balance) are left out with `filter` or `on_row_error: skip`. Files whose header is row 1 are unchanged ([#171](https://github.com/reconifyhq/reconify/issues/171)).
 - **Workbook sheets in `inspect` and `config infer`** — the profile of an `.xlsx`/`.xlsm` workbook carries `sheet` and `sheets`: every sheet with its `index`, `visible`, `used_range`, `rows`, `columns`, `header_row` (when not 1), and a `layout` hint (`table` for a date and an amount column, `report` for amounts without dates, such as a P&L). When `--sheet` is not given and the first sheet has no transaction columns, `warnings` holds `sheet_without_transactions`, naming the sheets that look like transaction tables. `config infer` tries every table sheet: it proposes `parser.sheet` when one fits, and returns `needs_input` with `sheet_candidates` when several do. `config init` reads the first transaction sheet. All fields are additive: a CSV profile gains only `layout`, and JSON profiles are unchanged. `capabilities` lists the profile fields, layouts, and warning codes under `inspect` ([#170](https://github.com/reconifyhq/reconify/issues/170)).
@@ -21,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`subset_sum` candidate lookup is indexed** — right rows are bucketed by `group_by` key and sorted by date, so each left row reads only its unit and `date_window` instead of every right row. Results are unchanged ([#42](https://github.com/reconifyhq/reconify/issues/42)).
 
 ### Fixed
+
+- A streaming pair can start with `name_tokens_one_to_one` when its explicit pipeline omits the reference pass. Buffered passes run in configured order ([#180](https://github.com/reconifyhq/reconify/issues/180)).
 
 - A source whose `parser.sheet` is not in the workbook failed with a bare "sheet does not exist"; the error now lists the workbook's sheets.
 - `subset_sum_ambiguous` reported up to `max_alternatives + 1` alternatives; it now reports at most `max_alternatives`, and only the right rows of reported alternatives are consumed.

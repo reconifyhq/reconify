@@ -85,6 +85,10 @@ func (pc PassContext) describe(lefts, rights []Transaction) *MatchInfo {
 	}
 	info.AmountDeltaMinor = sumTransactions(lefts) - sumTransactions(rights)
 	info.DateDeltaDays = maxCrossSideDaysDiff(lefts, rights)
+	if pc.Type == config.PassTypeAmountDateOneToOne {
+		delta := calendarDay(lefts[0].Date) - calendarDay(rights[0].Date)
+		info.DateDeltaDays = int(abs64(delta))
+	}
 	if abs64(info.AmountDeltaMinor) <= pc.Tolerance {
 		info.Keys = append(info.Keys, "amount")
 	}

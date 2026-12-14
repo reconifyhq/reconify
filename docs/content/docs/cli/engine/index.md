@@ -56,6 +56,7 @@ type Transaction struct {
 | `thousands` | no | thousands separator, default empty |
 | `multiplier` | yes | converts amount to minor units, typically `100` |
 | `ref_col` | no | reference / ID column — the matching key used by Tier 1 |
+| `ref_pattern` | no | Go regular expression applied to the trimmed `ref_col` cell. The first capture group becomes the reference. An unmatched or empty capture leaves the reference empty. |
 | `group_col` | no | duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use this when several rows legitimately share an identifier (e.g. an invoice paid in installments, all sharing an invoice number) but each has its own unique matching reference. |
 | `settlement_col` | no | settlement-unit key (batch ID, payout ID, payment run) selected by `group_by: settlement_key`. Never used for duplicate detection. See [Settlement units](#settlement-units-group_by). |
 | `name_col` | no | description / merchant name column |
@@ -225,6 +226,7 @@ pairs:
 Valid pass types:
 - `reference_one_to_one` — best-candidate reference matching (same as Tier 1 above).
 - `name_tokens_one_to_one` — Jaccard name-token matching (same as Tier 2 above). Cannot be combined with `name_mode: tokens`, and is not supported on pairs with more than one `rights` counterpart (rejected by config validation and by every multi-source engine entry point).
+- `amount_date_one_to_one` — opt-in matching by amount and date when at least one row has no reference. See below.
 - `one_to_many` — one left transaction settled by N right transactions sharing the same reference (installment payments). See below.
 - `many_to_many` — M left transactions reconciled against N right transactions sharing the same grouping key (settlement or payout groups). See below.
 - `subset_sum` — one left transaction matched to a bounded subset of right transactions whose amounts sum to it, for settlements with no reliable shared key. Opt-in and bounded. See below.
@@ -232,6 +234,21 @@ Valid pass types:
 **`[reference_one_to_one, one_to_many]` pipeline caveat.** The `reference_one_to_one` pass greedily picks the best 1-to-1 candidate for any left row whose reference appears on the right. For same-date installments this means the pass classifies them as `amount_diff` (each installment's amount differs from the invoice total), consuming the left row before `one_to_many` can see it. Use `[reference_one_to_one, one_to_many]` only when some rows are genuine 1-to-1 matches *and* the installments fail **both** amount and date in the ref pass for each individual right row — otherwise use `one_to_many` alone.
 
 When `passes` is set, `name_mode: tokens` is rejected by config validation — add a `name_tokens_one_to_one` pass explicitly instead.
+
+### `amount_date_one_to_one` pass
+
+This pass pairs remaining rows when at least one side has an empty reference, the signed amounts
+differ by no more than `amount_tolerance_minor`, and the UTC calendar days fall within
+`date_window`. An omitted or `0d` window requires the same UTC calendar day. Only pairs with
+one candidate on each side match. Rows linked by competing candidates are listed together in
+`ambiguous_group` (JSON `ambiguous_groups`) with `reason: multiple_amount_date_candidates`.
+They count in `ambiguous_group_count` and the ambiguous amount totals and are reserved for
+manual review. `exceptions_only` retains these groups and `--fail-if-exceptions` exits 4.
+
+The pass buffers remaining rows for a single counterpart with the memory or disk backend.
+Use explicit passes to put it after stronger reference, name, or grouped matches if appropriate.
+Streaming runs `reference_one_to_one` first when selected. With no reference pass configured,
+`name_tokens_one_to_one` can run first.
 
 ### `one_to_many` pass
 

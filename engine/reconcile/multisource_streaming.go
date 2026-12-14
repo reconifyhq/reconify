@@ -38,7 +38,7 @@ type CounterpartStream struct {
 //
 // Name-token matching is not supported here: both name_mode=tokens and an
 // explicit name_tokens_one_to_one pass are rejected with an error (never
-// skipped silently); see rejectMultiSourceNameTokens.
+// skipped silently); see rejectMultiSourceBufferedPasses.
 //
 // Single-counterpart callers should use ReconcileStreaming directly — it is
 // unchanged and remains the documented large-file path. This function is for
@@ -103,7 +103,7 @@ func reconcileStreamingMultiSource(
 	if err := validateCounterpartStreams(counterparts); err != nil {
 		return err
 	}
-	if err := rejectMultiSourceNameTokens(pair); err != nil {
+	if err := rejectMultiSourceBufferedPasses(pair); err != nil {
 		return err
 	}
 	if containsPass(pair.Passes, config.PassTypeOneToMany) || containsPass(pair.Passes, config.PassTypeManyToMany) {
@@ -544,17 +544,16 @@ func runStreamingPass(
 	return leftover, summary, leftDups, nil
 }
 
-// rejectMultiSourceNameTokens is the shared engine guard for every
-// multi-source (rights) entrypoint. Name-token matching, whether requested via
-// legacy name_mode=tokens or an explicit name_tokens_one_to_one pass, is not
-// supported across ordered counterpart passes; failing loudly prevents the
-// pass from being skipped without notice.
-func rejectMultiSourceNameTokens(pair config.Pair) error {
+// rejectMultiSourceBufferedPasses rejects name-token and amount/date matching
+// in the ordered multi-source (rights) pipeline.
+func rejectMultiSourceBufferedPasses(pair config.Pair) error {
 	if pair.NameMode == "tokens" {
 		return fmt.Errorf("name_mode=tokens is not supported for multi-source (rights) reconciliation")
 	}
-	if containsPass(pair.Passes, config.PassTypeNameTokensOneToOne) {
-		return fmt.Errorf("%s pass is not supported for multi-source (rights) reconciliation", config.PassTypeNameTokensOneToOne)
+	for _, pass := range pair.Passes {
+		if pass.Type == config.PassTypeNameTokensOneToOne || pass.Type == config.PassTypeAmountDateOneToOne {
+			return fmt.Errorf("%s pass is not supported for multi-source (rights) reconciliation", pass.Type)
+		}
 	}
 	return nil
 }

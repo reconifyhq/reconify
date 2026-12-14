@@ -56,7 +56,7 @@ func ReconcileMultiSource(
 	if err := validateCounterpartNames(counterpartInputNames(counterparts)); err != nil {
 		return nil, err
 	}
-	if err := rejectMultiSourceNameTokens(pair); err != nil {
+	if err := rejectMultiSourceBufferedPasses(pair); err != nil {
 		return nil, err
 	}
 
@@ -159,7 +159,7 @@ func ReconcileMultiSourceWithTelemetry(
 	if err := validateCounterpartNames(counterpartInputNames(counterparts)); err != nil {
 		return nil, err
 	}
-	if err := rejectMultiSourceNameTokens(pair); err != nil {
+	if err := rejectMultiSourceBufferedPasses(pair); err != nil {
 		return nil, err
 	}
 	reporter := engineTelemetry.NewReporter(telemetry)

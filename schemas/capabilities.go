@@ -57,6 +57,8 @@ type ParserCapabilities struct {
 	Delimiters []string `json:"delimiters,omitempty"`
 	// HeaderRow describes parser.header_row.
 	HeaderRow *HeaderRowCapability `json:"header_row,omitempty"`
+	// RefPattern describes optional extraction from parser.ref_col.
+	RefPattern string `json:"ref_pattern,omitempty"`
 	// InputTypes lists the parser.type values, the file extensions auto
 	// detects as each, and whether the type needs a column mapping.
 	InputTypes []InputTypeCapability `json:"input_types,omitempty"`

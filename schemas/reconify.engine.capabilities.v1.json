@@ -341,6 +341,9 @@
               ],
               "additionalProperties": false
             },
+            "ref_pattern": {
+              "type": "string"
+            },
             "input_types": {
               "type": [
                 "null",

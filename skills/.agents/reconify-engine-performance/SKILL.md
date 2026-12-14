@@ -7,6 +7,10 @@ description: Fit Reconify runs within resource limits. Use when inputs cause hig
 
 Optimize against a measured baseline while preserving the result summary.
 
+
+`amount_date_one_to_one` buffers the remaining rows from both inputs. Use the
+memory or disk backend for this pass and for `parser.ref_pattern`.
+
 ## 1. Define the budget and baseline
 
 Record input sizes, wall time, peak memory, temporary disk, output size, config, Engine version, and

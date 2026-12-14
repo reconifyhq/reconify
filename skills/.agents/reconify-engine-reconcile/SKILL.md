@@ -90,7 +90,8 @@ From each profile, record the candidate date, amount, reference, name, currency,
 columns; copy exact date layouts and note ambiguous inferences. Settle these business decisions with
 the user or state an explicit assumption:
 
-- the shared transaction identifier;
+- the shared transaction identifier, including any capture pattern that extracts it from a description;
+- whether rows without a reference may be matched on amount and date alone;
 - the amount difference that is acceptable, expressed in minor units;
 - the permitted date offset;
 - whether repeated references represent duplicates, one-to-many groups, or many-to-many groups;
