@@ -76,7 +76,13 @@ type ParserCfg struct {
 	// (e.g. an invoice number shared by several installment payments that each
 	// have a unique RefCol value). Falls back to RefCol when empty.
 	GroupCol string `yaml:"group_col,omitempty"`
-	Sheet    string `yaml:"sheet,omitempty"`
+	// SettlementCol names the column that identifies a settlement unit, such
+	// as a batch ID, payout ID, or remittance run. Grouped passes select it
+	// with group_by: settlement_key. Unlike GroupCol it plays no part in
+	// duplicate detection, so rows that share a batch are not flagged as
+	// duplicates. Empty means no settlement key.
+	SettlementCol string `yaml:"settlement_col,omitempty"`
+	Sheet         string `yaml:"sheet,omitempty"`
 	// SkipRaw skips the per-row Raw map[string]string allocation.
 	// Set to true for large files to reduce allocator pressure.
 	// Default false preserves the Raw field on every Transaction.
@@ -221,7 +227,24 @@ const (
 	GroupByReference = "reference"
 	GroupByName      = "name"
 	GroupByGroupKey  = "group_key"
+	// GroupBySettlementKey groups by the parser's settlement_col.
+	GroupBySettlementKey = "settlement_key"
+	// GroupByDate groups by the normalized transaction date (YYYY-MM-DD), so
+	// every row booked or valued on the same day forms one settlement unit.
+	GroupByDate = "date"
 )
+
+// GroupByKeys lists every built-in group_by key in documentation order.
+var GroupByKeys = []string{GroupByReference, GroupByName, GroupByGroupKey, GroupBySettlementKey, GroupByDate}
+
+func validGroupBy(key string) bool {
+	for _, k := range GroupByKeys {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
 
 // ResultMode controls which reconciliation events are emitted by the result writer.
 type ResultMode string
@@ -272,7 +295,12 @@ type SubsetSumFilters struct {
 // Passes run in configured order; each pass only sees rows left unmatched
 // by earlier passes.
 type PassConfig struct {
-	Type    string `yaml:"type"`
+	Type string `yaml:"type"`
+	// GroupBy selects the settlement-unit key. For one_to_many and
+	// many_to_many it is the grouping key and defaults to reference. For
+	// subset_sum it is optional: when set, a left row only draws candidates
+	// from right rows with the same non-empty key; when empty, no key scoping
+	// applies.
 	GroupBy string `yaml:"group_by,omitempty"`
 
 	// Fields below apply only to the subset_sum pass type.
@@ -979,14 +1007,16 @@ func validatePair(name string, pair Pair, sources map[string]Source) []error {
 					name, i, pass.Type,
 					PassTypeReferenceOneToOne, PassTypeNameTokensOneToOne, PassTypeOneToMany, PassTypeManyToMany, PassTypeSubsetSum))
 			}
-			if (pass.Type == PassTypeOneToMany || pass.Type == PassTypeManyToMany) && pass.GroupBy != "" {
-				switch pass.GroupBy {
-				case GroupByReference, GroupByName, GroupByGroupKey:
-					// valid built-in key
-				default:
-					errs = append(errs, fmt.Errorf(
-						"pairs.%s.passes[%d].group_by: unknown group key %q (built-in keys: reference, name, group_key)",
-						name, i, pass.GroupBy))
+			if pass.GroupBy != "" {
+				switch pass.Type {
+				case PassTypeOneToMany, PassTypeManyToMany, PassTypeSubsetSum:
+					if !validGroupBy(pass.GroupBy) {
+						errs = append(errs, fmt.Errorf(
+							"pairs.%s.passes[%d].group_by: unknown group key %q (built-in keys: %s)",
+							name, i, pass.GroupBy, strings.Join(GroupByKeys, ", ")))
+					} else if pass.GroupBy == GroupBySettlementKey {
+						errs = append(errs, validateSettlementCol(name, i, pair, sources)...)
+					}
 				}
 			}
 			if pass.Type == PassTypeSubsetSum {
@@ -1006,6 +1036,26 @@ func validatePair(name string, pair Pair, sources map[string]Source) []error {
 		}
 	}
 
+	return errs
+}
+
+// validateSettlementCol requires settlement_col on every source of the pair
+// when a pass groups by settlement_key; without it every key is empty and the
+// pass would silently match nothing.
+func validateSettlementCol(name string, i int, pair Pair, sources map[string]Source) []error {
+	var errs []error
+	sides := append([]string{pair.Left}, pair.Counterparts()...)
+	for _, src := range sides {
+		source, ok := sources[src]
+		if !ok {
+			continue // unknown sources are reported elsewhere
+		}
+		if strings.TrimSpace(source.Parser.SettlementCol) == "" {
+			errs = append(errs, fmt.Errorf(
+				"pairs.%s.passes[%d].group_by: settlement_key requires parser.settlement_col on source %q",
+				name, i, src))
+		}
+	}
 	return errs
 }
 

@@ -237,6 +237,10 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 	if n.cfg.GroupCol != "" {
 		groupKey = strings.TrimSpace(getMapCol(values, n.cfg.GroupCol))
 	}
+	var settlementKey string
+	if n.cfg.SettlementCol != "" {
+		settlementKey = strings.TrimSpace(getMapCol(values, n.cfg.SettlementCol))
+	}
 
 	return Transaction{
 		ID:              fmt.Sprintf("%s-%d", n.sourceName, idRowNum),
@@ -248,6 +252,7 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		Reference:       reference,
 		Name:            strings.TrimSpace(getMapCol(values, n.cfg.NameCol)),
 		GroupKey:        groupKey,
+		SettlementKey:   settlementKey,
 		Financials:      financials,
 		FinancialChecks: financialChecks,
 		Location:        Location{File: n.locationFile, Row: fileRowNum},

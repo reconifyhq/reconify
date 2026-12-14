@@ -54,14 +54,7 @@ func duplicateSpillColumn(cfg config.ParserCfg) string {
 }
 
 func partitionedKey(tx Transaction, selector string) string {
-	switch selector {
-	case "name":
-		return tx.Name
-	case "group_key":
-		return tx.GroupKey
-	default:
-		return tx.Reference
-	}
+	return tx.KeyFor(selector)
 }
 
 func hashPartition(key string, partitions int) int {

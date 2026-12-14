@@ -132,22 +132,23 @@ func capabilityMatching() schemas.MatchingCapabilities {
 				Type:        config.PassTypeOneToMany,
 				Description: "Match one left row to multiple right rows by a shared group key.",
 				Cardinality: "one_to_many",
-				GroupBy:     []string{config.GroupByReference, config.GroupByName, config.GroupByGroupKey},
+				GroupBy:     append([]string(nil), config.GroupByKeys...),
 			},
 			{
 				Type:        config.PassTypeManyToMany,
 				Description: "Match multiple left rows to multiple right rows by a shared group key.",
 				Cardinality: "many_to_many",
-				GroupBy:     []string{config.GroupByReference, config.GroupByName, config.GroupByGroupKey},
+				GroupBy:     append([]string(nil), config.GroupByKeys...),
 			},
 			{
 				Type:        config.PassTypeSubsetSum,
-				Description: "Match one left row to a bounded subset of right rows whose amounts sum within tolerance; no shared key required.",
+				Description: "Match one left row to a bounded subset of right rows whose amounts sum within tolerance; no shared key required. An optional group_by scopes candidates to one settlement unit.",
 				Cardinality: "one_to_many",
+				GroupBy:     append([]string(nil), config.GroupByKeys...),
 			},
 		},
 		DefaultPasses: []string{config.PassTypeReferenceOneToOne},
-		GroupKeys:     []string{config.GroupByReference, config.GroupByName, config.GroupByGroupKey},
+		GroupKeys:     append([]string(nil), config.GroupByKeys...),
 	}
 }
 

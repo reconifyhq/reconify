@@ -158,6 +158,9 @@
                     "group_key": {
                       "type": "string"
                     },
+                    "settlement_key": {
+                      "type": "string"
+                    },
                     "financials": {
                       "type": "object",
                       "additionalProperties": {

@@ -1012,6 +1012,24 @@ func TestPartitionKeyColumnsGating(t *testing.T) {
 			wantOK: false,
 		},
 		{
+			name: "many_to_many group_by settlement_key uses settlement_col",
+			pair: config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeManyToMany, GroupBy: config.GroupBySettlementKey}}},
+			left: config.ParserCfg{RefCol: "ref", SettlementCol: "batch"}, right: config.ParserCfg{RefCol: "ref", SettlementCol: "batch"},
+			wantOK: true, wantKey: "batch",
+		},
+		{
+			name: "missing settlement_col for settlement_key pass rejected",
+			pair: config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeManyToMany, GroupBy: config.GroupBySettlementKey}}},
+			left: refCfg, right: refCfg,
+			wantOK: false,
+		},
+		{
+			name: "group_by date rejected because raw date cells may differ in layout",
+			pair: config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeOneToMany, GroupBy: config.GroupByDate}}},
+			left: refCfg, right: refCfg,
+			wantOK: false,
+		},
+		{
 			name: "name_tokens_one_to_one pass rejected",
 			pair: config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeNameTokensOneToOne}}},
 			left: refCfg, right: refCfg,
@@ -1141,4 +1159,60 @@ func sortedEventLines(s string) []string {
 	}
 	sort.Strings(events)
 	return events
+}
+
+// TestReconcilePartitionedGroupedBySettlementKey routes rows by settlement_col
+// and must agree with the in-memory batch path.
+func TestReconcilePartitionedGroupedBySettlementKey(t *testing.T) {
+	dir := t.TempDir()
+	left := filepath.Join(dir, "left.csv")
+	right := filepath.Join(dir, "right.csv")
+	leftCSV := "date,amount,reference,batch\n" +
+		"2026-01-01,70,ORD-1,B1\n2026-01-01,30,ORD-2,B1\n" +
+		"2026-01-02,25,ORD-3,B2\n2026-01-02,25,ORD-4,B2\n" +
+		"2026-01-03,10,ORD-5,\n"
+	rightCSV := "date,amount,reference,batch\n" +
+		"2026-01-01,100,PAY-1,B1\n" +
+		"2026-01-02,40,PAY-2,B2\n" +
+		"2026-01-03,10,PAY-3,\n"
+	if err := os.WriteFile(left, []byte(leftCSV), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(right, []byte(rightCSV), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.ParserCfg{
+		Type: "csv", DateCol: "date", DateLayout: "2006-01-02", AmountCol: "amount",
+		RefCol: "reference", SettlementCol: "batch", DuplicatePolicy: config.DuplicatePolicyKeep,
+	}
+	pair := config.Pair{Passes: []config.PassConfig{{Type: config.PassTypeManyToMany, GroupBy: config.GroupBySettlementKey}}}
+	if safe, reason := PartitionDuplicateSafe(pair, cfg, cfg); !safe {
+		t.Fatalf("partitioning should be safe with duplicate_policy keep: %s", reason)
+	}
+
+	var baseline bytes.Buffer
+	baseWriter, err := NewResultWriter("json", &baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Reconcile("p", "left", "right", mustParse(t, "left", left, cfg), mustParse(t, "right", right, cfg), pair)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.ManyToManyMatched) != 1 || len(res.ManyToManyAmountDiff) != 1 {
+		t.Fatalf("batch matched=%d amount_diff=%d, want 1/1", len(res.ManyToManyMatched), len(res.ManyToManyAmountDiff))
+	}
+	if err := WriteResult(baseWriter, res); err != nil {
+		t.Fatal(err)
+	}
+
+	var partitioned bytes.Buffer
+	partWriter, err := NewResultWriter("json", &partitioned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ReconcilePartitioned(context.Background(), "p", "left", "right", left, right, cfg, cfg, pair, partWriter, 0, 2); err != nil {
+		t.Fatal(err)
+	}
+	assertJSONResultsMatch(t, baseline.Bytes(), partitioned.Bytes())
 }

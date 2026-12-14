@@ -57,6 +57,7 @@ type Transaction struct {
 | `multiplier` | yes | converts amount to minor units, typically `100` |
 | `ref_col` | no | reference / ID column — the matching key used by Tier 1 |
 | `group_col` | no | duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use this when several rows legitimately share an identifier (e.g. an invoice paid in installments, all sharing an invoice number) but each has its own unique matching reference. |
+| `settlement_col` | no | settlement-unit key (batch ID, payout ID, payment run) selected by `group_by: settlement_key`. Never used for duplicate detection. See [Settlement units](#settlement-units-group_by). |
 | `name_col` | no | description / merchant name column |
 | `currency_col` | no | currency code column |
 | `tz` | no | timezone for date parsing, default `UTC` |
@@ -225,6 +226,7 @@ Valid pass types:
 - `name_tokens_one_to_one` — Jaccard name-token matching (same as Tier 2 above). Cannot be combined with `name_mode: tokens`.
 - `one_to_many` — one left transaction settled by N right transactions sharing the same reference (installment payments). See below.
 - `many_to_many` — M left transactions reconciled against N right transactions sharing the same grouping key (settlement or payout groups). See below.
+- `subset_sum` — one left transaction matched to a bounded subset of right transactions whose amounts sum to it, for settlements with no reliable shared key. Opt-in and bounded. See below.
 
 **`[reference_one_to_one, one_to_many]` pipeline caveat.** The `reference_one_to_one` pass greedily picks the best 1-to-1 candidate for any left row whose reference appears on the right. For same-date installments this means the pass classifies them as `amount_diff` (each installment's amount differs from the invoice total), consuming the left row before `one_to_many` can see it. Use `[reference_one_to_one, one_to_many]` only when some rows are genuine 1-to-1 matches *and* the installments fail **both** amount and date in the ref pass for each individual right row — otherwise use `one_to_many` alone.
 
@@ -242,7 +244,7 @@ passes:
     group_by: reference   # default — omit to get the same behavior
 ```
 
-Built-in values: `reference`, `name`, `group_key`. Omitting `group_by` is equivalent to `group_by: reference`. Unknown values are rejected by config validation.
+Built-in values: `reference`, `name`, `group_key`, `settlement_key`, `date`. Omitting `group_by` is equivalent to `group_by: reference`. Unknown values are rejected by config validation. See [Settlement units](#settlement-units-group_by) for `settlement_key` and `date`.
 
 **Outcomes:**
 - **`grouped_matched`** — sum of right amounts within tolerance, all right dates within window.
@@ -304,7 +306,7 @@ Configuration mirrors `one_to_many`:
 ```yaml
 passes:
   - type: many_to_many
-    group_by: reference   # default; also supports name or group_key
+    group_by: reference   # default; also supports name, group_key, settlement_key, or date
 ```
 
 **Outcomes:**
@@ -314,6 +316,89 @@ passes:
 - **Both fail** — all rows stay unmatched and available for later passes.
 
 **What it does not do.** The pass does not search arbitrary combinations of rows that happen to sum to the same amount, and it does not use fuzzy matching. Rows must share the configured group key. With `rights: [stripe, paypal]`, the pass runs against each counterpart in order and carries forward unmatched left rows; it does not reconcile one group across multiple right sources at once.
+
+**Pass-order caveat.** If `reference_one_to_one` runs before `many_to_many` and the grouped rows share the same reference, the reference pass can consume individual rows as matches, amount diffs, or timing diffs before the group pass sees them. Use `many_to_many` alone for settlement groups where the reference is the group key, or use a different `group_by` key such as `name` or `group_key` when the reference pass should run first.
+
+**Performance.** The pass is linear in the number of rows for grouping and summing, but it must hold both side groups in memory. The partitioned backend performs this batch operation per partition; unpartitioned grouped pairs use the whole-file batch path. `--audit` is not yet supported with grouped passes. Writers that do not support grouped detail (`csv`, `table`) receive a warning on stderr; use `--format=json`, `--format=json-stream`, or `--format=ndjson` to capture N:M event detail.
+
+### Settlement units (`group_by`)
+
+A settlement unit is a set of rows that settle together: a payout batch, a payment run, a remittance, or every movement on one value date. The grouped passes (`one_to_many`, `many_to_many`) and, optionally, `subset_sum` read the unit from `group_by`:
+
+| `group_by` | Groups rows by |
+|---|---|
+| `reference` | `ref_col` (default for `one_to_many` and `many_to_many`). |
+| `name` | `name_col`. |
+| `group_key` | `group_col`, falling back to `ref_col`. This is also the duplicate-detection key. |
+| `settlement_key` | `settlement_col`. Never used for duplicate detection. |
+| `date` | The parsed transaction date as a calendar day (`YYYY-MM-DD`, in the source's timezone). |
+
+Use `settlement_col` when the batch identifier is not the row's reference. Before it existed, the only way to group by a batch column was `group_col`, which also drives duplicate detection: every row in a batch was flagged as a duplicate, and `duplicate_policy: merge` or `latest` collapsed the batch to one row before matching. `settlement_col` is independent of both:
+
+```yaml
+sources:
+  ledger:
+    parser:
+      ref_col: invoice_number     # matching key, unique per row
+      settlement_col: payment_run # rows in one run settle together
+  bank:
+    parser:
+      ref_col: bank_reference
+      settlement_col: batch_id    # each side maps its own header
+pairs:
+  ledger_vs_bank:
+    left: ledger
+    right: bank
+    date_window: 2d
+    passes:
+      - type: many_to_many
+        group_by: settlement_key
+```
+
+Config validation rejects `group_by: settlement_key` unless every source in the pair sets `settlement_col`. Rows whose key is empty never join a unit and stay unmatched. Results carry `settlement_key` on each transaction when it is set.
+
+`group_by: date` treats every row on the same day as one unit, for statements that settle by value date. Point `date_col` at the value-date column of each source. Every row of a unit shares the day, so `date_window` has no effect on these units and they never produce timing differences. The partitioned backend routes rows by the raw cell, and two sources may write the same day differently, so `group_by: date` runs on the memory backend (an explicit `backend: partitioned` is rejected with that reason).
+
+The partitioned backend supports `settlement_key` like `group_key`: rows are routed by `settlement_col`. Under the default `duplicate_policy: flag`, partitioning also needs duplicate groups (`group_col`, or `ref_col`) to stay in one partition, so automatic backend selection uses the memory backend unless `duplicate_policy: keep` is set or `group_col` names the same column.
+
+### `subset_sum` pass
+
+The `subset_sum` pass matches one left row to a set of right rows whose amounts sum to it, when the inputs have no reliable shared key. It is a bounded search for small candidate sets, not a general solver: subset sum is NP-complete, so every search has hard limits, and a search that hits one is reported and skipped instead of running long. It never runs unless configured, and it does not change the streaming reference matcher.
+
+```yaml
+pairs:
+  invoices_vs_bank:
+    left: ledger
+    right: bank
+    date_window: 3d
+    amount_tolerance_minor: 0
+    passes:
+      - type: reference_one_to_one
+      - type: subset_sum
+        max_candidates: 24     # default 24
+        max_subset_size: 8     # default 8
+        max_alternatives: 3    # default 3
+        timeout_ms: 50         # default 50, per left row
+        candidate_filters:     # each defaults to true when the block is omitted
+          currency: true
+          date_window: true
+          same_sign: true
+        group_by: settlement_key  # optional; no key scoping when omitted
+```
+
+**How it works.** Place it after cheaper passes; it only sees rows they left unmatched. For each left row, in input order:
+
+1. **Candidates.** Right rows not yet consumed that pass every enabled filter: same currency (when both rows have one), within `date_window` (when it is above `0d`), and same sign. With `group_by`, only right rows sharing the left row's non-empty key are considered, so each settlement unit is searched on its own; a left row with an empty key gets no candidates. Right rows are indexed by key and date, so a left row reads only its unit and window rather than every right row.
+2. **Limit.** More than `max_candidates` eligible rows skips the row with `subset_sum_skipped` (`reason: candidate_limit_exceeded`). Tighten the filters or add `group_by` to bring units under the limit.
+3. **Search.** Branch-and-bound over subsets of up to `max_subset_size` rows, pruning branches whose reachable sums cannot land within `amount_tolerance_minor` (correct for mixed signs when `same_sign: false`). Rows with equal magnitudes keep input order, so results are reproducible. A search that passes `timeout_ms` stops with `subset_sum_skipped` (`reason: timeout`). Because the timeout is wall-clock, a run close to it can differ between machines; set limits that finish well inside it.
+4. **Outcome.**
+   - Exactly one subset: `subset_sum_matched` with `left`, `rights`, and `match` (`amount_delta_minor`, `date_delta_days`, and the agreeing `keys`, including the `group_by` key when set). The rows are consumed.
+   - Several subsets: `subset_sum_ambiguous` with `reason: multiple_subsets`, up to `max_alternatives` `alternatives`, one `alternative_matches` entry per alternative, and `alternatives_truncated: true` when more subsets exist than were reported. The left row stays unmatched. The right rows of the reported alternatives are consumed so a later left row cannot claim them silently; their amount counts toward `ambiguous_amount_right`.
+   - No subset: the left row stays unmatched and no right row is consumed.
+
+Skipped and unmatched left rows, and unconsumed right rows, remain available to later passes and are reported as unmatched at the end. The summary counts `subset_sum_matched_count`, `subset_sum_ambiguous_count`, and `subset_sum_skipped_count`; matched subsets count toward `reconciled_rate_pct`.
+
+**Limits.** The partitioned backend does not run `subset_sum`; the CLI uses the memory or disk backend. `csv` and `table` output warns and omits subset events; use `json`, `json-stream`, or `ndjson`. Choosing limits: the work per left row grows with the number of subsets of up to `max_subset_size` drawn from at most `max_candidates` rows, so raise `max_subset_size` before `max_candidates`, and narrow candidates with filters and `group_by` first.
 
 ## Progress and heartbeat telemetry
 
@@ -337,6 +422,3 @@ best-effort RSS, CPU, heap, and GC measurements. Existing
 Telemetry is observational: a sink error disables that sink after reporting it
 once and never changes matching or result-writer behavior.
 
-**Pass-order caveat.** If `reference_one_to_one` runs before `many_to_many` and the grouped rows share the same reference, the reference pass can consume individual rows as matches, amount diffs, or timing diffs before the group pass sees them. Use `many_to_many` alone for settlement groups where the reference is the group key, or use a different `group_by` key such as `name` or `group_key` when the reference pass should run first.
-
-**Performance.** The pass is linear in the number of rows for grouping and summing, but it must hold both side groups in memory. The partitioned backend performs this batch operation per partition; unpartitioned grouped pairs use the whole-file batch path. `--audit` is not yet supported with grouped passes. Writers that do not support grouped detail (`csv`, `table`) receive a warning on stderr; use `--format=json`, `--format=json-stream`, or `--format=ndjson` to capture N:M event detail.

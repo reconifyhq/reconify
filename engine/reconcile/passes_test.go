@@ -1314,3 +1314,129 @@ func TestManyToMany_AfterRefPass(t *testing.T) {
 	assertMonetaryInvariant(t, res.Summary)
 	assertSummaryMatchesCounts(t, res)
 }
+
+// TestGroupedPasses_SettlementKeyAndDate covers issue #38: rows are grouped
+// into settlement units by a dedicated settlement key or by value date.
+func TestGroupedPasses_SettlementKeyAndDate(t *testing.T) {
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	withBatch := func(tx Transaction, batch string) Transaction {
+		tx.SettlementKey = batch
+		return tx
+	}
+
+	t.Run("many_to_many settlement_key", func(t *testing.T) {
+		pair := config.Pair{DateWindow: "0d", Passes: []config.PassConfig{{Type: config.PassTypeManyToMany, GroupBy: config.GroupBySettlementKey}}}
+		// References are unique per row, so neither reference nor group_key
+		// (which falls back to reference) can form the batch.
+		left := []Transaction{
+			withBatch(makeTxFull("l1", 70, "ORD-1", "", base), "BATCH-9"),
+			withBatch(makeTxFull("l2", 30, "ORD-2", "", base), "BATCH-9"),
+		}
+		right := []Transaction{
+			withBatch(makeTxFull("r1", 60, "PAY-1", "", base), "BATCH-9"),
+			withBatch(makeTxFull("r2", 40, "PAY-2", "", base), "BATCH-9"),
+		}
+		res, err := Reconcile("p", "left", "right", left, right, pair)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.ManyToManyMatched) != 1 {
+			t.Fatalf("ManyToManyMatched=%d want 1", len(res.ManyToManyMatched))
+		}
+		if got := res.ManyToManyMatched[0].Match.Keys; len(got) == 0 || got[0] != config.GroupBySettlementKey {
+			t.Errorf("match keys=%v, want settlement_key first", got)
+		}
+		if len(res.Duplicates) != 0 {
+			t.Errorf("duplicates=%d, want 0: settlement_key must not drive duplicate detection", len(res.Duplicates))
+		}
+		assertRowCoverage(t, left, right, res)
+		assertMonetaryInvariant(t, res.Summary)
+		assertSummaryMatchesCounts(t, res)
+	})
+
+	t.Run("one_to_many date", func(t *testing.T) {
+		pair := config.Pair{DateWindow: "0d", Passes: []config.PassConfig{{Type: config.PassTypeOneToMany, GroupBy: config.GroupByDate}}}
+		day2 := base.AddDate(0, 0, 1)
+		left := []Transaction{
+			makeTxFull("l1", 100, "", "", base),
+			makeTxFull("l2", 50, "", "", day2),
+		}
+		right := []Transaction{
+			makeTxFull("r1", 75, "", "", base),
+			makeTxFull("r2", 25, "", "", base.Add(9*time.Hour)), // same value date, later time
+			makeTxFull("r3", 50, "", "", day2),
+		}
+		res, err := Reconcile("p", "left", "right", left, right, pair)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.GroupedMatched) != 2 {
+			t.Fatalf("GroupedMatched=%d want 2 (one per value date)", len(res.GroupedMatched))
+		}
+		assertRowCoverage(t, left, right, res)
+		assertMonetaryInvariant(t, res.Summary)
+		assertSummaryMatchesCounts(t, res)
+	})
+
+	t.Run("subset_sum scoped by settlement_key", func(t *testing.T) {
+		pair := subsetSumPair()
+		pair.Passes[0].GroupBy = config.GroupBySettlementKey
+		left := []Transaction{
+			withBatch(makeTxFull("l1", 100, "", "", base), "B1"),
+			withBatch(makeTxFull("l2", 100, "", "", base), "B2"),
+		}
+		right := []Transaction{
+			withBatch(makeTxFull("r1", 60, "", "", base), "B1"),
+			withBatch(makeTxFull("r2", 40, "", "", base), "B1"),
+			withBatch(makeTxFull("r3", 70, "", "", base), "B2"),
+			withBatch(makeTxFull("r4", 30, "", "", base), "B2"),
+		}
+		res, err := Reconcile("p", "left", "right", left, right, pair)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.SubsetSumMatched) != 2 || len(res.SubsetSumAmbiguous) != 0 {
+			t.Fatalf("matched=%d ambiguous=%d, want 2/0", len(res.SubsetSumMatched), len(res.SubsetSumAmbiguous))
+		}
+		for _, m := range res.SubsetSumMatched {
+			if m.Match == nil || len(m.Match.Keys) == 0 || m.Match.Keys[0] != config.GroupBySettlementKey {
+				t.Errorf("%s match=%+v, want settlement_key in keys", m.Left.ID, m.Match)
+			}
+		}
+		assertRowCoverage(t, left, right, res)
+		assertMonetaryInvariant(t, res.Summary)
+		assertSummaryMatchesCounts(t, res)
+	})
+}
+
+// TestSubsetSum_AmbiguousAlternativesAreExplained covers the audit fields of
+// subset_sum_ambiguous: a reason and per-alternative match evidence.
+func TestSubsetSum_AmbiguousAlternativesAreExplained(t *testing.T) {
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	left := []Transaction{makeTxFull("l1", 100, "", "", base)}
+	right := []Transaction{
+		makeTxFull("r1", 60, "", "", base),
+		makeTxFull("r2", 40, "", "", base),
+		makeTxFull("r3", 70, "", "", base),
+		makeTxFull("r4", 30, "", "", base),
+	}
+	res, err := Reconcile("p", "left", "right", left, right, subsetSumPair())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SubsetSumAmbiguous) != 1 {
+		t.Fatalf("SubsetSumAmbiguous=%d want 1", len(res.SubsetSumAmbiguous))
+	}
+	amb := res.SubsetSumAmbiguous[0]
+	if amb.Reason != "multiple_subsets" {
+		t.Errorf("reason=%q, want multiple_subsets", amb.Reason)
+	}
+	if len(amb.AlternativeMatches) != len(amb.Alternatives) {
+		t.Fatalf("alternative_matches=%d, alternatives=%d; want index-aligned", len(amb.AlternativeMatches), len(amb.Alternatives))
+	}
+	for i, info := range amb.AlternativeMatches {
+		if info == nil || info.Pass != config.PassTypeSubsetSum || info.AmountDeltaMinor != 0 {
+			t.Errorf("alternative %d match=%+v, want subset_sum with zero amount delta", i, info)
+		}
+	}
+}

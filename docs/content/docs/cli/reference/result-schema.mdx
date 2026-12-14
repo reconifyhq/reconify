@@ -122,10 +122,16 @@ paired it and how far the two sides differ. In NDJSON it is inside the event's
 |---|---|
 | `pass` | Pass type that produced the pair (`reference_one_to_one`, `name_tokens_one_to_one`, `one_to_many`, `many_to_many`, `subset_sum`). |
 | `pass_index` | Zero-based position of that pass in the pair's pipeline. Without `passes`, the reference pass is `0` and the name pass (with `name_mode: tokens`) is `1`. |
-| `keys` | Fields the two sides agree on, in order: the grouping key (`reference`, `name`, or the `group_by` column; none for `subset_sum`), then `amount` when the delta is within `amount_tolerance_minor`, `date` when the dates fall within `date_window`, and `currency` when every row has the same currency. |
+| `keys` | Fields the two sides agree on, in order: the grouping key (`reference`, `name`, or the `group_by` key; for `subset_sum` only when it sets `group_by`), then `amount` when the delta is within `amount_tolerance_minor`, `date` when the dates fall within `date_window`, and `currency` when every row has the same currency. |
 | `amount_delta_minor` | Left total minus right total, in minor units. |
 | `date_delta_days` | Largest day gap between a left row and a right row. |
 | `score` | Name token overlap between 0 and 1, present for `name_tokens_one_to_one` only. |
+
+A `subset_sum_ambiguous` event has no single pair, so it carries
+`alternative_matches` instead: one `match` object per entry of `alternatives`,
+in the same order. It also has `reason` (`multiple_subsets`) and, when more
+valid subsets exist than `max_alternatives`, `alternatives_truncated: true`.
+`subset_sum_skipped` has a `reason` of `candidate_limit_exceeded` or `timeout`.
 
 The values are computed from the rows and the pair's config, so they are
 identical across index backends and repeated runs. Results written before this

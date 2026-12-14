@@ -35,8 +35,11 @@ type PassContext struct {
 func NewPassContext(pair config.Pair, index int, tolerance int64, windowDays int) PassContext {
 	pass := EffectivePasses(pair)[index]
 	pc := PassContext{Type: pass.Type, Index: index, Tolerance: tolerance, WindowDays: windowDays}
-	if pass.Type == config.PassTypeOneToMany || pass.Type == config.PassTypeManyToMany {
+	switch pass.Type {
+	case config.PassTypeOneToMany, config.PassTypeManyToMany:
 		pc.GroupBy = pass.ResolvedGroupBy()
+	case config.PassTypeSubsetSum:
+		pc.GroupBy = pass.GroupBy // optional scoping key; empty means none
 	}
 	return pc
 }
@@ -75,6 +78,10 @@ func (pc PassContext) describe(lefts, rights []Transaction) *MatchInfo {
 		}
 	case config.PassTypeOneToMany, config.PassTypeManyToMany:
 		info.Keys = append(info.Keys, pc.GroupBy)
+	case config.PassTypeSubsetSum:
+		if pc.GroupBy != "" {
+			info.Keys = append(info.Keys, pc.GroupBy)
+		}
 	}
 	info.AmountDeltaMinor = sumTransactions(lefts) - sumTransactions(rights)
 	info.DateDeltaDays = maxCrossSideDaysDiff(lefts, rights)
@@ -119,7 +126,7 @@ type ResultMark struct {
 	matched, amountDiff, timingDiff                int
 	grouped, groupedAmountDiff, groupedTimingDiff  int
 	manyToMany, manyToManyAmount, manyToManyTiming int
-	subsetSum                                      int
+	subsetSum, subsetSumAmbiguous                  int
 }
 
 // MarkResult snapshots the pair counts of result.
@@ -128,7 +135,7 @@ func MarkResult(result *Result) ResultMark {
 		matched: len(result.Matched), amountDiff: len(result.AmountDiff), timingDiff: len(result.TimingDiff),
 		grouped: len(result.GroupedMatched), groupedAmountDiff: len(result.GroupedAmountDiff), groupedTimingDiff: len(result.GroupedTimingDiff),
 		manyToMany: len(result.ManyToManyMatched), manyToManyAmount: len(result.ManyToManyAmountDiff), manyToManyTiming: len(result.ManyToManyTimingDiff),
-		subsetSum: len(result.SubsetSumMatched),
+		subsetSum: len(result.SubsetSumMatched), subsetSumAmbiguous: len(result.SubsetSumAmbiguous),
 	}
 }
 
@@ -171,5 +178,12 @@ func (pc PassContext) AnnotateSince(result *Result, mark ResultMark) {
 	for i := mark.subsetSum; i < len(result.SubsetSumMatched); i++ {
 		p := &result.SubsetSumMatched[i]
 		p.Match = pc.Group([]Transaction{p.Left}, p.Rights)
+	}
+	for i := mark.subsetSumAmbiguous; i < len(result.SubsetSumAmbiguous); i++ {
+		p := &result.SubsetSumAmbiguous[i]
+		p.AlternativeMatches = make([]*MatchInfo, len(p.Alternatives))
+		for j, alt := range p.Alternatives {
+			p.AlternativeMatches[j] = pc.Group([]Transaction{p.Left}, alt)
+		}
 	}
 }

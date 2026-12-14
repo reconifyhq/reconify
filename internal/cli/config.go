@@ -172,6 +172,14 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 	} else {
 		logf("[ok] ref_col %q found\n", source.Parser.RefCol)
 	}
+	if source.Parser.SettlementCol != "" {
+		if !hasHeader(headerSet, source.Parser.SettlementCol) {
+			logf("[x] settlement_col %q not found in input fields\n", source.Parser.SettlementCol)
+			valid = false
+		} else {
+			logf("[ok] settlement_col %q found\n", source.Parser.SettlementCol)
+		}
+	}
 	for _, col := range parser.NewRowFilter(source.Parser.Filter).Columns() {
 		if !hasHeader(headerSet, col) {
 			logf("[x] filter column %q not found in input fields\n", col)
@@ -343,6 +351,7 @@ Agents can call this once to self-bootstrap context without reading the source c
 									"name_col":          map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
 									"ref_col":           map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
 									"group_col":         map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
+									"settlement_col":    map[string]interface{}{"type": "string", "required": false, "description": "Column identifying the settlement unit a row belongs to (batch ID, payout ID, remittance run). Selected by a pass with group_by: settlement_key. Unlike group_col it never affects duplicate detection."},
 									"tz":                map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
 									"sheet":             map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
 									"skip_raw":          map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
@@ -388,7 +397,17 @@ Agents can call this once to self-bootstrap context without reading the source c
 								"type": "array[pass]", "required": false,
 								"description": "Explicit reconciliation pass pipeline. Inferred from name_mode when absent.",
 								"item_schema": map[string]interface{}{
-									"type": map[string]interface{}{"type": "string", "enum": []string{"reference_one_to_one", "name_tokens_one_to_one", "one_to_many", "many_to_many", "subset_sum"}, "required": true},
+									"type":             map[string]interface{}{"type": "string", "enum": []string{"reference_one_to_one", "name_tokens_one_to_one", "one_to_many", "many_to_many", "subset_sum"}, "required": true},
+									"group_by":         map[string]interface{}{"type": "string", "enum": config.GroupByKeys, "required": false, "description": "Settlement-unit key. one_to_many and many_to_many group rows by it (default reference). subset_sum, when set, only searches right rows sharing the left row's non-empty key; unset means no key scoping. settlement_key requires parser.settlement_col on every source of the pair; date groups by calendar day and is not supported by the partitioned backend."},
+									"max_candidates":   map[string]interface{}{"type": "integer", "default": 24, "required": false, "description": "subset_sum only. Maximum eligible right rows per left row; more emits subset_sum_skipped with reason candidate_limit_exceeded."},
+									"max_subset_size":  map[string]interface{}{"type": "integer", "default": 8, "required": false, "description": "subset_sum only. Largest subset searched."},
+									"max_alternatives": map[string]interface{}{"type": "integer", "default": 3, "required": false, "description": "subset_sum only. Maximum alternatives reported in a subset_sum_ambiguous event; alternatives_truncated is true when more exist."},
+									"timeout_ms":       map[string]interface{}{"type": "integer", "default": 50, "required": false, "description": "subset_sum only. Per-left-row search deadline; exceeding it emits subset_sum_skipped with reason timeout."},
+									"candidate_filters": map[string]interface{}{"type": "object", "required": false, "description": "subset_sum only. Candidate constraints applied before search. All default to true when the field is omitted; an explicit value is used as written.", "fields": map[string]interface{}{
+										"currency":    map[string]interface{}{"type": "boolean", "default": true, "description": "Require the left row's currency when both rows have one."},
+										"date_window": map[string]interface{}{"type": "boolean", "default": true, "description": "Require the pair's date_window."},
+										"same_sign":   map[string]interface{}{"type": "boolean", "default": true, "description": "Require the left row's amount sign."},
+									}},
 								},
 							},
 						},
