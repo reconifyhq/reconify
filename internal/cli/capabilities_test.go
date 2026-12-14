@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/schemas"
 )
 
@@ -77,6 +78,13 @@ func TestCapabilitiesCommandDescribesEngineSurface(t *testing.T) {
 	}
 	if got.Parser == nil || strings.Join(got.Parser.Delimiters, " ") != ", ; \t |" {
 		t.Fatalf("parser.delimiters = %q, want comma, semicolon, tab, pipe", got.Parser.Delimiters)
+	}
+	if h := got.Parser.HeaderRow; h == nil || strings.Join(h.Types, ",") != "csv,xlsx" || h.Default != 1 || h.Max != config.MaxHeaderRow {
+		t.Fatalf("parser.header_row = %+v", got.Parser.HeaderRow)
+	}
+	if got.Inspect == nil || strings.Join(got.Inspect.ProfileFields, ",") != "delimiter,header_row,layout,sheet,sheets,warnings" ||
+		strings.Join(got.Inspect.Layouts, ",") != "table,report" || strings.Join(got.Inspect.WarningCodes, ",") != schemas.ProfileWarningNoTransactionColumns {
+		t.Fatalf("inspect capabilities = %+v", got.Inspect)
 	}
 }
 

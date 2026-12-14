@@ -12,6 +12,8 @@ import (
 	"github.com/reconifyhq/reconify/config"
 	"github.com/reconifyhq/reconify/engine"
 	"github.com/reconifyhq/reconify/engine/parser"
+	"github.com/reconifyhq/reconify/engine/profile"
+	"github.com/reconifyhq/reconify/schemas"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -42,6 +44,11 @@ type configInitSourceAnswers struct {
 	// Delimiter is the detected separator of a delimited file, kept only
 	// when its extension does not already imply it.
 	Delimiter string
+	// HeaderRow is the detected header row of a csv or xlsx file when it is
+	// not row 1; Sheet the workbook sheet holding the transactions when it
+	// is not the first.
+	HeaderRow int
+	Sheet     string
 
 	DateCol     string
 	DateLayout  string
@@ -347,24 +354,47 @@ func promptConfigInitSource(cmd *cobra.Command, headers []string, source *config
 
 // readInitHeaders reads the source's headers. For a delimited file it first
 // detects the separator and records it on the source when the extension does
-// not already imply it.
+// not already imply it. For csv and xlsx files it detects a header below
+// title lines, and for a workbook whose first sheet holds no transactions it
+// moves to the first sheet that does.
 func readInitHeaders(cmd *cobra.Command, source *configInitSourceAnswers) ([]string, error) {
 	filePath := source.FilePath
 	parserCfg := config.ParserCfg{Type: parserTypeForInit(filePath)}
-	if typ, err := parser.ResolveParserType(filePath, parserCfg); err == nil && typ == "csv" {
-		delim, err := parser.DetectDelimiter(filePath)
+	typ, err := parser.ResolveParserType(filePath, parserCfg)
+	var headers []string
+	if err == nil && (typ == "csv" || typ == "xlsx") {
+		p, err := profile.Inspect(cmd.Context(), filePath, parserCfg, profile.Options{})
 		if err != nil {
 			return nil, err
 		}
-		parserCfg.Delimiter = string(delim)
-		source.Delimiter = ""
-		if def, ok := parser.DefaultDelimiter(filePath); !ok || def != delim {
-			source.Delimiter = string(delim)
+		for _, warning := range p.Warnings {
+			if warning.Code == schemas.ProfileWarningNoTransactionColumns && len(warning.Sheets) > 0 {
+				parserCfg.Sheet = warning.Sheets[0]
+				if p, err = profile.Inspect(cmd.Context(), filePath, parserCfg, profile.Options{}); err != nil {
+					return nil, err
+				}
+				source.Sheet = p.Sheet
+				break
+			}
 		}
-	}
-	headers, err := engine.ReadInputHeaders(cmd.Context(), filePath, parserCfg)
-	if err != nil {
-		return nil, err
+		source.HeaderRow = p.HeaderRow
+		source.Delimiter = ""
+		if typ == "csv" {
+			delim := ","
+			if p.Delimiter != "" {
+				delim = p.Delimiter
+			}
+			if def, ok := parser.DefaultDelimiter(filePath); !ok || string(def) != delim {
+				source.Delimiter = delim
+			}
+		}
+		for _, col := range p.Columns {
+			headers = append(headers, col.Name)
+		}
+	} else {
+		if headers, err = engine.ReadInputHeaders(cmd.Context(), filePath, parserCfg); err != nil {
+			return nil, err
+		}
 	}
 
 	cleaned := make([]string, 0, len(headers))
@@ -468,6 +498,8 @@ func sourceConfigFromInitAnswers(source configInitSourceAnswers, timezone string
 		Parser: config.ParserCfg{
 			Type:        source.ParserType,
 			Delimiter:   source.Delimiter,
+			Sheet:       source.Sheet,
+			HeaderRow:   source.HeaderRow,
 			DateCol:     source.DateCol,
 			DateLayout:  source.DateLayout,
 			TZ:          timezone,

@@ -146,6 +146,7 @@ var expectedTools = []struct {
 }{
 	{"capabilities", nil, true},
 	{"inspect_file", []string{"path"}, true},
+	{"read_cells", []string{"path"}, true},
 	{"infer_config", []string{"left", "right"}, false},
 	{"validate_config", nil, true},
 	{"check_source", []string{"source", "file"}, true},

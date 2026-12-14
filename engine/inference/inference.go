@@ -80,11 +80,25 @@ func InferWithConfig(ctx context.Context, leftPath, rightPath string) (schemas.C
 
 // InferWithOptions is InferWithConfig with explicit Options.
 func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Options) (schemas.ConfigProposal, *config.Config, error) {
-	leftDraft, err := draftSource(ctx, "left", leftPath, opts)
+	leftCandidates, err := draftCandidates(ctx, "left", leftPath, opts)
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
-	rightDraft, err := draftSource(ctx, "right", rightPath, opts)
+	rightCandidates, err := draftCandidates(ctx, "right", rightPath, opts)
+	if err != nil {
+		return schemas.ConfigProposal{}, nil, err
+	}
+	leftDraft, leftSheets, err := chooseSheet(ctx, leftCandidates, func(c *sourceDraft) map[string]float64 {
+		overlap, _ := referenceOverlap(c, rightCandidates[0])
+		return overlap
+	})
+	if err != nil {
+		return schemas.ConfigProposal{}, nil, err
+	}
+	rightDraft, rightSheets, err := chooseSheet(ctx, rightCandidates, func(c *sourceDraft) map[string]float64 {
+		_, overlap := referenceOverlap(leftDraft, c)
+		return overlap
+	})
 	if err != nil {
 		return schemas.ConfigProposal{}, nil, err
 	}
@@ -134,6 +148,13 @@ func InferWithOptions(ctx context.Context, leftPath, rightPath string, opts Opti
 		proposal.Status = "needs_input"
 		proposal.Reasons = append(proposal.Reasons, layoutReasons...)
 	}
+	for i, sheets := range [][]string{leftSheets, rightSheets} {
+		if len(sheets) > 1 {
+			proposal.Status = "needs_input"
+			proposal.Sources[i].SheetCandidates = sheets
+			proposal.Reasons = append(proposal.Reasons, sheetReason(proposal.Sources[i].Name, sheets))
+		}
+	}
 	for _, source := range proposal.Sources {
 		if source.Validation.ParseErrorCount > 0 {
 			proposal.Status = "needs_input"
@@ -177,14 +198,104 @@ type sourceDraft struct {
 	// extension already implies the detected separator.
 	read      config.ParserCfg
 	delimiter string
-	columns   []schemas.ColumnProfile
-	stats     map[string]refStats
-	date      schemas.InferredRole
-	amount    schemas.InferredRole
-	split     *splitCandidate
+	// sheet is the worksheet of an xlsx source and multiSheet whether its
+	// workbook has others, in which case the proposal names it. headerRow is
+	// the detected header row (0 or 1 for the first row).
+	sheet      string
+	multiSheet bool
+	headerRow  int
+	// tables lists the workbook sheets whose profile looks like a
+	// transaction table, in tab order.
+	tables  []string
+	columns []schemas.ColumnProfile
+	stats   map[string]refStats
+	date    schemas.InferredRole
+	amount  schemas.InferredRole
+	split   *splitCandidate
 }
 
 func draftSource(ctx context.Context, name, filePath string, opts Options) (*sourceDraft, error) {
+	return draftSheet(ctx, name, filePath, "", opts)
+}
+
+// draftCandidates drafts a source once, or once per sheet that looks like a
+// transaction table when an xlsx workbook has several sheets. The first
+// candidate is the default: the first such sheet, or the first sheet when
+// none qualifies.
+func draftCandidates(ctx context.Context, name, filePath string, opts Options) ([]*sourceDraft, error) {
+	first, err := draftSource(ctx, name, filePath, opts)
+	if err != nil {
+		return nil, err
+	}
+	if !first.multiSheet || len(first.tables) == 0 {
+		return []*sourceDraft{first}, nil
+	}
+	drafts := make([]*sourceDraft, 0, len(first.tables))
+	for _, sheet := range first.tables {
+		if sheet == first.sheet {
+			drafts = append(drafts, first)
+			continue
+		}
+		d, err := draftSheet(ctx, name, filePath, sheet, opts)
+		if err != nil {
+			return nil, err
+		}
+		drafts = append(drafts, d)
+	}
+	return drafts, nil
+}
+
+// chooseSheet picks the candidate whose date, amount, and reference mappings
+// are all ready, judged with the reference overlap overlapOf returns. When
+// several are, the first is kept and every ready sheet is returned so the
+// proposal can ask which one to use. When none is, the first candidate is
+// kept and its mappings report what is missing.
+func chooseSheet(ctx context.Context, candidates []*sourceDraft, overlapOf func(*sourceDraft) map[string]float64) (*sourceDraft, []string, error) {
+	if len(candidates) == 1 {
+		return candidates[0], nil, nil
+	}
+	var ready []*sourceDraft
+	for _, c := range candidates {
+		source, _, err := c.finish(ctx, overlapOf(c))
+		if err != nil {
+			return nil, nil, err
+		}
+		if allReady(source.Mappings) && source.Validation.ParseErrorCount == 0 {
+			ready = append(ready, c)
+		}
+	}
+	switch len(ready) {
+	case 0:
+		return candidates[0], nil, nil
+	case 1:
+		return ready[0], nil, nil
+	}
+	names := make([]string, len(ready))
+	for i, d := range ready {
+		names[i] = d.sheet
+	}
+	return ready[0], names, nil
+}
+
+func allReady(mappings []schemas.InferredRole) bool {
+	for _, mapping := range mappings {
+		if !mapping.Ready {
+			return false
+		}
+	}
+	return true
+}
+
+func sheetReason(source string, sheets []string) string {
+	quoted := make([]string, len(sheets))
+	for i, sheet := range sheets {
+		quoted[i] = fmt.Sprintf("%q", sheet)
+	}
+	return fmt.Sprintf("%s workbook has %d sheets that each hold transactions (%s); set parser.sheet to the one to reconcile", source, len(sheets), strings.Join(quoted, ", "))
+}
+
+// draftSheet drafts filePath read from sheet ("" for the default sheet).
+func draftSheet(ctx context.Context, name, filePath, sheet string, opts Options) (*sourceDraft, error) {
 	absPath, err := filepath.Abs(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %q: %w", filePath, err)
@@ -193,7 +304,7 @@ func draftSource(ctx context.Context, name, filePath string, opts Options) (*sou
 	if err != nil {
 		return nil, err
 	}
-	p, err := profile.Inspect(ctx, absPath, config.ParserCfg{}, profile.Options{SampleValues: 0})
+	p, err := profile.Inspect(ctx, absPath, config.ParserCfg{Sheet: sheet}, profile.Options{SampleValues: 0})
 	if err != nil {
 		return nil, err
 	}
@@ -201,11 +312,18 @@ func draftSource(ctx context.Context, name, filePath string, opts Options) (*sou
 		return nil, fmt.Errorf("%q has no columns", filePath)
 	}
 	read, delimiter := delimiterChoice(absPath, p)
+	read.Sheet, read.HeaderRow = p.Sheet, p.HeaderRow
 	stats, err := collectReferenceStats(ctx, absPath, read)
 	if err != nil {
 		return nil, err
 	}
-	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats, read: read, delimiter: delimiter}
+	d := &sourceDraft{name: name, path: absPath, pattern: pattern, format: p.Format, columns: p.Columns, stats: stats, read: read, delimiter: delimiter,
+		sheet: p.Sheet, multiSheet: len(p.Sheets) > 1, headerRow: p.HeaderRow}
+	for _, s := range p.Sheets {
+		if s.Layout == profile.LayoutTable {
+			d.tables = append(d.tables, s.Name)
+		}
+	}
 	if config.IsStatementType(p.Format) {
 		// A bank statement's fields are fixed by its format.
 		d.date = fixedRole("date", config.StatementFieldDate, p.Format)
@@ -262,7 +380,10 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 		return d.finishStatement(ctx)
 	}
 	reference := rankReference(d.columns, d.stats, overlap)
-	cfg := config.ParserCfg{Type: "auto", Delimiter: d.delimiter, DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
+	cfg := config.ParserCfg{Type: "auto", Delimiter: d.delimiter, HeaderRow: d.headerRow, DateCol: d.date.Column, DateLayout: dateLayout(d.columns, d.date.Column), Multiplier: 100, RefCol: reference.Column}
+	if d.multiSheet {
+		cfg.Sheet = d.sheet
+	}
 	amountRoles := []schemas.InferredRole{d.amount}
 	var currency string
 	if d.split != nil {
@@ -288,7 +409,7 @@ func (d *sourceDraft) finish(ctx context.Context, overlap map[string]float64) (s
 	for i := range mappings {
 		mappings[i] = setReadiness(mappings[i], validation.SuccessfulRows, len(validation.Errors), validation.Truncated)
 	}
-	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings, Currency: currency}, cfg, nil
+	return schemas.InferredSource{Name: d.name, File: d.pattern, Format: d.format, Sheet: cfg.Sheet, HeaderRow: cfg.HeaderRow, Validation: schemas.InferenceValidation{RowsScanned: validation.RowsScanned, SuccessfulRows: validation.SuccessfulRows, ParseErrorCount: len(validation.Errors), Truncated: validation.Truncated}, Mappings: mappings, Currency: currency}, cfg, nil
 }
 
 // fixedRole is a mapping a bank statement format fixes: certain, and
@@ -486,7 +607,7 @@ func sampleAmounts(ctx context.Context, path string, cfg config.ParserCfg) (map[
 		decimal = "."
 	}
 	amounts := map[int64]int{}
-	read := config.ParserCfg{Type: cfg.Type, Delimiter: cfg.Delimiter}
+	read := config.ParserCfg{Type: cfg.Type, Delimiter: cfg.Delimiter, Sheet: cfg.Sheet, HeaderRow: cfg.HeaderRow}
 	_, _, err := parser.RawRowsEach(ctx, path, read, sampleLimit, func(row map[string]string, _ int) error {
 		var amount int64
 		var parseErr error

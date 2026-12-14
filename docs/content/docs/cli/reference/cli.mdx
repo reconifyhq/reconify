@@ -43,6 +43,7 @@ reconify inspect data/bank.csv --format json
 | `--sample-values` | `3` | Representative distinct raw sample values per column; `0` disables. |
 | `--sheet` | first sheet | XLSX/XLSM sheet name. |
 | `--delimiter` | detected | Field separator of a delimited file: `","`, `";"`, `"\t"` (tab), or `"\|"`. |
+| `--header-row` | detected | 1-based physical row of the column names of a CSV or XLSX file. |
 
 Prints the versioned `reconify.engine.profile.v1` document to stdout: file format,
 the detected `delimiter` of a non-comma delimited file, scan bounds, and per-column
@@ -50,6 +51,55 @@ type inference (date layouts, amount formats, sample values). Supports CSV (comm
 semicolon, tab, or pipe; `.csv`, `.tsv`, `.txt`), JSON, NDJSON, XLSX, and XLSM, and OFX, camt.053, and MT940 bank statements (profiled as their fixed statement fields). Does not require or propose a
 `reconify.yaml` column mapping. See [`reference/agent-protocol`](/docs/cli/reference/agent-protocol#inspect)
 for the full schema shape.
+
+For CSV and XLSX files the header row is detected past title lines and reported as `header_row` when
+it is not row 1. For a workbook, `sheets` lists every sheet with its size, header row, and `layout`
+(`table` or `report`), and a `sheet_without_transactions` warning names the transaction sheets when
+`--sheet` is not given and the first sheet has none. See [Header row](/docs/cli/reference/parsers#header-row)
+and [Workbooks with several sheets](/docs/cli/reference/parsers#workbooks-with-several-sheets).
+
+## `reconify cells`
+
+```bash
+reconify cells reports/pnl.xlsx --sheet "P&L"
+reconify cells reports/pnl.xlsx --sheet "P&L" --range B5:F40 --max-cells 500
+```
+
+Reads one worksheet of an `.xlsx`/`.xlsm` workbook as a grid of cells, for reports that are not
+transaction lists: a P&L, balance sheet, trial balance, or budget. It prints
+`reconify.engine.cells.v1`:
+
+| Field | Description |
+|---|---|
+| `sheet`, `sheets` | The sheet read and every sheet of the workbook. |
+| `used_range`, `range` | The sheet's used range and the range read (`--range` within it). |
+| `rows[]` | Rows holding a non-empty cell, in order: `row` and its `cells`. |
+| `rows[].cells[]` | `ref` (A1), `type` (`number`, `date`, `text`, `bool`, `error`, or `empty`), `value`, `display` when the number format changes it, `formula`, and `number_format`. |
+| `merged[]` | Each merged range once, with the value of its top-left cell. The other cells of the range are not listed. |
+| `hidden_rows`, `hidden_columns` | Hidden rows and columns within the range. |
+| `cell_count`, `max_cells`, `truncated`, `truncated_at` | How many cells were returned, the bound, and the first cell left out. |
+| `formulas_without_values`, `notes` | Formula cells saved without a cached value. |
+
+`value` is the value cached in the file: a number as written (`12000.5`), a date as ISO 8601
+(`2026-03-31`), `true` or `false`. Formulas are not evaluated. A workbook saved by a tool that does not
+calculate stores no results; such cells have type `empty`, their `formula`, and are counted in
+`formulas_without_values` with a note. Open and save the file in a spreadsheet application to store
+them.
+
+| Flag | Default | Description |
+|---|---:|---|
+| `--sheet` | first sheet | Worksheet name. A missing sheet fails and lists the workbook's sheets. |
+| `--range` | used range | A1 range to read, such as `A1:H80`. |
+| `--max-cells` | `10000` | Return at most this many non-empty cells (`1` to `1000000`). A larger range is truncated, not rejected. |
+| `--format` | `json` | `json` is the only format. |
+| `--max-rows`, `--max-input-bytes`, ... | | The input limit flags. Every row of the sheet counts toward `max_rows`. |
+
+A CSV or other non-workbook input fails with `INPUT_MISMATCH`; a breached input limit fails with
+`INPUT_LIMIT_EXCEEDED`. Both exit `2`. Output is identical across runs. The MCP tool is `read_cells`.
+
+## `reconify schema cells`
+
+Prints the published `reconify.engine.cells.v1` JSON Schema.
 
 ## `reconify config init`
 
@@ -67,7 +117,7 @@ Interactively creates a `reconify.yaml` configuration from sample input files. T
 The wizard prompts for:
 
 - Output path and timezone.
-- Left and right source names, plus a sample file path for each. Parser type is inferred from the file extension: `.csv`/`.tsv`/`.txt` → `csv`, `.json`/`.ndjson` → `json`, `.xlsx`/`.xlsm` → `xlsx`, `.ofx`/`.qfx` → `ofx`, `.sta`/`.mt940`/`.940` → `mt940`, a camt.053 `.xml` → `camt053`, otherwise `auto`. Bank statement sources skip the column prompts. The separator of a delimited file is detected and written as `delimiter` unless the extension implies it.
+- Left and right source names, plus a sample file path for each. Parser type is inferred from the file extension: `.csv`/`.tsv`/`.txt` → `csv`, `.json`/`.ndjson` → `json`, `.xlsx`/`.xlsm` → `xlsx`, `.ofx`/`.qfx` → `ofx`, `.sta`/`.mt940`/`.940` → `mt940`, a camt.053 `.xml` → `camt053`, otherwise `auto`. Bank statement sources skip the column prompts. The separator of a delimited file is detected and written as `delimiter` unless the extension implies it. A header below title lines is detected and written as `header_row`. For a workbook whose first sheet holds no transactions, the wizard reads the first sheet that does and writes it as `sheet`.
 - Column mapping for date, amount, currency, name, and reference per source, with defaults auto-guessed from header names (for example, a header containing "date", "amount", "reference"). CSV sources also prompt for decimal and thousands separators; JSON, NDJSON, and XLSX sources omit those CSV-only fields.
 - Pair name (defaults to `<left>_vs_<right>`), date window (default `1d`), amount tolerance in minor units (default `0`), and name matching mode (`tokens` or `none`).
 
@@ -209,6 +259,11 @@ output file's directory.
 Without `--out`, `needs_input` is a successful proposal. With `--out`, Reconify
 only writes a ready YAML config; ambiguous inference returns exit code `2` and
 leaves no output file.
+
+Each proposed source carries the detected `header_row` when the header is below title lines. For a
+workbook, inference tries every sheet that looks like a transaction table: with one, it proposes
+`sheet`; with several that each give ready mappings, the proposal is `needs_input` and its
+`sheet_candidates` name them.
 
 The proposed `file_pattern` values are portable. Without `--out` each pattern is the
 path exactly as given (`--left bank.csv` proposes `file_pattern: bank.csv`). With

@@ -83,6 +83,15 @@ type ParserCfg struct {
 	// duplicates. Empty means no settlement key.
 	SettlementCol string `yaml:"settlement_col,omitempty"`
 	Sheet         string `yaml:"sheet,omitempty"`
+	// HeaderRow is the 1-based physical row that holds the column names of a
+	// csv or xlsx source; rows above it (a company name, an account number, a
+	// period, blank lines) are ignored. 0 or 1 means the first row. For csv it
+	// counts lines, blank ones included, as a spreadsheet shows them. Row
+	// numbers in locations and skipped rows stay physical, so with
+	// header_row: 4 the first data row is row 5. Rows after the table
+	// (totals, a closing balance, a footer) are left out with filter or
+	// on_row_error: skip.
+	HeaderRow int `yaml:"header_row,omitempty"`
 	// SkipRaw skips the per-row Raw map[string]string allocation.
 	// Set to true for large files to reduce allocator pressure.
 	// Default false preserves the Raw field on every Transaction.
@@ -398,6 +407,19 @@ func (p ParserCfg) ResolvedSign() string {
 	}
 	return p.Sign
 }
+
+// ResolvedHeaderRow returns the 1-based physical row of the header: HeaderRow,
+// or 1 when it is unset.
+func (p ParserCfg) ResolvedHeaderRow() int {
+	if p.HeaderRow > 1 {
+		return p.HeaderRow
+	}
+	return 1
+}
+
+// MaxHeaderRow bounds parser.header_row. Title blocks above a table are a few
+// lines long; a larger value is almost certainly a mistake.
+const MaxHeaderRow = 1000
 
 // Delimiters lists the accepted parser.delimiter values, comma first.
 var Delimiters = []string{",", ";", "\t", "|"}
@@ -784,6 +806,19 @@ func validateSource(name string, source Source) []error {
 		// quoted, as in comma-separated exports with "4 150,00".
 		if _, ok := ParseDelimiter(parser.Delimiter); !ok {
 			errs = append(errs, fmt.Errorf("sources.%s.parser.delimiter: must be one of [\",\", \";\", \"\\t\", \"|\"] (got %q)", name, parser.Delimiter))
+		}
+	}
+
+	if parser.HeaderRow < 0 || parser.HeaderRow > MaxHeaderRow {
+		errs = append(errs, fmt.Errorf("sources.%s.parser.header_row: must be between 1 and %d (got %d)", name, MaxHeaderRow, parser.HeaderRow))
+	}
+	if parser.HeaderRow > 1 {
+		t := strings.ToLower(strings.TrimSpace(parser.Type))
+		if statementType != "" {
+			t = statementType
+		}
+		if t == "json" || statementType != "" {
+			errs = append(errs, fmt.Errorf("sources.%s.parser.header_row: only applies to csv and xlsx sources (type %q)", name, t))
 		}
 	}
 

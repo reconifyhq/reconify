@@ -45,7 +45,9 @@ reconify inspect INPUT_LEFT
 reconify inspect INPUT_RIGHT
 ```
 
-Inspect every counterpart in a multi-source run. This checkpoint is complete when the actual input
+Inspect every counterpart in a multi-source run. For a workbook, read `sheets` and any
+`sheet_without_transactions` warning, and inspect the transaction sheet with `--sheet` before mapping
+it; a `header_row` in the profile belongs in `parser.header_row`. This checkpoint is complete when the actual input
 paths are known and `capabilities` confirms the commands, formats, schemas, and passes needed by the
 task.
 

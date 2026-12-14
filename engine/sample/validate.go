@@ -56,6 +56,7 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 		decimal = "."
 	}
 	result := Result{}
+	headerRow := cfg.ResolvedHeaderRow()
 	filter := parser.NewRowFilter(cfg.Filter)
 	var firstCurrency string
 	var firstCurrencyRow int
@@ -72,8 +73,8 @@ func Validate(ctx context.Context, filePath string, cfg config.ParserCfg, limit 
 		if currency == firstCurrency {
 			return true
 		}
-		// rowNum counts data rows; the diagnostic uses physical rows (header is row 1).
-		mixed := &parser.MixedCurrencyError{File: filePath, Column: column, Row: rowNum + 1, First: firstCurrency, FirstRow: firstCurrencyRow + 1, Found: currency}
+		// rowNum counts data rows; the diagnostic uses physical rows (the header is row headerRow).
+		mixed := &parser.MixedCurrencyError{File: filePath, Column: column, Row: rowNum + headerRow, First: firstCurrency, FirstRow: firstCurrencyRow + headerRow, Found: currency}
 		if result.MixedCurrency == nil {
 			result.MixedCurrency = mixed
 		}

@@ -105,6 +105,32 @@ separator from the header and first lines among comma, semicolon, tab, and pipe,
 `delimiter` when it is not a comma; a profile without `delimiter` is comma-separated. `--delimiter`
 overrides detection. `config infer` writes the detected separator into `parser.delimiter`.
 
+For CSV and XLSX files, `inspect` detects the header row past title lines (a company name, an account
+number, a period, blank lines) and reports it as `header_row`, the 1-based physical row, when it is
+not row 1; a profile without `header_row` has its header on row 1. `--header-row` overrides
+detection, and `config infer` writes it into `parser.header_row`.
+
+For a workbook the profile also carries `sheet` (the sheet profiled) and `sheets`, one entry per sheet
+with `name`, `index`, `visible`, `used_range`, `rows`, `columns`, and, when known and not the default,
+`header_row` and `layout`. The
+profiled file and each sheet carry `layout` when it can be told: `table` for a transaction list (a date
+and an amount column) and `report` for amounts without a date column (a P&L, a trial balance), which
+`reconify cells` reads. When `--sheet` is not given and the first sheet has no transaction columns,
+`warnings` holds a `sheet_without_transactions` entry whose `sheets` name the sheets that look like
+transaction tables; profile the one to reconcile with `--sheet` and set `parser.sheet`:
+
+```json
+{
+  "sheet": "Notes",
+  "sheets": [
+    {"name": "Notes", "index": 1, "visible": true, "used_range": "A1:A3", "rows": 3, "columns": 1},
+    {"name": "Grand livre", "index": 2, "visible": true, "used_range": "A1:D121", "rows": 121, "columns": 4, "layout": "table"}
+  ],
+  "warnings": [{"code": "sheet_without_transactions", "sheets": ["Grand livre"],
+    "message": "sheet \"Notes\" has no transaction columns (a date and an amount); \"Grand livre\" looks like a transaction table: inspect with --sheet \"Grand livre\" and set parser.sheet"}]
+}
+```
+
 ```json
 {
   "schema": "reconify.engine.profile.v1",
@@ -170,6 +196,7 @@ specifically; identifiers version independently of one another.
 | `reconify.engine.profile.v1` | `inspect` | Published — AP-5 |
 | `reconify.engine.config-proposal.v1` | `config infer` | Published — AP-6 |
 | `reconify.engine.explanation.v1` | `explain` | Published — AP-8 |
+| `reconify.engine.cells.v1` | `cells` | Published — #172 |
 
 Rules that apply to every identifier:
 
@@ -199,6 +226,7 @@ and are only constrained here with respect to the additive schema/diagnostic cha
 | `reconify config schema` | existing, remains operational; `capabilities` supersedes it as the agent entry point but does not replace it | AP-4 |
 | `reconify capabilities` | implemented | AP-4 |
 | `reconify inspect FILE` | implemented | AP-5 |
+| `reconify cells FILE` | implemented | #172 |
 | `reconify config infer` | implemented | AP-6 |
 | `reconify explain` | implemented | AP-8 |
 | `reconify reconcile --auto` | implemented | AP-12 |

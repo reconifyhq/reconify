@@ -23,35 +23,12 @@ func parseXLSXEach(
 	fn func(tx Transaction, rowNum int) error,
 ) error {
 	limits := LimitsFromContext(ctx)
-	f, sheet, err := openWorkbook(limits, sourceName, filePath, cfg)
+	sheet, headers, rows, closeFn, err := openXLSXSheet(limits, sourceName, filePath, cfg)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		_ = f.Close()
-	}()
-
-	rows, err := f.Rows(sheet)
-	if err != nil {
-		return fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	if !rows.Next() {
-		if err := rows.Error(); err != nil {
-			return fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
-		}
-		return fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, io.EOF)
-	}
-	headers, err := rows.Columns()
-	if err != nil {
-		return fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
-	}
-	if err := checkRecord(limits, sourceName, filePath, 0, headers); err != nil {
-		return err
-	}
+	defer closeFn()
+	headerRow := cfg.ResolvedHeaderRow()
 
 	normalizer := newRowNormalizer(sourceName, filePath, cfg)
 	normalizer.locationFile = LocationFile(ctx, filePath)
@@ -69,7 +46,7 @@ func parseXLSXEach(
 
 		record, err := rows.Columns()
 		if err != nil {
-			return fmt.Errorf("%s: sheet %q: row %d: %w", filePath, sheet, rowNum+2, err)
+			return fmt.Errorf("%s: sheet %q: row %d: %w", filePath, sheet, rowNum+1+headerRow, err)
 		}
 		rowNum++
 		if err := checkXLSXRow(limits, sourceName, filePath, int64(rowNum), record); err != nil {
@@ -81,7 +58,7 @@ func parseXLSXEach(
 		}
 		kept++
 
-		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
+		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+headerRow)
 		if err != nil {
 			if err := skips.handle(err, sheet); err != nil {
 				return err
@@ -103,38 +80,16 @@ func parseXLSXEach(
 
 	return nil
 }
+
 func readXLSXHeaders(ctx context.Context, filePath string, cfg config.ParserCfg) ([]string, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	limits := LimitsFromContext(ctx)
-	f, sheet, err := openWorkbook(limits, "", filePath, cfg)
+	_, headers, _, closeFn, err := openXLSXSheet(LimitsFromContext(ctx), "", filePath, cfg)
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		_ = f.Close()
-	}()
-	rows, err := f.Rows(sheet)
-	if err != nil {
-		return nil, fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-	if !rows.Next() {
-		if err := rows.Error(); err != nil {
-			return nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
-		}
-		return nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, io.EOF)
-	}
-	headers, err := rows.Columns()
-	if err != nil {
-		return nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
-	}
-	if err := checkRecord(limits, "", filePath, 0, headers); err != nil {
-		return nil, err
-	}
+	closeFn()
 	return headers, nil
 }
 
@@ -143,44 +98,53 @@ func readXLSXHeaders(ctx context.Context, filePath string, cfg config.ParserCfg)
 // The caller must invoke the returned close function (which closes both the
 // row cursor and the workbook) when done.
 func openXLSXRows(limits InputLimits, filePath string, cfg config.ParserCfg) (headers []string, rows *excelize.Rows, closeFn func(), err error) {
-	f, sheet, err := openWorkbook(limits, "", filePath, cfg)
-	if err != nil {
-		return nil, nil, nil, err
-	}
+	_, headers, rows, closeFn, err = openXLSXSheet(limits, "", filePath, cfg)
+	return headers, rows, closeFn, err
+}
 
+// openXLSXSheet opens filePath, resolves the target sheet, skips the rows
+// above parser.header_row, and returns the header plus a live row cursor
+// positioned after it. excelize yields every physical row, empty ones
+// included, so the header is exactly row header_row. The caller must invoke
+// closeFn, which closes both the cursor and the workbook.
+func openXLSXSheet(limits InputLimits, sourceName, filePath string, cfg config.ParserCfg) (sheet string, headers []string, rows *excelize.Rows, closeFn func(), err error) {
+	f, sheet, err := openWorkbook(limits, sourceName, filePath, cfg)
+	if err != nil {
+		return "", nil, nil, nil, err
+	}
 	r, err := f.Rows(sheet)
 	if err != nil {
 		_ = f.Close()
-		return nil, nil, nil, fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
+		return "", nil, nil, nil, fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
 	}
-
-	if !r.Next() {
-		if err := r.Error(); err != nil {
-			_ = r.Close()
-			_ = f.Close()
-			return nil, nil, nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
-		}
+	closeFn = func() {
 		_ = r.Close()
 		_ = f.Close()
-		return nil, nil, nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, io.EOF)
+	}
+	fail := func(err error) (string, []string, *excelize.Rows, func(), error) {
+		closeFn()
+		return "", nil, nil, nil, err
+	}
+	headerRow := cfg.ResolvedHeaderRow()
+	for row := 1; row <= headerRow; row++ {
+		if !r.Next() {
+			if err := r.Error(); err != nil {
+				return fail(fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err))
+			}
+			if headerRow > 1 {
+				return fail(fmt.Errorf("%s: sheet %q: read header: header_row %d is past the last row (%d): %w", filePath, sheet, headerRow, row-1, io.EOF))
+			}
+			return fail(fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, io.EOF))
+		}
 	}
 	h, err := r.Columns()
 	if err != nil {
-		_ = r.Close()
-		_ = f.Close()
-		return nil, nil, nil, fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err)
+		return fail(fmt.Errorf("%s: sheet %q: read header: %w", filePath, sheet, err))
 	}
-
-	if err := checkRecord(limits, "", filePath, 0, h); err != nil {
-		_ = r.Close()
-		_ = f.Close()
-		return nil, nil, nil, err
+	if err := checkRecord(limits, sourceName, filePath, 0, h); err != nil {
+		return fail(err)
 	}
-
-	return h, r, func() {
-		_ = r.Close()
-		_ = f.Close()
-	}, nil
+	return sheet, h, r, closeFn, nil
 }
 
 // openWorkbook opens an XLSX/XLSM file with limits applied and resolves the
@@ -276,6 +240,9 @@ func checkXLSXRow(limits InputLimits, sourceName, filePath string, row int64, re
 
 func resolveSheet(f *excelize.File, cfg config.ParserCfg) (string, error) {
 	if cfg.Sheet != "" {
+		if idx, err := f.GetSheetIndex(cfg.Sheet); err != nil || idx < 0 {
+			return "", fmt.Errorf("sheet %q does not exist (sheets: %s)", cfg.Sheet, strings.Join(quoteAll(f.GetSheetList()), ", "))
+		}
 		return cfg.Sheet, nil
 	}
 	sheets := f.GetSheetList()

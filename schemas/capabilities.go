@@ -27,6 +27,22 @@ type Capabilities struct {
 	// Parser describes source parser options beyond the column mapping keys
 	// listed by `reconify config schema`.
 	Parser *ParserCapabilities `json:"parser,omitempty"`
+	// Inspect describes the optional parts of the file profile emitted by
+	// `reconify inspect`.
+	Inspect *InspectCapabilities `json:"inspect,omitempty"`
+}
+
+// InspectCapabilities describes what a file profile may report beyond its
+// schema, file, format, scan, and columns.
+type InspectCapabilities struct {
+	// ProfileFields lists the optional top-level profile fields.
+	ProfileFields []string `json:"profile_fields"`
+	// SheetFields lists the fields of each sheets[] entry of a workbook.
+	SheetFields []string `json:"sheet_fields"`
+	// Layouts lists the layout hints a sheet or file may carry.
+	Layouts []string `json:"layouts"`
+	// WarningCodes lists the profile warning codes.
+	WarningCodes []string `json:"warning_codes"`
 }
 
 // ParserCapabilities describes source parser behaviors an agent can select.
@@ -39,6 +55,8 @@ type ParserCapabilities struct {
 	// Delimiters lists the values accepted by parser.delimiter for csv
 	// sources, comma (the default) first.
 	Delimiters []string `json:"delimiters,omitempty"`
+	// HeaderRow describes parser.header_row.
+	HeaderRow *HeaderRowCapability `json:"header_row,omitempty"`
 	// InputTypes lists the parser.type values, the file extensions auto
 	// detects as each, and whether the type needs a column mapping.
 	InputTypes []InputTypeCapability `json:"input_types,omitempty"`
@@ -46,6 +64,18 @@ type ParserCapabilities struct {
 	// camt053, mt940) reads each entry into; their column mapping keys
 	// default to these and may name any of them.
 	StatementFields []string `json:"statement_fields,omitempty"`
+}
+
+// HeaderRowCapability describes parser.header_row: the 1-based physical row
+// holding the column names.
+type HeaderRowCapability struct {
+	// Types lists the parser types that accept it.
+	Types []string `json:"types"`
+	// Default is the row used when it is unset.
+	Default int `json:"default"`
+	// Max is the largest accepted value.
+	Max         int    `json:"max"`
+	Description string `json:"description"`
 }
 
 // InputTypeCapability describes one parser.type value.

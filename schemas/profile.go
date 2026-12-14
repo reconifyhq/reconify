@@ -16,9 +16,58 @@ type Profile struct {
 	// Delimiter is the field separator of a csv-format file: the configured
 	// one, or the one detected from the header and first lines. It is omitted
 	// for comma-separated files, so a profile without it reads as ",".
-	Delimiter string          `json:"delimiter,omitempty" jsonschema:"Field separator of a csv-format file (; or a tab or |). Omitted when the file is comma-separated."`
-	Scan      ScanSummary     `json:"scan"`
-	Columns   []ColumnProfile `json:"columns"`
+	Delimiter string `json:"delimiter,omitempty" jsonschema:"Field separator of a csv-format file (; or a tab or |). Omitted when the file is comma-separated."`
+	// HeaderRow is the 1-based physical row holding the column names of a
+	// csv or xlsx file: the configured one, or the one detected past title
+	// lines. It is omitted when the header is row 1.
+	HeaderRow int `json:"header_row,omitempty" jsonschema:"1-based physical row of the header of a csv or xlsx file, when it is not row 1 (title lines above the table). Propose it as parser.header_row."`
+	// Layout hints how to read a csv or xlsx file: "table" when a date and
+	// an amount column sit under the header (one transaction per row, what
+	// parse reads), "report" when there are amounts but no date column (a
+	// P&L, balance sheet, trial balance, or budget; read it with cells).
+	// Omitted when the file holds neither.
+	Layout string `json:"layout,omitempty" jsonschema:"table (a header with date and amount columns under it; read with parse) or report (amounts but no date column, such as a P&L or trial balance; read with cells). Omitted when neither."`
+	// Sheet is the worksheet profiled in an xlsx/xlsm workbook.
+	Sheet string `json:"sheet,omitempty" jsonschema:"Worksheet profiled, for an xlsx or xlsm workbook."`
+	// Sheets lists every worksheet of an xlsx/xlsm workbook in tab order.
+	Sheets []SheetProfile `json:"sheets,omitempty" jsonschema:"Every worksheet of an xlsx or xlsm workbook, in tab order."`
+	// Warnings flag facts a caller should act on before writing a config.
+	Warnings []ProfileWarning `json:"warnings,omitempty"`
+	Scan     ScanSummary      `json:"scan"`
+	Columns  []ColumnProfile  `json:"columns"`
+}
+
+// SheetProfile describes one worksheet. Its size comes from the stored sheet
+// dimension; HeaderRow and Layout from its first 100 rows.
+type SheetProfile struct {
+	Name string `json:"name"`
+	// Index is the 1-based position of the sheet in the workbook.
+	Index   int  `json:"index" jsonschema:"1-based position of the sheet in the workbook."`
+	Visible bool `json:"visible" jsonschema:"False for hidden and very hidden sheets."`
+	// UsedRange is the stored used range ("A1:H80"); empty for an empty sheet.
+	UsedRange string `json:"used_range,omitempty" jsonschema:"Used range as stored in the sheet (A1:H80). Omitted for an empty sheet."`
+	// Rows and Columns are the last used row and column, counted from A1.
+	Rows    int `json:"rows" jsonschema:"Last used row, counted from row 1."`
+	Columns int `json:"columns" jsonschema:"Last used column, counted from column A."`
+	// HeaderRow is the detected header row when it is not row 1.
+	HeaderRow int    `json:"header_row,omitempty" jsonschema:"Detected header row when it is not row 1."`
+	Layout    string `json:"layout,omitempty" jsonschema:"table or report; see the profile layout. Omitted when the sheet holds neither."`
+}
+
+// Profile warning codes.
+const (
+	// ProfileWarningNoTransactionColumns: the profiled sheet has no date or
+	// no amount column, and other sheets of the workbook look like
+	// transaction tables.
+	ProfileWarningNoTransactionColumns = "sheet_without_transactions"
+)
+
+// ProfileWarning is one profile finding a caller should act on.
+type ProfileWarning struct {
+	Code    string `json:"code" jsonschema:"sheet_without_transactions: the profiled sheet has no date or no amount column; sheets lists the sheets that look like transaction tables."`
+	Message string `json:"message"`
+	// Sheets names the worksheets the warning points to.
+	Sheets []string `json:"sheets,omitempty"`
 }
 
 // ScanSummary describes how much of the file was read to build the profile.

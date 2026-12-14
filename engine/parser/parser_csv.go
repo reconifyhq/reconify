@@ -54,7 +54,8 @@ func parseDelimitedEach(
 	if err != nil {
 		return fmt.Errorf("%s: source %q: %w", filePath, sourceName, err)
 	}
-	in, err := OpenDelimited(ctx, sourceName, filePath, delim)
+	headerRow := cfg.ResolvedHeaderRow()
+	in, err := OpenDelimitedAt(ctx, sourceName, filePath, delim, headerRow)
 	if err != nil {
 		return err
 	}
@@ -102,7 +103,7 @@ func parseDelimitedEach(
 			if IsLimitError(err) {
 				return err
 			}
-			return withHint(fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err))
+			return withHint(fmt.Errorf("%s: row %d: %w", filePath, rowNum+1+headerRow, err))
 		}
 		rowNum++
 		if !filter.Keep(record) {
@@ -110,7 +111,7 @@ func parseDelimitedEach(
 		}
 		kept++
 
-		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+1)
+		tx, err := normalizer.fromRecord(headers, record, rowNum, rowNum+headerRow)
 		if err != nil {
 			if err := skips.handle(err, ""); err != nil {
 				return withHint(err)
@@ -132,11 +133,7 @@ func parseDelimitedEach(
 	return nil
 }
 func readCSVHeaders(ctx context.Context, filePath string, cfg config.ParserCfg) ([]string, error) {
-	delim, err := ResolveDelimiter(filePath, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", filePath, err)
-	}
-	in, err := OpenDelimited(ctx, "", filePath, delim)
+	in, err := OpenSource(ctx, "", filePath, cfg)
 	if err != nil {
 		return nil, err
 	}

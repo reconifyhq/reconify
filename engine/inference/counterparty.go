@@ -61,10 +61,10 @@ type nameStats struct {
 // collectNameStats samples every column once. Values are counted as textual
 // when most of their characters are letters, which excludes dates, amounts,
 // and numeric codes.
-func collectNameStats(ctx context.Context, path string) (map[string]*nameStats, error) {
+func collectNameStats(ctx context.Context, path string, read config.ParserCfg) (map[string]*nameStats, error) {
 	stats := map[string]*nameStats{}
 	rows := 0
-	_, _, err := parser.RawRowsEach(ctx, path, config.ParserCfg{}, sampleLimit, func(row map[string]string, _ int) error {
+	_, _, err := parser.RawRowsEach(ctx, path, read, sampleLimit, func(row map[string]string, _ int) error {
 		rows++
 		for column, raw := range row {
 			value := strings.TrimSpace(raw)
@@ -166,7 +166,11 @@ func nameShape(s *nameStats) float64 {
 // those mappings are ready, so a caller reads which rules it can run from the
 // config and which roles need input from the mappings.
 func InferSource(ctx context.Context, path string, opts Options) (schemas.InferredSource, config.ParserCfg, error) {
-	draft, err := draftSource(ctx, "input", path, opts)
+	candidates, err := draftCandidates(ctx, "input", path, opts)
+	if err != nil {
+		return schemas.InferredSource{}, config.ParserCfg{}, err
+	}
+	draft, sheets, err := chooseSheet(ctx, candidates, func(*sourceDraft) map[string]float64 { return nil })
 	if err != nil {
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}
@@ -179,7 +183,8 @@ func InferSource(ctx context.Context, path string, opts Options) (schemas.Inferr
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}
 	layout.apply(&source, &cfg)
-	stats, err := collectNameStats(ctx, draft.path)
+	source.SheetCandidates = sheets
+	stats, err := collectNameStats(ctx, draft.path, draft.read)
 	if err != nil {
 		return schemas.InferredSource{}, config.ParserCfg{}, err
 	}

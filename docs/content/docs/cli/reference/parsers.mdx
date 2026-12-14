@@ -23,7 +23,8 @@ Legacy `.xls` files are not supported.
 |---|---|---|
 | `type` | no | `csv`, `json`, `xlsx`, `ofx`, `camt053`, `mt940`, or `auto`. |
 | `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"` (tab), or `"\|"`. See [Delimiters](#delimiters). |
-| `sheet` | no | XLSX sheet name; first sheet is used when omitted. |
+| `sheet` | no | XLSX sheet name; first sheet is used when omitted. See [Workbooks with several sheets](#workbooks-with-several-sheets). |
+| `header_row` | no | 1-based physical row of the column names of a `csv` or `xlsx` source (default `1`, at most `1000`). See [Header row](#header-row). |
 | `date_col` | yes | Date column/key. Optional for bank statements. |
 | `date_layout` | yes | Go time layout, for example `2006-01-02`. Not used by bank statements. |
 | `tz` | no | Timezone for parsing dates; default behavior is UTC. |
@@ -78,11 +79,55 @@ An explicit `delimiter` always wins. When it is unset:
 | `.txt` | Detected from the header and first lines. |
 | `.csv` and any other `csv` source | Comma, as before. A `.csv` file is never re-detected, so existing configs keep their behavior. |
 
-Detection reads at most the first 64 KiB, parses the header and up to 50 rows with each of comma, semicolon, tab, and pipe (respecting quotes, so a quoted `"Shop, Paris"` does not count), and keeps the separator that splits the header into more than one field with the same field count on every sampled row. A separator that gives a consistent count beats one that does not, then more fields wins, then comma wins a tie. It is deterministic.
+Detection reads at most the first 64 KiB, parses the header and up to 50 rows with each of comma, semicolon, tab, and pipe (respecting quotes, so a quoted `"Shop, Paris"` does not count), and keeps the separator that splits the header into more than one field with the same field count on every sampled row. A separator that gives a consistent count beats one that does not, then more fields wins, then comma wins a tie. When no separator splits the first lines consistently, as under a title block, each one is tried again from the header it would imply, so a semicolon file under a company name and an account line is still detected. It is deterministic.
 
 `reconify inspect` always detects the separator, whatever the extension, reports it as `delimiter` when it is not a comma, and accepts `--delimiter` to override detection. `config infer` writes `delimiter` into each proposed parser unless the extension already implies it (comma for `.csv`, tab for `.tsv`). When a comma read finds a single header column containing another separator, the parse error says which `delimiter` to set.
 
 A cell may contain the delimiter when it is quoted, so a comma-separated file with quoted `"1 234,56"` amounts reads with `decimal: ","` and the default comma delimiter. Large files reconciled with the partitioned backend stage rows to internal comma-separated spill files; the source delimiter is applied only when reading the source, so results are identical in every backend.
+
+## Header row
+
+Bank and accounting exports often open with a title block before the column names:
+
+```text
+ACME SARL - Relevé de compte
+Compte;FR76 1234
+
+Date;Libellé;Montant
+02/01/2026;Paiement 1;101,01
+```
+
+Set `header_row` to the 1-based physical row holding the column names, and the rows above it are skipped:
+
+```yaml
+parser:
+  type: csv
+  delimiter: ";"
+  header_row: 4
+```
+
+- `header_row` applies to `csv` and `xlsx` sources and defaults to `1`. It is rejected for `json` and bank statements.
+- In a CSV it counts lines, blank ones included, so it matches the line numbers an editor shows. In a workbook it counts sheet rows, empty ones included.
+- Rows keep their physical numbers. With `header_row: 4` the first data row is row 5 in `location.row`, in `ROW_PARSE_ERROR` details, and in `skipped_rows`. Transaction IDs count data rows from 1, as before.
+- The skipped rows are read as raw lines, not parsed, so a stray quote in a title does not break the file. Input limits still apply to them.
+- Results are identical in every backend: partitioned runs record the physical row of each staged row.
+
+`reconify inspect` detects the header: the first row of two or more cells, wider than every row above it, under which a column reads consistently as dates or amounts while its header cell does not. When nothing types that way and row 1 is a lone title, it takes the first wide row the rows below do not outgrow. It reports `header_row` when the header is not row 1, and `--header-row` overrides detection. `config infer` and `config init` write `header_row` into the proposed parser. A file whose header is row 1 profiles and parses as before.
+
+`header_row` skips rows above the table, not after it. To leave out a total or closing-balance line under the data, keep only data rows with a [row filter](#row-filters), for example a `prefix` on the date column, or set [`on_row_error: skip`](#rows-that-fail-to-parse) so rows whose date or amount does not parse are listed and left out of matching.
+
+## Workbooks with several sheets
+
+A source reads one sheet: `sheet`, or the first sheet when it is unset. A missing `sheet` fails with an error that lists the workbook's sheets.
+
+`reconify inspect` on a workbook reports `sheet` (the sheet profiled) and `sheets`, every sheet with its `index`, `visible`, `used_range`, `rows`, `columns`, `header_row`, and a `layout` hint:
+
+| Layout | Meaning |
+|---|---|
+| `table` | A date column and an amount column: a transaction list to reconcile. |
+| `report` | Amounts but no date column: a P&L, balance sheet, trial balance, or budget. Read it with [`reconify cells`](/docs/cli/reference/cli#reconify-cells). |
+
+A sheet that fits neither has no `layout`. When `--sheet` is not given and the first sheet has no transaction columns (a cover, notes, or report sheet), the profile carries a `sheet_without_transactions` warning naming the sheets that look like transaction tables. `config infer` tries each `table` sheet of a workbook: with one, it proposes `sheet`; with several that each fit, it returns `needs_input` with `sheet_candidates` naming them, rather than guessing.
 
 ## Date layouts
 

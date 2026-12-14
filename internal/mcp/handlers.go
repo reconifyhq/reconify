@@ -43,6 +43,25 @@ func runInspectFile(ctx context.Context, s *Server, args map[string]any) toolRes
 	return stdoutJSON(run)
 }
 
+func runReadCells(ctx context.Context, s *Server, args map[string]any) toolResult {
+	argv := []string{"cells", "--format=json"}
+	if sheet := argStr(args, "sheet"); sheet != "" {
+		argv = append(argv, "--sheet="+sheet)
+	}
+	if r := argStr(args, "range"); r != "" {
+		argv = append(argv, "--range="+r)
+	}
+	if _, ok := args["max_cells"]; ok {
+		argv = append(argv, "--max-cells="+strconv.Itoa(argInt(args, "max_cells", 0)))
+	}
+	argv = append(argv, "--", argStr(args, "path"))
+	run, errRes := s.invoke(ctx, args, argv)
+	if errRes != nil {
+		return *errRes
+	}
+	return stdoutJSON(run)
+}
+
 func runInferConfig(ctx context.Context, s *Server, args map[string]any) toolResult {
 	argv := []string{"config", "infer", "--left=" + argStr(args, "left"), "--right=" + argStr(args, "right")}
 	if out := argStr(args, "out"); out != "" {

@@ -48,13 +48,11 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 	if n < 2 {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("partition count must be at least 2 (got %d)", n)
 	}
-	delim, err := parser.ResolveDelimiter(input, cfg)
-	if err != nil {
-		return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("%s: %w", input, err)
-	}
 	// Staging reads the raw source file, so it goes through parser's reader
-	// to apply the same delimiter and input limits as the parser.
-	r, err := parser.OpenDelimited(ctx, "", input, delim)
+	// to apply the same delimiter, header row, and input limits as the
+	// parser. Rows above parser.header_row never reach the spill files, which
+	// always start with the header.
+	r, err := parser.OpenSource(ctx, "", input, cfg)
 	if err != nil {
 		return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 	}
@@ -159,6 +157,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 	}
 
 	rows, read, passed := 0, 0, 0
+	headerRow := cfg.ResolvedHeaderRow()
 	for rowNum := 2; ; rowNum++ {
 		if err := ctx.Err(); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
@@ -168,7 +167,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 			break
 		}
 		if err != nil {
-			return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("row %d: %w", rowNum, err)
+			return groupedPartitionFiles{}, groupedPartitionFiles{}, fmt.Errorf("row %d: %w", rowNum-1+headerRow, err)
 		}
 		read++
 		if !boundFilter.Keep(record) {
@@ -190,7 +189,7 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 		if err := writers[p].Write(record); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}
-		origin := newPartitionRow(rowNum-1, r.Line())
+		origin := newPartitionRow(rowNum-1, rowNum-1+headerRow, r.Line())
 		if err := origin.write(rowWriters[p]); err != nil {
 			return groupedPartitionFiles{}, groupedPartitionFiles{}, err
 		}

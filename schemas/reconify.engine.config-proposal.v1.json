@@ -31,6 +31,24 @@
               "format": {
                 "type": "string"
               },
+              "sheet": {
+                "type": "string",
+                "description": "Worksheet proposed as parser.sheet, for a workbook with several sheets."
+              },
+              "sheet_candidates": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Sheets that each hold transactions with ready mappings, when there are several. The proposal needs input: set parser.sheet to one of them."
+              },
+              "header_row": {
+                "type": "integer",
+                "description": "Header row proposed as parser.header_row, when it is not row 1."
+              },
               "validation": {
                 "type": "object",
                 "properties": {

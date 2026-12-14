@@ -21,6 +21,7 @@ type groupedSortRecord struct {
 	Key    string
 	Row    int
 	Line   int
+	Offset int
 	Fields []string
 }
 
@@ -114,6 +115,7 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 			Key:    key,
 			Row:    row.Row,
 			Line:   row.Line,
+			Offset: row.Offset,
 			Fields: append([]string(nil), record...),
 		})
 		if len(chunk) >= groupedSortChunkRows {
@@ -175,7 +177,7 @@ func sortGroupedPartition(ctx context.Context, dataPath, rowPath, prefix, keyCol
 		if err := csvOut.Write(cursor.current.Fields); err != nil {
 			return "", "", err
 		}
-		if err := (partitionRow{Row: cursor.current.Row, Line: cursor.current.Line}).write(rowWriter); err != nil {
+		if err := (partitionRow{Row: cursor.current.Row, Line: cursor.current.Line, Offset: cursor.current.Offset}).write(rowWriter); err != nil {
 			return "", "", err
 		}
 		if err := cursor.advance(); err != nil {

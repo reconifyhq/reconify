@@ -70,7 +70,8 @@ with a `USAGE_ERROR` diagnostic so the model can correct itself.
 | Tool | Purpose | Key inputs | Writes files |
 | --- | --- | --- | --- |
 | `capabilities` | Describe the installed Engine: commands, formats, schemas, error codes. | none | no |
-| `inspect_file` | Profile an input file's format, columns, types, and sample values. | `path`, `full?`, `sample_values?`, `sheet?` | no |
+| `inspect_file` | Profile an input file's format, columns, types, and sample values; for a workbook, every sheet with its layout. | `path`, `full?`, `sample_values?`, `sheet?` | no |
+| `read_cells` | Read a workbook sheet (a P&L, a balance sheet) as cells with cached values, formulas, and number formats. | `path`, `sheet?`, `range?`, `max_cells?` | no |
 | `infer_config` | Propose a `reconify.yaml` from two files, gated on confidence. | `left`, `right`, `out?` | `out` only |
 | `validate_config` | Validate `reconify.yaml`; failures list every problem in `details.errors`. | `config?` | no |
 | `check_source` | Check a file against one configured source mapping. | `source`, `file`, `config?`, `rows?` | no |
@@ -89,6 +90,14 @@ with a `USAGE_ERROR` diagnostic so the model can correct itself.
 `reconify.engine.duplicates.v1` report inline, or, when `out` is set, writes it there and returns only the
 status, `rules`, `summary`, and any `warnings`. Duplicates found are not an error; with `fail_if_duplicates`
 the reported `exit_code` is 4. Pass `auto: true` to infer the columns, or `source` to use a configured one.
+
+### Report sheets
+
+`read_cells` mirrors `reconify cells`: it returns the `reconify.engine.cells.v1` document for one sheet of an
+`.xlsx`/`.xlsm` workbook. Use it on a sheet `inspect_file` reports with `layout: report`. Each cell carries its
+ref, type, cached value, formula, and number format, and merged ranges and hidden rows and columns are listed.
+Formulas are not evaluated. At most `max_cells` cells (default 10,000) come back; when `truncated` is true,
+call again with a `range` starting at the row of `truncated_at`.
 
 ### Three-way match
 

@@ -235,11 +235,7 @@ func containsIndexPass(passes []config.PassConfig, passType string) bool {
 
 func scanCSVShape(ctx context.Context, path string, cfg config.ParserCfg) (inputShape, error) {
 	var shape inputShape
-	delim, err := parser.ResolveDelimiter(path, cfg)
-	if err != nil {
-		return shape, err
-	}
-	r, err := parser.OpenDelimited(ctx, "", path, delim)
+	r, err := parser.OpenSource(ctx, "", path, cfg)
 	if err != nil {
 		return shape, err
 	}
