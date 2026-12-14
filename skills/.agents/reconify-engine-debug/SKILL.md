@@ -46,6 +46,7 @@ the unexpected counter is tied to concrete event rows and source names.
 | `amount_diff` where one amount is the other negated | A split debit/credit source uses the `sign` that gives money in the counterpart's sign |
 | One- or two-day `timing_diff` events | A documented settlement delay explains the offset |
 | Duplicate events | The mapped reference is unique, or the config intentionally groups repeats; `reconify duplicates FILE` checks a single file for repeats by key or by amount, date, and name |
+| `ambiguous_group` with reason `multiple_amount_date_candidates` | Check the listed rows against the evidence or narrow the date and amount tolerances. The pass leaves the group for manual review. |
 | Ambiguous groups | The chosen group key and pass express the real cardinality. In `csv` and `table` they are `ambiguous_group` rows listing every left and right ID (`left_ids`, `right_ids`; the note in `table`) |
 | `subset_sum_ambiguous` or `subset_sum_skipped` events | `alternatives`/`alternative_matches` show the competing subsets; `reason` says why a row was skipped. A `group_by` key or tighter `candidate_filters` narrows each search |
 | Every row of a batch reported as a duplicate | The batch column is mapped as `group_col`; map it as `settlement_col` and group with `group_by: settlement_key` |

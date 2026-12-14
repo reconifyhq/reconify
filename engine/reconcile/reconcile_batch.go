@@ -102,6 +102,10 @@ func Reconcile(pairName, leftSource, rightSource string, left, right []Transacti
 				unmatchedLeft, unmatchedRight = matching.MatchByNameTokens(
 					result, unmatchedLeft, unmatchedRight,
 					pair.AmountToleranceMinor, dateWindowDays, threshold)
+			case config.PassTypeAmountDateOneToOne:
+				unmatchedLeft, unmatchedRight = matching.MatchByAmountDate(
+					result, unmatchedLeft, unmatchedRight,
+					pair.AmountToleranceMinor, dateWindowDays)
 			case config.PassTypeOneToMany:
 				unmatchedLeft, unmatchedRight = matching.MatchByReferenceOneToMany(
 					result, unmatchedLeft, unmatchedRight,

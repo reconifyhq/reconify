@@ -238,7 +238,10 @@ func parseStatementEach(
 	fn func(tx Transaction, rowNum int) error,
 ) error {
 	cfg = cfg.WithStatementDefaults()
-	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer, err := newRowNormalizer(sourceName, filePath, cfg)
+	if err != nil {
+		return err
+	}
 	normalizer.locationFile = LocationFile(ctx, filePath)
 	filter := NewRowFilter(cfg.Filter)
 	skips := newRowSkips(cfg, normalizer.locationFile)

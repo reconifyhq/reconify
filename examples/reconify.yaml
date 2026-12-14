@@ -26,6 +26,8 @@ sources:
       currency_col: "Currency"
       name_col: "Details"
       ref_col: "Reference"
+      # For a voucher embedded in Details, set ref_col: Details and, for example:
+      # ref_pattern: '(\d{6})$'
       # Optional financial semantics. Every configured cell is normalized to
       # minor units and must be non-empty and valid. Expectations are checked
       # independently from transaction matching.
@@ -133,6 +135,8 @@ pairs:
     passes:
       - type: reference_one_to_one
       - type: name_tokens_one_to_one
+      # Optional fallback when at least one row has no reference:
+      # - type: amount_date_one_to_one
 
   # one_to_many example: one left transaction (e.g. an invoice in the ledger)
   # settled by N right transactions sharing the same reference (e.g. installment

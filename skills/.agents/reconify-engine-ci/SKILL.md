@@ -5,6 +5,10 @@ description: Automate Reconify in CI. Use when producing deterministic artifacts
 
 # Reconify Engine CI
 
+
+`--fail-if-exceptions` includes ambiguous groups, such as competing matches from
+`amount_date_one_to_one`. The `exceptions_only` result mode retains those groups.
+
 ## 1. Define the contract and policy
 
 Run `reconify capabilities` for the binary installed in CI. Choose whether unmatched rows or all

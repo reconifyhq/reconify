@@ -66,6 +66,7 @@ sources:
 | `statement` | no | Bank statement options. `split_batches: true` (camt053 only) makes each transaction detail of a batched entry its own row. See [Parsers](./parsers#bank-statements). |
 | `multiplier` | yes | Converts amounts to minor units, usually `100`. |
 | `ref_col` | no | Reference or transaction ID column. |
+| `ref_pattern` | no | Go regular expression applied to the trimmed `ref_col` cell. The first capture group becomes the reference. An unmatched or empty capture leaves the reference empty. |
 | `group_col` | no | Duplicate-detection key, independent of `ref_col`; falls back to `ref_col` when omitted. Use when rows share an identifier, such as an invoice number, but each has a unique matching reference. |
 | `settlement_col` | no | Settlement-unit key, such as a batch ID, payout ID, or payment run, selected by a pass with `group_by: settlement_key`. Unlike `group_col` it never affects duplicate detection, so rows in one batch are not flagged as duplicates. |
 | `sheet` | no | Worksheet name for `xlsx` sources. |
@@ -323,17 +324,18 @@ pairs:
       - type: name_tokens_one_to_one
 ```
 
-Passes run in configured order. Each pass only sees rows that were not matched by earlier passes.
+Passes run in configured order. Each pass only sees rows left by earlier passes. In a streaming pipeline, put `reference_one_to_one` first when used. To reconcile by names without reference matching, start with `name_tokens_one_to_one`.
 
 | Pass type | Description |
 |---|---|
 | `reference_one_to_one` | Matches one left row to one right row by reference. This is the default first tier. |
 | `name_tokens_one_to_one` | Matches unmatched rows by Jaccard token similarity on the name field. Equivalent to `name_mode: tokens` in the legacy model. Not supported on pairs with more than one `rights` counterpart (rejected by validation). |
+| `amount_date_one_to_one` | Matches unique pairs within `amount_tolerance_minor` and the UTC calendar-day `date_window` when at least one reference is empty. A missing or zero window requires the same day. Competing candidates are reported as `ambiguous_group`. Supported for a single counterpart with the memory or disk backend. |
 | `one_to_many` | Matches one left row against N right rows sharing the same grouping key by summing their amounts. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "one_to_many pass" above. |
 | `many_to_many` | Matches M left rows against N right rows sharing the same grouping key by summing both sides. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "many_to_many pass" above. |
 | `subset_sum` | Matches one left row against a bounded subset of right rows whose amounts sum within tolerance. Optional `group_by` scopes candidates to one settlement unit. See "subset_sum pass" above. |
 
-**`passes` vs `rights`**: `rights` selects which counterpart *sources* to reconcile against in order. `passes` defines the matching *strategy* used within each counterpart. They are orthogonal — you can combine them, except that `name_tokens_one_to_one` is rejected when `rights` lists more than one source.
+**`passes` vs `rights`**: `rights` selects which counterpart *sources* to reconcile against in order. `passes` defines the matching *strategy* used within each counterpart. They are orthogonal — you can combine them, except that `name_tokens_one_to_one` and `amount_date_one_to_one` are rejected when `rights` lists more than one source.
 
 With `rights: [stripe, paypal]`, `many_to_many` runs against `stripe` first, carries only unmatched left rows forward, then runs against `paypal`. It does not match one group across multiple right sources at once.
 
@@ -428,7 +430,7 @@ Run `reconify config validate --config reconify.yaml` to list every problem at o
 | `pairs.<name>.result_mode: must be one of [all, exceptions_only, summary_only] (got "X")` | Use one of the listed modes. |
 | `pairs.<name>: name_mode=tokens cannot be combined with explicit passes — add a name_tokens_one_to_one pass instead` | Remove `name_mode: tokens` and add `- type: name_tokens_one_to_one` to `passes`. |
 | `pairs.<name>.passes: must not be empty — omit the field to use default behavior` | Delete an empty `passes: []`, or list at least one pass. |
-| `pairs.<name>.passes[N].type: unknown pass type "X" (valid: reference_one_to_one, name_tokens_one_to_one, one_to_many, many_to_many, subset_sum)` | Fix the pass `type`. |
+| `pairs.<name>.passes[N].type: unknown pass type "X" (valid: reference_one_to_one, name_tokens_one_to_one, amount_date_one_to_one, one_to_many, many_to_many, subset_sum)` | Fix the pass `type`. |
 | `pairs.<name>.passes[N].group_by: unknown group key "X" (built-in keys: reference, name, group_key, settlement_key, date)` | Use one of the listed keys. |
 | `pairs.<name>.passes[N].group_by: settlement_key requires parser.settlement_col on source "X"` | Set `settlement_col` on every source of the pair, or choose another key. |
 | `pairs.<name>.passes[N].max_candidates: must be >= 0 (got -1)` | Also raised for `max_subset_size`, `max_alternatives`, and `timeout_ms` on a `subset_sum` pass. Use `0` (default) or a positive value. |

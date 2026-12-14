@@ -71,6 +71,7 @@ type ParserCfg struct {
 	StrictAmounts bool   `yaml:"strict_amounts,omitempty"`
 	NameCol       string `yaml:"name_col,omitempty"`
 	RefCol        string `yaml:"ref_col,omitempty"`
+	RefPattern    string `yaml:"ref_pattern,omitempty"`
 	// GroupCol is the duplicate/grouping key column. It is independent of RefCol:
 	// RefCol is the matching key, GroupCol is the key used to detect duplicates
 	// (e.g. an invoice number shared by several installment payments that each
@@ -222,6 +223,7 @@ type CSVParserCfg = ParserCfg
 const (
 	PassTypeReferenceOneToOne  = "reference_one_to_one"
 	PassTypeNameTokensOneToOne = "name_tokens_one_to_one"
+	PassTypeAmountDateOneToOne = "amount_date_one_to_one"
 	PassTypeOneToMany          = "one_to_many"
 	PassTypeManyToMany         = "many_to_many"
 	// PassTypeSubsetSum is a bounded combinatorial pass that searches subsets of
@@ -782,6 +784,9 @@ func validateSource(name string, source Source) []error {
 	}
 
 	errs = append(errs, validateAmountColumns(name, parser)...)
+	if _, err := parser.CompileRefPattern(); err != nil {
+		errs = append(errs, fmt.Errorf("sources.%s.parser.ref_pattern: %w", name, err))
+	}
 	errs = append(errs, validateRowFilter(name, parser.Filter)...)
 	if b := parser.Balance; b != nil {
 		if b.RunningCol != "" && strings.TrimSpace(b.RunningCol) == "" {
@@ -1021,15 +1026,14 @@ func validatePair(name string, pair Pair, sources map[string]Source) []error {
 			name, pair.ResultMode))
 	}
 
-	// Name-token matching buffers unmatched rows across passes, which the
-	// ordered multi-counterpart (rights) pipeline does not support. Reject both
-	// the legacy name_mode and the explicit pass rather than skipping silently.
+	// Name and amount/date matching buffer unmatched rows across passes.
+	// The ordered multi-counterpart (rights) pipeline does not support this.
 	if len(pair.Counterparts()) > 1 {
 		if pair.NameMode == "tokens" {
 			errs = append(errs, fmt.Errorf("pairs.%s: name_mode=tokens is not supported with rights (multi-counterpart) pairs — use a single right source or remove name_mode", name))
 		}
 		for i, pass := range pair.Passes {
-			if pass.Type == PassTypeNameTokensOneToOne {
+			if pass.Type == PassTypeNameTokensOneToOne || pass.Type == PassTypeAmountDateOneToOne {
 				errs = append(errs, fmt.Errorf("pairs.%s.passes[%d]: %s pass is not supported with rights (multi-counterpart) pairs — use a single right source or remove the pass", name, i, PassTypeNameTokensOneToOne))
 			}
 		}
@@ -1046,15 +1050,16 @@ func validatePair(name string, pair Pair, sources map[string]Source) []error {
 		validPassTypes := map[string]bool{
 			PassTypeReferenceOneToOne:  true,
 			PassTypeNameTokensOneToOne: true,
+			PassTypeAmountDateOneToOne: true,
 			PassTypeOneToMany:          true,
 			PassTypeManyToMany:         true,
 			PassTypeSubsetSum:          true,
 		}
 		for i, pass := range pair.Passes {
 			if !validPassTypes[pass.Type] {
-				errs = append(errs, fmt.Errorf("pairs.%s.passes[%d].type: unknown pass type %q (valid: %s, %s, %s, %s, %s)",
+				errs = append(errs, fmt.Errorf("pairs.%s.passes[%d].type: unknown pass type %q (valid: %s, %s, %s, %s, %s, %s)",
 					name, i, pass.Type,
-					PassTypeReferenceOneToOne, PassTypeNameTokensOneToOne, PassTypeOneToMany, PassTypeManyToMany, PassTypeSubsetSum))
+					PassTypeReferenceOneToOne, PassTypeNameTokensOneToOne, PassTypeAmountDateOneToOne, PassTypeOneToMany, PassTypeManyToMany, PassTypeSubsetSum))
 			}
 			if pass.GroupBy != "" {
 				switch pass.Type {

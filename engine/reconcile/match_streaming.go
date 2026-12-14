@@ -3,7 +3,6 @@ package reconcile
 
 import (
 	"fmt"
-	"time"
 
 	. "github.com/reconifyhq/reconify/engine/domain"
 )
@@ -80,8 +79,6 @@ func decideMatch(ltx Transaction, idx RightIndex, tolerance int64, dateWindowDay
 	}
 	return decision, nil
 }
-
-func daysBetween(a, b time.Time) int { return daysBetweenNano(a.UnixNano(), b.UnixNano()) }
 
 func daysBetweenNano(aNano, bNano int64) int {
 	delta := aNano - bNano

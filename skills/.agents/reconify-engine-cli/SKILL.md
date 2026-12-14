@@ -160,6 +160,10 @@ names it. Exit `0` means every check passed or was skipped; exit `2` means a che
 | Lower encoding pressure while retaining one JSON document | `json-stream` |
 | Interactive inspection of a small result | `table` |
 
+The `amount_date_one_to_one` pass emits a usual `match` for a unique pair and
+`ambiguous_group` with reason `multiple_amount_date_candidates` for competing rows.
+`--fail-if-exceptions` exits 4 when any ambiguous group is present.
+
 Every format reports grouped (`one_to_many`), `many_to_many`, and `subset_sum` events, including
 `ambiguous_group`, `subset_sum_ambiguous`, and `subset_sum_skipped`, so no format drops them. In
 `csv` they are rows whose `type` is the event name and whose trailing `group_key`, `left_ids`,

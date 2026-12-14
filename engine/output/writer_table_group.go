@@ -70,7 +70,11 @@ func (t *tableWriter) WriteGroupedTimingDiff(p GroupedTimingDiffPair) error {
 }
 
 func (t *tableWriter) WriteAmbiguousGroup(p AmbiguousGroupPair) error {
-	t.addGroupRow(eventAmbiguousGroup, p.LeftRows, p.Rights, groupNote(p.Rights, "lefts="+joinIDs(p.LeftRows)))
+	note := groupNote(p.Rights, "lefts="+joinIDs(p.LeftRows))
+	if p.Reason != "" {
+		note += " reason=" + p.Reason
+	}
+	t.addGroupRow(eventAmbiguousGroup, p.LeftRows, p.Rights, note)
 	return nil
 }
 

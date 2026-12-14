@@ -20,26 +20,28 @@ func (stderrWarningObserver) ObserveWarning(warning engine.Warning) {
 // --fail-if-exceptions flag precedence.
 //
 // --fail-if-exceptions is a superset of --fail-if-unmatched: it fires on any
-// amount_diff, timing_diff, or unmatched event. When both flags are set and both
+// amount_diff, timing_diff, financial difference, ambiguous group, or unmatched event. When both flags are set and both
 // conditions hold, ErrCodeExceptions (4) takes precedence over ErrCodeUnmatched (3).
 func reconcileExitError(sum engine.Summary, failIfUnmatched, failIfExceptions bool) error {
 	hasExceptions := sum.AmountDiffCount > 0 ||
 		sum.TimingDiffCount > 0 ||
 		sum.FinancialEffectDiffCount > 0 ||
 		sum.SettlementDiffCount > 0 ||
+		sum.AmbiguousGroupCount > 0 ||
 		sum.UnmatchedLeft > 0 ||
 		sum.UnmatchedRight > 0
 	if failIfExceptions && hasExceptions {
 		return policyErr(
 			ErrCodeExceptions,
 			"exceptions",
-			"reconciliation produced exception events (amount_diff, timing_diff, or unmatched)",
+			"reconciliation produced exception events",
 			diagnosticCodeExceptionsFound,
 			map[string]any{
-				"amount_diff_count": sum.AmountDiffCount,
-				"timing_diff_count": sum.TimingDiffCount,
-				"unmatched_left":    sum.UnmatchedLeft,
-				"unmatched_right":   sum.UnmatchedRight,
+				"amount_diff_count":     sum.AmountDiffCount,
+				"ambiguous_group_count": sum.AmbiguousGroupCount,
+				"timing_diff_count":     sum.TimingDiffCount,
+				"unmatched_left":        sum.UnmatchedLeft,
+				"unmatched_right":       sum.UnmatchedRight,
 			},
 		)
 	}
@@ -152,6 +154,27 @@ func (s *summaryCapture) WriteManyToManyAmountDiff(p engine.ManyToManyAmountDiff
 func (s *summaryCapture) WriteManyToManyTimingDiff(p engine.ManyToManyTimingDiffPair) error {
 	if mw, ok := s.inner.(engine.ManyToManyEventWriter); ok {
 		return mw.WriteManyToManyTimingDiff(p)
+	}
+	return nil
+}
+
+func (s *summaryCapture) WriteSubsetSumMatch(p engine.SubsetSumMatchedPair) error {
+	if sw, ok := s.inner.(engine.SubsetSumEventWriter); ok {
+		return sw.WriteSubsetSumMatch(p)
+	}
+	return nil
+}
+
+func (s *summaryCapture) WriteSubsetSumAmbiguous(p engine.SubsetSumAmbiguousPair) error {
+	if sw, ok := s.inner.(engine.SubsetSumEventWriter); ok {
+		return sw.WriteSubsetSumAmbiguous(p)
+	}
+	return nil
+}
+
+func (s *summaryCapture) WriteSubsetSumSkipped(p engine.SubsetSumSkippedPair) error {
+	if sw, ok := s.inner.(engine.SubsetSumEventWriter); ok {
+		return sw.WriteSubsetSumSkipped(p)
 	}
 	return nil
 }

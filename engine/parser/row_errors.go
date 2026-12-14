@@ -95,6 +95,7 @@ type RecordValidator struct {
 	headers    []string
 	headerRow  int
 	normalizer *rowNormalizer
+	initErr    error
 	skips      *rowSkips
 	balance    *balanceTally
 }
@@ -110,7 +111,10 @@ func NewRecordValidator(ctx context.Context, sourceName, filePath string, cfg co
 		return nil
 	}
 	cfg.SkipRaw = true
-	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer, err := newRowNormalizer(sourceName, filePath, cfg)
+	if err != nil {
+		return &RecordValidator{initErr: err}
+	}
 	normalizer.locationFile = LocationFile(ctx, filePath)
 	return &RecordValidator{
 		headers:    headers,
@@ -129,6 +133,9 @@ func (v *RecordValidator) Keep(record []string, dataRow int) (bool, error) {
 	if v == nil {
 		return true, nil
 	}
+	if v.initErr != nil {
+		return false, v.initErr
+	}
 	tx, err := v.normalizer.fromRecord(v.headers, record, dataRow, dataRow+v.headerRow)
 	if err != nil {
 		if err := v.skips.handle(err, ""); err != nil {
@@ -145,7 +152,7 @@ func (v *RecordValidator) Keep(record []string, dataRow int) (bool, error) {
 // Balance returns the statement balance tallied over the kept rows; nil
 // unless the source configures parser.balance.
 func (v *RecordValidator) Balance() *BalanceCount {
-	if v == nil {
+	if v == nil || v.initErr != nil {
 		return nil
 	}
 	return v.balance.result()
@@ -153,7 +160,7 @@ func (v *RecordValidator) Balance() *BalanceCount {
 
 // Skipped returns the number of skipped rows and the listed ones.
 func (v *RecordValidator) Skipped() (int, []SkippedRow) {
-	if v == nil {
+	if v == nil || v.initErr != nil {
 		return 0, nil
 	}
 	return v.skips.count, v.skips.rows

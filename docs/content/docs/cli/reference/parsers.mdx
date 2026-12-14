@@ -38,6 +38,7 @@ Legacy `.xls` files are not supported.
 | `currency_col` | no | Currency code column/key. |
 | `name_col` | no | Description, merchant, or account name column/key. |
 | `ref_col` | no | Reference, transaction ID, or order ID column/key. |
+| `ref_pattern` | no | Go regular expression applied to the trimmed `ref_col` cell. The first capture group becomes the reference. An unmatched or empty capture leaves the reference empty. |
 | `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. See [Currency symbols in amounts](#currency-symbols-in-amounts). |
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
@@ -46,6 +47,11 @@ Legacy `.xls` files are not supported.
 | `skip_blank_amount` | no | `true` skips only rows with a blank amount. See [Rows that fail to parse](#rows-that-fail-to-parse). |
 | `balance` | no | Statement balances: `running_col`, `opening_minor`, `closing_minor`. See [Statement balances](#statement-balances). |
 | `duplicate_policy` | no | How rows sharing a `GroupKey` are handled. One of `flag` (default), `keep`, `merge`, or `latest`. See the [Duplicates](../mini-guides/duplicates) guide. |
+
+Set `ref_col: Description` and `ref_pattern: '(\d{6})$'` to extract a six-digit suffix from a bank
+description. `group_col` still overrides the duplicate key. When it is omitted, the extracted
+reference also becomes the duplicate key. Reconciling a source with `ref_pattern` requires the
+memory or disk backend.
 
 ## Delimiters
 

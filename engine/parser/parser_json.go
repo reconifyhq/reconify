@@ -41,7 +41,10 @@ func parseJSONEach(
 
 	dec := json.NewDecoder(br)
 	dec.UseNumber()
-	normalizer := newRowNormalizer(sourceName, filePath, cfg)
+	normalizer, err := newRowNormalizer(sourceName, filePath, cfg)
+	if err != nil {
+		return err
+	}
 	normalizer.locationFile = LocationFile(ctx, filePath)
 	filter := NewRowFilter(cfg.Filter)
 	skips := newRowSkips(cfg, normalizer.locationFile)

@@ -22,6 +22,9 @@ func PartitionKeyColumns(pair config.Pair, leftCfg, rightCfg config.ParserCfg) (
 // where each counterpart may use a different physical header for the same
 // matching key.
 func partitionKeyColumns(pair config.Pair, leftCfg, rightCfg config.ParserCfg) (leftCol, rightCol, selector string, ok bool, reason string) {
+	if leftCfg.RefPattern != "" || rightCfg.RefPattern != "" {
+		return "", "", "", false, "ref_pattern is not supported by the partitioned backend; use backend: memory or backend: disk"
+	}
 	if pair.NameMode == "tokens" {
 		return "", "", "", false, "partitioned backend does not support name-token matching"
 	}
@@ -38,6 +41,8 @@ func partitionKeyColumns(pair config.Pair, leftCfg, rightCfg config.ParserCfg) (
 		switch pass.Type {
 		case config.PassTypeReferenceOneToOne:
 			lc, rc, sel = leftCfg.RefCol, rightCfg.RefCol, "reference"
+		case config.PassTypeAmountDateOneToOne:
+			return "", "", "", false, "amount_date_one_to_one is not supported by the partitioned backend; use backend: memory or backend: disk"
 		case config.PassTypeSubsetSum:
 			// subset_sum uses constraint-based candidate filtering, not a shared key join.
 			// The partitioned backend cannot route rows for it; fall back to memory/disk.

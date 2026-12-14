@@ -31,7 +31,7 @@ import (
 //	                   subset_sum_ambiguous, alternatives are separated by "|"
 //	left_total_minor   sum of left amounts
 //	right_total_minor  sum of right amounts (empty for subset_sum_ambiguous)
-//	group_reason       subset_sum reason (multiple_subsets, candidate_limit_exceeded,
+//	group_reason       amount/date ambiguity or subset_sum reason (multiple_subsets, candidate_limit_exceeded,
 //	                   timeout; ",alternatives_truncated" is appended when cut off)
 //	alternative_count  number of alternative subsets (subset_sum_ambiguous only)
 // ---------------------------------------------------------------------------
@@ -127,7 +127,9 @@ func (c *csvWriter) WriteGroupedTimingDiff(p GroupedTimingDiffPair) error {
 }
 
 func (c *csvWriter) WriteAmbiguousGroup(p AmbiguousGroupPair) error {
-	return c.writeGroupRow(groupRow(eventAmbiguousGroup, p.Reference, p.LeftRows, p.Rights))
+	row := groupRow(eventAmbiguousGroup, p.Reference, p.LeftRows, p.Rights)
+	row[csvGroup+7] = SanitizeCSVField(p.Reason)
+	return c.writeGroupRow(row)
 }
 
 // ManyToManyEventWriter implementation.

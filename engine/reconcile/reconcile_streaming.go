@@ -175,25 +175,16 @@ func reconcileStreamingWithOptions(
 	tolerance := pair.AmountToleranceMinor
 	cc := matching.CurrencyTracker{}
 	referencePass := matching.PassContextFor(pair, config.PassTypeReferenceOneToOne, tolerance, dateWindowDays)
-	namePass := matching.PassContextFor(pair, config.PassTypeNameTokensOneToOne, tolerance, dateWindowDays)
-	subsetSumPass := matching.PassContextFor(pair, config.PassTypeSubsetSum, tolerance, dateWindowDays)
-
-	// Derive whether the name-token pass and/or subset-sum pass should run.
-	// Passes takes precedence; fall back to the legacy NameMode field when no
-	// explicit passes are set.
-	effectiveTokenMode := pair.NameMode == "tokens"
-	effectiveSubsetSumMode := false
-	var subsetSumPassCfg config.PassConfig
-	if len(pair.Passes) > 0 {
-		effectiveTokenMode = containsPass(pair.Passes, config.PassTypeNameTokensOneToOne)
-		effectiveSubsetSumMode = containsPass(pair.Passes, config.PassTypeSubsetSum)
-		if effectiveSubsetSumMode {
-			subsetSumPassCfg = findPassConfig(pair.Passes, config.PassTypeSubsetSum)
-		}
-		if err := validateStreamingPassOrder(pair.Passes); err != nil {
-			return err
-		}
+	passes := matching.EffectivePasses(pair)
+	if err := validateStreamingPassOrder(passes); err != nil {
+		return err
 	}
+	runReference := passes[0].Type == config.PassTypeReferenceOneToOne
+	bufferedStart := 0
+	if runReference {
+		bufferedStart = 1
+	}
+	bufferUnmatched := len(passes) > bufferedStart
 	// -----------------------------------------------------------------------
 	// Pass 1: stream right CSV into index, track right duplicates
 	// -----------------------------------------------------------------------
@@ -363,14 +354,13 @@ func reconcileStreamingWithOptions(
 	if leftPolicy == config.DuplicatePolicyLatest {
 		leftLatestBuf = newLatestBuffer()
 	}
-	threshold := matching.ResolveNameMatchThreshold(pair.NameMatchThreshold)
 
 	var (
 		matchedCount       int
 		amountDiffCount    int
 		timingDiffCount    int
 		unmatchedLeftCount int
-		tokenUnmatchedLeft []Transaction
+		bufferedLeft       []Transaction
 
 		// Monetary accumulators (minor units). Always populated; negligible cost.
 		matchedAmtLeft    int64
@@ -378,22 +368,25 @@ func reconcileStreamingWithOptions(
 		unmatchedAmtLeft  int64
 		unmatchedAmtRight int64
 		amountDiffTotal   int64
-		ambiguousAmtRight int64
 	)
 	var totalLeft int
+
+	recordUnmatchedLeft := func(tx Transaction) error {
+		if bufferUnmatched {
+			bufferedLeft = append(bufferedLeft, tx)
+			return nil
+		}
+		unmatchedLeftCount++
+		unmatchedAmtLeft += tx.Amount
+		return w.WriteUnmatched(tx, "left")
+	}
 
 	// doMatchLeft executes the core match logic for one left transaction.
 	// Extracted so it can be called both from the ParseEach callback and from
 	// the post-scan loop used by the "latest" policy.
 	doMatchLeft := func(ltx Transaction) error {
-		if ltx.Reference == "" {
-			unmatchedLeftCount++
-			unmatchedAmtLeft += ltx.Amount
-			if effectiveTokenMode || effectiveSubsetSumMode {
-				tokenUnmatchedLeft = append(tokenUnmatchedLeft, ltx)
-				return nil
-			}
-			return w.WriteUnmatched(ltx, "left")
+		if !runReference || ltx.Reference == "" {
+			return recordUnmatchedLeft(ltx)
 		}
 		decision, err := decideMatch(ltx, idx, tolerance, dateWindowDays)
 		if err != nil {
@@ -437,13 +430,7 @@ func reconcileStreamingWithOptions(
 				Match:    referencePass.OneToOne(ltx, decision.rightTx),
 			})
 		}
-		unmatchedLeftCount++
-		unmatchedAmtLeft += ltx.Amount
-		if effectiveTokenMode || effectiveSubsetSumMode {
-			tokenUnmatchedLeft = append(tokenUnmatchedLeft, ltx)
-			return nil
-		}
-		return w.WriteUnmatched(ltx, "left")
+		return recordUnmatchedLeft(ltx)
 	}
 
 	if err := ParseEach(ctx, leftSource, leftPath, leftCfg, func(ltx Transaction, rowNum int) error {
@@ -541,165 +528,36 @@ func reconcileStreamingWithOptions(
 	// -----------------------------------------------------------------------
 	// After pass 2: collect unused right-side transactions
 	// -----------------------------------------------------------------------
-	var tokenUnmatchedRight []Transaction
+	var bufferedRight []Transaction
 	unmatchedRightCount := 0
 
 	if err := idx.IterateUnused(func(tx Transaction) error {
-		unmatchedRightCount++
-		unmatchedAmtRight += tx.Amount
-		if effectiveTokenMode || effectiveSubsetSumMode {
-			tokenUnmatchedRight = append(tokenUnmatchedRight, tx)
+		if bufferUnmatched {
+			bufferedRight = append(bufferedRight, tx)
 			return nil
 		}
+		unmatchedRightCount++
+		unmatchedAmtRight += tx.Amount
 		return w.WriteUnmatched(tx, "right")
 	}); err != nil {
 		return err
 	}
-
-	// -----------------------------------------------------------------------
-	// Optional token-mode second pass on unmatched transactions
-	//
-	// Token mode is an edge case / fallback. It buffers unmatched transactions
-	// from both sides. Worst case (all unmatched): O(n_total) memory.
-	// Guarded by maxTokenBuffer advisory limit.
-	// -----------------------------------------------------------------------
-	var (
-		subsetSumMatchedCount   int
-		subsetSumAmbiguousCount int
-		subsetSumSkippedCount   int
-	)
-
-	// postLeft/postRight hold the unmatched buffers available for the next
-	// optional pass (subset_sum). After token mode they contain its remainders;
-	// when token mode is absent but subset_sum is present they are the raw buffers.
-	var postLeft, postRight []Transaction
-
-	if effectiveTokenMode {
-		reporter.Start("token_match", leftSource, rightSource, nil)
-		bufTotal := len(tokenUnmatchedLeft) + len(tokenUnmatchedRight)
-		reporter.Progress(bufTotal)
-		if maxTokenBuffer > 0 && bufTotal > maxTokenBuffer {
-			observeWarning(w, reporter, Warning{Code: WarningTokenBufferPressure, Message: fmt.Sprintf("token mode unmatched buffer is %d rows (limit %d); memory usage may be high", bufTotal, maxTokenBuffer)})
+	var buffered Summary
+	totalDiscrepancy := unmatchedAmtLeft + unmatchedAmtRight
+	if bufferUnmatched {
+		buffered, err = reconcileBuffered(ctx, pair, bufferedStart, bufferedLeft, bufferedRight, dateWindowDays,
+			maxTokenBuffer, leftSource, rightSource, w, reporter)
+		if err != nil {
+			return err
 		}
-
-		// Run Jaccard secondary matching on the buffered unmatched transactions.
-		// Returns matched pairs plus the remaining (still unmatched) left/right slices.
-		tokenMatches, remainLeft, remainRight := matchByNameTokensStreaming(
-			tokenUnmatchedLeft, tokenUnmatchedRight, tolerance, dateWindowDays, threshold,
-		)
-		for _, mp := range tokenMatches {
-			matchedCount++
-			unmatchedLeftCount--
-			unmatchedRightCount--
-			matchedAmtLeft += mp.Left.Amount
-			matchedAmtRight += mp.Right.Amount
-			unmatchedAmtLeft -= mp.Left.Amount
-			unmatchedAmtRight -= mp.Right.Amount
-			mp.Match = namePass.OneToOne(mp.Left, mp.Right)
-			if err := w.WriteMatch(mp); err != nil {
-				return err
-			}
-		}
-		if effectiveSubsetSumMode {
-			postLeft = remainLeft
-			postRight = remainRight
-		} else {
-			for _, tx := range remainLeft {
-				if err := w.WriteUnmatched(tx, "left"); err != nil {
-					return err
-				}
-			}
-			for _, tx := range remainRight {
-				if err := w.WriteUnmatched(tx, "right"); err != nil {
-					return err
-				}
-			}
-		}
-		reporter.Complete(bufTotal)
-	} else if effectiveSubsetSumMode {
-		postLeft = tokenUnmatchedLeft
-		postRight = tokenUnmatchedRight
-		bufTotal := len(postLeft) + len(postRight)
-		if maxTokenBuffer > 0 && bufTotal > maxTokenBuffer {
-			observeWarning(w, reporter, Warning{Code: WarningTokenBufferPressure, Message: fmt.Sprintf("subset_sum unmatched buffer is %d rows (limit %d); memory usage may be high", bufTotal, maxTokenBuffer)})
-		}
-	}
-
-	// -----------------------------------------------------------------------
-	// Optional subset-sum pass — runs after reference (and optional token)
-	// matching on whatever rows remain unmatched. Uses a bounded combinatorial
-	// search; hard limits prevent unbounded work.
-	// -----------------------------------------------------------------------
-	if effectiveSubsetSumMode {
-		reporter.Start("subset_sum", leftSource, rightSource, nil)
-		// Build a temporary Result to hold the subset-sum events.
-		tmpResult := &Result{}
-		ssLeft, ssRight := matching.MatchBySubsetSum(
-			tmpResult, postLeft, postRight,
-			tolerance, dateWindowDays, subsetSumPassCfg,
-		)
-		subsetSumPass.AnnotateSince(tmpResult, matching.ResultMark{})
-		subsetSumMatchedCount = len(tmpResult.SubsetSumMatched)
-		subsetSumAmbiguousCount = len(tmpResult.SubsetSumAmbiguous)
-		subsetSumSkippedCount = len(tmpResult.SubsetSumSkipped)
-
-		ssw, hasSSW := w.(SubsetSumEventWriter)
-		for _, sm := range tmpResult.SubsetSumMatched {
-			matchedAmtLeft += sm.Left.Amount
-			unmatchedAmtLeft -= sm.Left.Amount
-			unmatchedLeftCount--
-			for _, r := range sm.Rights {
-				matchedAmtRight += r.Amount
-				unmatchedAmtRight -= r.Amount
-				unmatchedRightCount--
-			}
-			if hasSSW {
-				if err := ssw.WriteSubsetSumMatch(sm); err != nil {
-					return err
-				}
-			}
-		}
-		for _, sa := range tmpResult.SubsetSumAmbiguous {
-			// Left row stays unmatched; right rows were consumed (not returned in
-			// ssRight) but may repeat across alternatives — dedupe by ID before
-			// adjusting counters so each right row is only counted once.
-			seen := make(map[string]bool)
-			for _, alt := range sa.Alternatives {
-				for _, r := range alt {
-					if seen[r.ID] {
-						continue
-					}
-					seen[r.ID] = true
-					unmatchedAmtRight -= r.Amount
-					unmatchedRightCount--
-					ambiguousAmtRight += r.Amount
-				}
-			}
-			if hasSSW {
-				if err := ssw.WriteSubsetSumAmbiguous(sa); err != nil {
-					return err
-				}
-			}
-		}
-		for _, sk := range tmpResult.SubsetSumSkipped {
-			_ = sk // left row stays unmatched, written below via ssLeft
-			if hasSSW {
-				if err := ssw.WriteSubsetSumSkipped(sk); err != nil {
-					return err
-				}
-			}
-		}
-		for _, tx := range ssLeft {
-			if err := w.WriteUnmatched(tx, "left"); err != nil {
-				return err
-			}
-		}
-		for _, tx := range ssRight {
-			if err := w.WriteUnmatched(tx, "right"); err != nil {
-				return err
-			}
-		}
-		reporter.Complete(len(postLeft) + len(postRight))
+		matchedCount += buffered.MatchedCount
+		matchedAmtLeft += buffered.MatchedAmountLeft
+		matchedAmtRight += buffered.MatchedAmountRight
+		unmatchedLeftCount = buffered.UnmatchedLeft
+		unmatchedRightCount = buffered.UnmatchedRight
+		unmatchedAmtLeft = buffered.UnmatchedAmountLeft
+		unmatchedAmtRight = buffered.UnmatchedAmountRight
+		totalDiscrepancy = buffered.TotalDiscrepancy
 	}
 
 	// -----------------------------------------------------------------------
@@ -713,7 +571,7 @@ func reconcileStreamingWithOptions(
 	if total > 0 {
 		matchRate = math.Round(float64(matchedCount)/float64(total)*10000) / 100
 	}
-	reconciledCount := matchedCount + amountDiffCount + timingDiffCount + subsetSumMatchedCount
+	reconciledCount := matchedCount + amountDiffCount + timingDiffCount + buffered.SubsetSumMatchedCount
 	reconciledRate := 0.0
 	if total > 0 {
 		reconciledRate = math.Round(float64(reconciledCount)/float64(total)*10000) / 100
@@ -737,9 +595,9 @@ func reconcileStreamingWithOptions(
 		DuplicateCount:            dupTxnCount,
 		MatchRatePct:              matchRate,
 		ReconciledRatePct:         reconciledRate,
-		SubsetSumMatchedCount:     subsetSumMatchedCount,
-		SubsetSumAmbiguousCount:   subsetSumAmbiguousCount,
-		SubsetSumSkippedCount:     subsetSumSkippedCount,
+		SubsetSumMatchedCount:     buffered.SubsetSumMatchedCount,
+		SubsetSumAmbiguousCount:   buffered.SubsetSumAmbiguousCount,
+		SubsetSumSkippedCount:     buffered.SubsetSumSkippedCount,
 		FinancialEffectMatchCount: financialMatchCount,
 		FinancialEffectDiffCount:  financialDiffCount,
 		FinancialUncheckedCount:   financialUncheckedCount,
@@ -750,8 +608,10 @@ func reconcileStreamingWithOptions(
 		UnmatchedAmountLeft:       unmatchedAmtLeft,
 		UnmatchedAmountRight:      unmatchedAmtRight,
 		AmountDiffTotal:           amountDiffTotal,
-		AmbiguousAmountRight:      ambiguousAmtRight,
-		TotalDiscrepancy:          unmatchedAmtLeft + unmatchedAmtRight + amountDiffTotal + ambiguousAmtRight,
+		AmbiguousGroupCount:       buffered.AmbiguousGroupCount,
+		AmbiguousAmountLeft:       buffered.AmbiguousAmountLeft,
+		AmbiguousAmountRight:      buffered.AmbiguousAmountRight,
+		TotalDiscrepancy:          totalDiscrepancy + amountDiffTotal,
 	}); err != nil {
 		return err
 	}
@@ -771,60 +631,6 @@ func restorePartitionTransaction(tx *Transaction, source, input string, original
 	originalRows[rowNum-1].restore(tx, source, input)
 }
 
-// matchByNameTokensStreaming runs the Jaccard secondary pass on pre-buffered
-// unmatched slices and returns a slice of MatchedPairs plus the remaining
-// (still unmatched) slices in-place.
-func matchByNameTokensStreaming(
-	left, right []Transaction,
-	tolerance int64,
-	windowDays int,
-	threshold float64,
-) (matches []MatchedPair, remainLeft, remainRight []Transaction) {
-	usedRight := make(map[string]bool)
-
-	for _, ltx := range left {
-		if ltx.Name == "" {
-			remainLeft = append(remainLeft, ltx)
-			continue
-		}
-		ltokens := matching.Tokenize(ltx.Name)
-		bestScore := 0.0
-		bestIdx := -1
-		for i, rtx := range right {
-			if usedRight[rtx.ID] || rtx.Name == "" {
-				continue
-			}
-			amtDiff := ltx.Amount - rtx.Amount
-			if amtDiff < 0 {
-				amtDiff = -amtDiff
-			}
-			if amtDiff > tolerance {
-				continue
-			}
-			if windowDays > 0 && daysBetween(ltx.Date, rtx.Date) > windowDays {
-				continue
-			}
-			score := matching.TokenOverlap(ltokens, matching.Tokenize(rtx.Name))
-			if score > bestScore {
-				bestScore = score
-				bestIdx = i
-			}
-		}
-		if bestScore > threshold && bestIdx >= 0 {
-			matches = append(matches, MatchedPair{Left: ltx, Right: right[bestIdx]})
-			usedRight[right[bestIdx].ID] = true
-		} else {
-			remainLeft = append(remainLeft, ltx)
-		}
-	}
-	for _, rtx := range right {
-		if !usedRight[rtx.ID] {
-			remainRight = append(remainRight, rtx)
-		}
-	}
-	return matches, remainLeft, remainRight
-}
-
 // containsPass returns true if passes contains a pass of the given type.
 func containsPass(passes []config.PassConfig, passType string) bool {
 	for _, p := range passes {
@@ -835,41 +641,19 @@ func containsPass(passes []config.PassConfig, passType string) bool {
 	return false
 }
 
-// validateStreamingPassOrder returns an error when the pass list uses an ordering
-// that the streaming path cannot support. Specifically: the streaming path runs
-// reference matching inline during the left-file scan; name-token matching runs
-// afterward on the unmatched buffer. A name_tokens_one_to_one pass that appears
-// before reference_one_to_one would require buffering all left rows upfront, which
-// violates the streaming memory contract.
+// The reference pass runs during the left scan. Other supported passes
+// run on the buffered rows in the configured order.
 func validateStreamingPassOrder(passes []config.PassConfig) error {
-	sawRef := false
 	for i, p := range passes {
 		switch p.Type {
 		case config.PassTypeReferenceOneToOne:
-			sawRef = true
-		case config.PassTypeNameTokensOneToOne:
-			if !sawRef {
-				return fmt.Errorf("streaming: %s at passes[%d] must be preceded by %s — streaming always indexes reference first",
-					config.PassTypeNameTokensOneToOne, i, config.PassTypeReferenceOneToOne)
+			if i != 0 {
+				return fmt.Errorf("streaming: %s at passes[%d] must be first; move it to the start or omit it", p.Type, i)
 			}
-		case config.PassTypeSubsetSum:
-			if !sawRef {
-				return fmt.Errorf("streaming: %s at passes[%d] must be preceded by %s — subset_sum runs on unmatched rows after the reference pass",
-					config.PassTypeSubsetSum, i, config.PassTypeReferenceOneToOne)
-			}
+		case config.PassTypeNameTokensOneToOne, config.PassTypeAmountDateOneToOne, config.PassTypeSubsetSum:
 		default:
 			return fmt.Errorf("streaming: unsupported pass type %q at passes[%d]", p.Type, i)
 		}
 	}
 	return nil
-}
-
-// findPassConfig returns the first PassConfig with the given type, or a zero value.
-func findPassConfig(passes []config.PassConfig, passType string) config.PassConfig {
-	for _, p := range passes {
-		if p.Type == passType {
-			return p
-		}
-	}
-	return config.PassConfig{}
 }

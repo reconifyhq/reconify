@@ -106,7 +106,9 @@ Apply these rules together with the schema:
   block (`opening_from: statement`); OFX states only a closing balance, so set `opening_minor` to
   check it. A statement holding several accounts is `unchecked` with reason `multiple_accounts`.
 - Map `ref_col` to the shared transaction identifier. `group_col` is the duplicate-detection key;
-  set it only when repeats of a different column are true duplicates.
+  set it only when repeats of a different column are true duplicates. If a bank embeds a
+  voucher in the description, set `ref_col` to that description and use `ref_pattern` with a
+  first capture group, for example `'(\d{6})$'` for a six-digit suffix.
 - When rows settle together under a batch, payout, or payment-run column that is not the
   reference, map it as `settlement_col` on each source and group with `group_by: settlement_key`;
   rows in a batch are then not reported as duplicates. Use `group_by: date` when units are value
@@ -117,7 +119,10 @@ Apply these rules together with the schema:
   with more than one source cannot use name-token matching: `name_mode: tokens` and a
   `name_tokens_one_to_one` pass are both rejected by `config validate` (exit 2). Use a single
   `right`, or drop name matching.
-- Select matching `passes` from `capabilities`; keep their order intentional.
+- Select matching `passes` from `capabilities`; keep their order intentional. For one right
+  source, use `amount_date_one_to_one` for unreferenced rows when the user permits matching
+  on amount and date alone. The pass requires unique pairs within the configured tolerances.
+  `name_tokens_one_to_one` can run first when the pair uses names independently of references.
 
 When sources expose fees, taxes, commissions, or gross/net amounts, configure the optional
 `parser.financials` block after ordinary mappings are proven. Map `gross_col` and `net_col`
