@@ -194,7 +194,7 @@ func TestReconcileCSVReportsBalanceEvents(t *testing.T) {
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		if strings.HasPrefix(line, "balance,") {
 			cells := strings.Split(line, ",")
-			balances = append(balances, cells[15]+":"+strings.Join(cells[len(cells)-7:], "/"))
+			balances = append(balances, cells[15]+":"+strings.Join(cells[51:58], "/"))
 		}
 	}
 	want := []string{"bank:100000/26950/126950/126950/0/match/", "ledger:0/6950/7000/6950/50/diff/"}

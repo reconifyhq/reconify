@@ -48,7 +48,7 @@ func TestCSVWriterLocationColumns(t *testing.T) {
 }
 
 func TestCSVWriterBalanceEvents(t *testing.T) {
-	if csvHeader[csvBalance] != "balance_opening_minor" || csvHeader[csvBalance+6] != "balance_reason" || len(csvHeader) != csvBalance+7 {
+	if csvHeader[csvBalance] != "balance_opening_minor" || csvHeader[csvBalance+6] != "balance_reason" || len(csvHeader) != csvGroup+9 || csvGroup != csvBalance+7 {
 		t.Fatalf("balance offsets point at %q and %q (%d columns)", csvHeader[csvBalance], csvHeader[csvBalance+6], len(csvHeader))
 	}
 	var buf bytes.Buffer

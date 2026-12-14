@@ -69,8 +69,8 @@ type SourceBreakdownWriter interface {
 }
 
 // GroupedEventWriter is an optional interface implemented by writers that can render
-// grouped and ambiguous match events produced by the one_to_many pass. Writers that
-// do not implement this interface (csv, table) skip these events — the CLI warns
+// grouped and ambiguous match events produced by the one_to_many pass. Every built-in
+// format implements it. A writer that does not skips these events — the CLI warns
 // when this occurs so data loss is never silent.
 type GroupedEventWriter interface {
 	WriteGroupedMatch(pair GroupedMatchedPair) error
@@ -80,7 +80,8 @@ type GroupedEventWriter interface {
 }
 
 // ManyToManyEventWriter is an optional interface implemented by writers that can
-// render grouped match events produced by the many_to_many pass.
+// render grouped match events produced by the many_to_many pass. Every built-in
+// format implements it.
 type ManyToManyEventWriter interface {
 	WriteManyToManyMatch(pair ManyToManyMatchedPair) error
 	WriteManyToManyAmountDiff(pair ManyToManyAmountDiffPair) error
@@ -89,7 +90,8 @@ type ManyToManyEventWriter interface {
 
 // SubsetSumEventWriter is an optional interface implemented by writers that can
 // render events produced by the subset_sum pass. Writers that do not implement
-// this interface (csv, table) skip these events — the CLI warns when this occurs.
+// this interface skip these events — the CLI warns when this occurs. Every
+// built-in format implements it.
 type SubsetSumEventWriter interface {
 	WriteSubsetSumMatch(pair SubsetSumMatchedPair) error
 	WriteSubsetSumAmbiguous(pair SubsetSumAmbiguousPair) error

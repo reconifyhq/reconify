@@ -134,6 +134,16 @@ names it. Exit `0` means every check passed or was skipped; exit `2` means a che
 | Lower encoding pressure while retaining one JSON document | `json-stream` |
 | Interactive inspection of a small result | `table` |
 
+Every format reports grouped (`one_to_many`), `many_to_many`, and `subset_sum` events, including
+`ambiguous_group`, `subset_sum_ambiguous`, and `subset_sum_skipped`, so no format drops them. In
+`csv` they are rows whose `type` is the event name and whose trailing `group_key`, `left_ids`,
+`right_ids` (`;`-joined; `|` between `subset_sum` alternatives), `left_total_minor`,
+`right_total_minor`, `group_reason`, and `alternative_count` columns describe the whole group; the
+single-row `right_*` columns stay empty. In `table` each event is one row with `N rights` and the
+right IDs in the note. Read CSV columns by name, since new columns are appended at the end.
+`--result-mode exceptions_only` keeps their diffs, ambiguous groups, and skipped searches in every
+format.
+
 `json` and `table` buffer the result. `ndjson` and `csv` remain bounded with result size;
 `json-stream` releases encoded structs early but still accumulates one JSON document. Confirm the
 chosen behavior against `capabilities` and command help for the installed build.

@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Grouped, many-to-many, and `subset_sum` events in `csv` and `table`** — both formats now write these events instead of dropping them with an `unsupported_*_events` warning, using the NDJSON event names (`grouped_match`, `grouped_amount_diff`, `grouped_timing_diff`, `ambiguous_group`, `many_to_many_match`, `many_to_many_amount_diff`, `many_to_many_timing_diff`, `subset_sum_match`, `subset_sum_ambiguous`, `subset_sum_skipped`). `csv` appends nine columns at the end of the header — `group_key`, `left_count`, `right_count`, `left_ids`, `right_ids` (`;`-joined, so every right row is identifiable), `left_total_minor`, `right_total_minor`, `group_reason`, `alternative_count` — which are empty for every other event, so runs without group events differ only by those trailing cells; readers that assert the column count or read the last column by position must be updated. `table` prints one summary row per event (`3 rights`, the summed amount, and the right IDs in the note). `--result-mode exceptions_only` keeps diffs, ambiguous groups, and skipped searches in both formats ([#21](https://github.com/reconifyhq/reconify/issues/21)).
 - **`subset_sum` candidate lookup is indexed** — right rows are bucketed by `group_by` key and sorted by date, so each left row reads only its unit and `date_window` instead of every right row. Results are unchanged ([#42](https://github.com/reconifyhq/reconify/issues/42)).
 
 ### Fixed

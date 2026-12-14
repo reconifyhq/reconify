@@ -143,9 +143,9 @@ pairs:
   # the one_to_many pass to group installments; group_col is used only by the
   # duplicate detector so installments are not flagged as duplicate rows.
   #
-  # Use --format=json or --format=ndjson to capture grouped_matched,
-  # grouped_amount_diff, grouped_timing_diff, and ambiguous_groups in output.
-  # CSV and table formats warn about unsupported grouped events.
+  # Every output format reports grouped_match, grouped_amount_diff,
+  # grouped_timing_diff, and ambiguous_group events. CSV adds trailing group_*
+  # columns (right_ids lists every right row); table prints one row per group.
   #
   # --audit is not yet supported with one_to_many passes.
   #
