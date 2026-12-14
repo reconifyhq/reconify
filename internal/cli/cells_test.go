@@ -30,7 +30,7 @@ func writeReportBook(t *testing.T, path string) {
 		{"Poste", "Janvier", "Février", "Total"},
 		{"Ventes", 12000.5, 13000, 25000.5},
 		{"Achats", -5000, -5200, -10200},
-		{"Salaires", -3000, -3000, -6000},
+		{"Charges", -3000, -3000, -6000},
 		{"Résultat", 4000.5, 4800, 8800.5},
 	}
 	for i, row := range rows {
