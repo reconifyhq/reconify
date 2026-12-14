@@ -101,7 +101,10 @@ Apply these rules together with the schema:
   dates. Without any shared key, a bounded `subset_sum` pass can find the rows that sum to a
   total; give it a `group_by` when a unit key exists so each unit is searched on its own.
 - Map `name_col` when name-token matching or names in result rows are required.
-- Choose one `right` or an ordered `rights` list according to the business flow.
+- Choose one `right` or an ordered `rights` list according to the business flow. A `rights` list
+  with more than one source cannot use name-token matching: `name_mode: tokens` and a
+  `name_tokens_one_to_one` pass are both rejected by `config validate` (exit 2). Use a single
+  `right`, or drop name matching.
 - Select matching `passes` from `capabilities`; keep their order intentional.
 
 When sources expose fees, taxes, commissions, or gross/net amounts, configure the optional

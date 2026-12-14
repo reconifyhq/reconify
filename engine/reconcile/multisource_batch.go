@@ -56,6 +56,9 @@ func ReconcileMultiSource(
 	if err := validateCounterpartNames(counterpartInputNames(counterparts)); err != nil {
 		return nil, err
 	}
+	if err := rejectMultiSourceNameTokens(pair); err != nil {
+		return nil, err
+	}
 
 	var leftPolicy config.DuplicatePolicy
 	if len(opts) > 0 {
@@ -154,6 +157,9 @@ func ReconcileMultiSourceWithTelemetry(
 		return nil, fmt.Errorf("at least one counterpart source is required")
 	}
 	if err := validateCounterpartNames(counterpartInputNames(counterparts)); err != nil {
+		return nil, err
+	}
+	if err := rejectMultiSourceNameTokens(pair); err != nil {
 		return nil, err
 	}
 	reporter := engineTelemetry.NewReporter(telemetry)

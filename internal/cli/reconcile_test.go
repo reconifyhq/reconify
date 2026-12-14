@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -793,6 +794,46 @@ func TestReconcileFailIfExceptionsFlag(t *testing.T) {
 			}
 			if code != tc.wantCode {
 				t.Errorf("exit code = %d, want %d\noutput: %s", code, tc.wantCode, out)
+			}
+		})
+	}
+}
+
+func TestReconcileRightsPairRejectsNameTokens(t *testing.T) {
+	cases := map[string]string{
+		"explicit pass":    "    passes:\n      - type: reference_one_to_one\n      - type: name_tokens_one_to_one\n",
+		"legacy name_mode": "    name_mode: tokens\n",
+	}
+	for name, pairExtra := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, f := range []string{"left.csv", "first.csv", "second.csv"} {
+				if err := os.WriteFile(filepath.Join(dir, f), []byte("date,amount,reference,name\n2024-01-01,100,REF-1,ACME PAYMENT\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			src := func(file string) string {
+				return "    file_pattern: " + filepath.Join(dir, file) + "\n    parser:\n      type: csv\n      date_col: date\n      date_layout: \"2006-01-02\"\n      amount_col: amount\n      multiplier: 1\n      ref_col: reference\n      name_col: name\n"
+			}
+			yaml := "version: 1\nsources:\n  left:\n" + src("left.csv") + "  first:\n" + src("first.csv") + "  second:\n" + src("second.csv") +
+				"pairs:\n  multi:\n    left: left\n    rights: [first, second]\n    date_window: 0d\n" + pairExtra
+			configPath := filepath.Join(dir, "reconify.yaml")
+			if err := os.WriteFile(configPath, []byte(yaml), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			root := newRootCmd("test", "test")
+			root.SetOut(&bytes.Buffer{})
+			root.SetErr(&bytes.Buffer{})
+			root.SetArgs([]string{"reconcile", "--config", configPath, "--pair", "multi", "--format", "json", "--out", filepath.Join(dir, "out.json")})
+			err := root.Execute()
+			if err == nil {
+				t.Fatal("expected reconcile to fail instead of silently skipping name tokens")
+			}
+			if ExitCode(err) != ErrCodeConfig {
+				t.Fatalf("exit code = %d, want %d (err: %v)", ExitCode(err), ErrCodeConfig, err)
+			}
+			if !strings.Contains(err.Error(), "pairs.multi") || !strings.Contains(err.Error(), "not supported with rights") {
+				t.Fatalf("error should name the pair and the rights limitation, got: %v", err)
 			}
 		})
 	}

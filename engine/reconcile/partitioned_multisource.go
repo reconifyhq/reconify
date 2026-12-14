@@ -134,6 +134,9 @@ func reconcilePartitionedMultiSource(
 	if err := validateCounterpartNames(counterpartNames(counterparts)); err != nil {
 		return err
 	}
+	if err := rejectMultiSourceNameTokens(pair); err != nil {
+		return err
+	}
 	if err := validatePartitionedMultiSourceInputs(leftPath, leftCfg, counterparts, pair); err != nil {
 		return err
 	}

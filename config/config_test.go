@@ -1123,3 +1123,50 @@ parser:
 		})
 	}
 }
+
+func TestConfigValidate_RightsRejectsNameTokens(t *testing.T) {
+	multiRights := func() Config {
+		cfg := baseValidConfig()
+		cfg.Sources["right2"] = cfg.Sources["right"]
+		return cfg
+	}
+	cases := map[string]Pair{
+		"explicit pass": {Left: "left", Rights: []string{"right", "right2"}, DateWindow: "0d",
+			Passes: []PassConfig{{Type: PassTypeReferenceOneToOne}, {Type: PassTypeNameTokensOneToOne}}},
+		"legacy name_mode": {Left: "left", Rights: []string{"right", "right2"}, DateWindow: "0d", NameMode: "tokens"},
+	}
+	for name, pair := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg := multiRights()
+			cfg.Pairs["p"] = pair
+			errs := cfg.Validate()
+			found := false
+			for _, err := range errs {
+				msg := err.Error()
+				if strings.Contains(msg, "pairs.p") && strings.Contains(msg, "not supported with rights") {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("expected a rights/name-tokens error naming pair p, got: %v", errs)
+			}
+		})
+	}
+
+	t.Run("single right is unaffected", func(t *testing.T) {
+		cfg := baseValidConfig()
+		cfg.Pairs["p"] = Pair{Left: "left", Right: "right", DateWindow: "0d",
+			Passes: []PassConfig{{Type: PassTypeReferenceOneToOne}, {Type: PassTypeNameTokensOneToOne}}}
+		if errs := cfg.Validate(); len(errs) != 0 {
+			t.Fatalf("unexpected errors: %v", errs)
+		}
+	})
+	t.Run("rights without tokens is valid", func(t *testing.T) {
+		cfg := multiRights()
+		cfg.Pairs["p"] = Pair{Left: "left", Rights: []string{"right", "right2"}, DateWindow: "0d",
+			Passes: []PassConfig{{Type: PassTypeReferenceOneToOne}}}
+		if errs := cfg.Validate(); len(errs) != 0 {
+			t.Fatalf("unexpected errors: %v", errs)
+		}
+	})
+}
