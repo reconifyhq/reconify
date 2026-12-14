@@ -37,7 +37,7 @@ envelope and nothing else. Branch on `diagnostic.code`, then read `details`:
 | `INPUT_LIMIT_EXCEEDED` | 2 | The input breached a safety limit: `details.limit` (for example `max_rows` or `xlsx.max_unzip_bytes`), `details.value`, `details.max`, `details.source`. Report it; only the user may raise or disable a limit (`limits` in `reconify.yaml`, or `--max-rows`-style flags). `reconify capabilities` lists every limit and its `--agent` default. |
 | `INPUT_MIXED_CURRENCY` | 2 | One amount column mixes currency symbols or codes: `details.source`, `details.column`, `details.row` (header is row 1), `details.first`, `details.found`. Ask the user which currency applies and split the file or map `currency_col`; do not strip symbols yourself. |
 | `INPUT_STATEMENT_INVALID` | 2 | An `ofx`, `camt053`, or `mt940` file is not a readable statement: `details.format`, `details.file`, `details.line`, `details.reason` (`malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document`, `charset_unsupported`). Report it and ask for a fresh export from the bank; a `doctype_forbidden` file was refused on purpose, so do not edit it to get past the check without the user's say-so. |
-| `ROW_PARSE_ERROR` | 2 | One row's date, amount, or financial cell is empty or does not parse: `details.source`, `details.row` (header is row 1), `details.sheet` for XLSX, `details.column`, `details.value`, `details.reason`. If many rows fail, fix the mapping or `date_layout`. If the row is not a transaction (a draft, a memo line), ask the user before setting `parser.on_row_error: skip`, then report `summary.inputs[].skipped_rows`. |
+| `ROW_PARSE_ERROR` | 2 | One row's date, amount, or financial cell is empty or does not parse: `details.source`, `details.row` (the physical row: the header is row 1, or `parser.header_row`), `details.sheet` for XLSX, `details.column`, `details.value`, `details.reason`. If many rows fail, fix the mapping or `date_layout`. If the row is not a transaction (a draft, a memo line), ask the user before setting `parser.on_row_error: skip`, then report `summary.inputs[].skipped_rows`. |
 | `VERIFICATION_FAILED` | 2 | Read the failing checks in the `verify` output on stdout. |
 
 A usage error is never an Engine fault: do not retry it unchanged or report it as a bug.
@@ -47,6 +47,10 @@ A usage error is never an Engine fault: do not retry it unchanged or report it a
 `reconify inspect INPUT` also reads OFX/QFX, camt.053, and MT940 bank statements, which need no
 column mapping, and shows their fixed fields. It detects the separator of a `.csv`, `.tsv`, or `.txt` file and reports a
 non-comma one as `delimiter`; `reconify inspect INPUT --delimiter ";"` overrides detection.
+It finds a header below title lines in a CSV or XLSX file and reports `header_row` (the physical row)
+when it is not row 1; `--header-row N` overrides detection. For a workbook it lists every sheet under
+`sheets` with a `layout` (`table` for transactions, `report` for a P&L or trial balance), and a
+`sheet_without_transactions` warning names the transaction sheets when the first sheet has none.
 `reconify config infer LEFT RIGHT` takes the two files positionally; `--left`/`--right` remain
 valid, and mixing the two forms is a `USAGE_ERROR`. `reconcile` and `verify` default `--pair` when
 the config defines exactly one pair; pass it explicitly when there are several.
@@ -110,6 +114,28 @@ each pair (`--price-tolerance-percent`/`--price-tolerance-minor`,
 prices are exact decimal strings, and unit prices are in minor units per unit. Exceptions exit `0`; add
 `--fail-if-exceptions` for a gate: exit `4` (diagnostic `THREE_WAY_EXCEPTIONS_FOUND`) after the report
 is written. Report variances with their rows and deltas; whether to pay is the user's call.
+
+## Read a report sheet
+
+```bash
+reconify cells pnl.xlsx --sheet "P&L"
+reconify cells pnl.xlsx --sheet "P&L" --range A40:H120 --max-cells 2000
+```
+
+A sheet `inspect` reports with `layout: report` (a P&L, balance sheet, trial balance, budget) is not a
+transaction list: do not map it as a source. `cells` prints `reconify.engine.cells.v1`
+(`reconify schema cells`): each non-empty cell with `ref`, `type` (`number`, `date`, `text`, `bool`,
+`error`), cached `value`, `display`, `formula`, and `number_format`; `merged` ranges once with their
+value; `hidden_rows` and `hidden_columns`. Read labels down the side and periods across, and quote
+totals from their cached values.
+
+- Formulas are not evaluated. A cell of type `empty` with a `formula` has no cached value
+  (`formulas_without_values` counts them): say so; do not compute the value yourself and present it as
+  the file's.
+- Hidden rows and columns are still returned. Mention them when a total depends on them.
+- At most `--max-cells` cells come back. When `truncated` is true, read on with `--range` starting at
+  the row of `truncated_at`.
+- A non-workbook input is `INPUT_MISMATCH`; the input limits apply as for `inspect`.
 
 ## Verify the deliverables
 

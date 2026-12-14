@@ -227,6 +227,12 @@ Bank statements need no column mapping. `type: ofx`, `type: camt053`, or `type: 
 
 CSV sources may be separated by commas, semicolons, tabs, or pipes. Set `delimiter: ";"` for the semicolon exports of French and German banks and accounting tools (where `,` is the decimal separator), `delimiter: "\t"` for tabs, or `delimiter: "|"`. When `delimiter` is unset, `.tsv` files are tab-separated, `.txt` files have their separator detected from the header and first lines, and every other file, `.csv` included, stays comma-separated. `reconify inspect` detects and reports the separator of any delimited file, and `config infer` writes it into the proposed parser.
 
+Exports often open with a title block (a company name, an account number, a period, a blank line) before the column headers. Set `parser.header_row` to the 1-based physical row of the header (default `1`) for a CSV or XLSX source, and the rows above it are skipped; in a CSV, every line counts, blank ones included. Row locations and errors keep counting physical rows, so the first data row under a header on row 4 is row 5. `reconify inspect` detects the header and reports `header_row` when it is not row 1 (`--header-row` overrides it), and `config infer` and `config init` write it. Rows after the table (a total, a closing balance) are not skipped by `header_row`: keep only the data rows with a `filter` (for example a `prefix` on the date column), or set `on_row_error: skip` to leave rows whose date or amount does not parse out of matching.
+
+A workbook may hold several sheets. `reconify inspect` lists every sheet with its size, header row, and a `layout` hint: `table` for a transaction list (date and amount columns) and `report` for a P&L, balance sheet, or trial balance. When the first sheet holds no transactions (a cover or notes sheet), it warns with `sheet_without_transactions` and names the sheets that do, and `config infer` proposes `parser.sheet` for the one transaction sheet, or returns `needs_input` naming each candidate when there are several.
+
+A report sheet is not a transaction list. `reconify cells FILE --sheet NAME` reads it as a grid of cells: each cell's ref, type, cached value, formula, and number format, plus merged ranges and hidden rows and columns, as `reconify.engine.cells.v1`. Formulas are not evaluated; a formula saved without a cached value is reported as such. At most `--max-cells` cells (default 10,000) are returned, with `truncated` set when there are more, and the input limits apply. The MCP tool is `read_cells`.
+
 Every input row is normalized into a transaction. Amounts are stored as integer minor units: with `multiplier: 100`, `1500.00` becomes `150000`. Dates use Go layouts such as `2006-01-02`, and the parser can apply a configured timezone, decimal separator, and thousands separator. An amount may carry one leading or trailing currency symbol (`$ € £ ¥ ₦ ₹ ₩ ₽` and others) or ISO 4217 code, with or without a space, and a sign anywhere: `$1,234.56`, `-$45.00`, `1 234,56 €`, `EUR 12,00`, `45.00-`. A column that mixes currencies (`$` on one row, `€` on another) fails with `INPUT_MIXED_CURRENCY` naming the row; set `strict_amounts: true` on the parser to reject symbols instead. `reconify inspect` and `config infer` report the shared symbol as the source `currency`.
 
 A row whose date or amount is empty or unparseable stops the run with the `ROW_PARSE_ERROR` diagnostic, which names the source, file, row, and column. When such rows are not transactions (draft invoices, memo lines), set `parser.on_row_error: skip`, or `parser.skip_blank_amount: true` to skip only rows with a blank amount: they are left out of matching, a warning is printed, and the summary lists each one with its row, column, raw value, and reason under `inputs[].skipped_rows`.
@@ -386,7 +392,7 @@ limits:
     max_sheets: 32
 ~~~
 
-Each limit has a matching flag (`--max-input-bytes`, `--max-rows`, `--max-columns`, `--max-cell-bytes`, `--max-row-bytes`, `--xlsx-max-unzip-bytes`, `--xlsx-max-xml-bytes`, `--xlsx-max-sheets`) on `inspect`, `parse`, `config infer`, `config check-source`, `reconcile`, and `verify`. A flag overrides the config, and an explicit `0` disables a limit.
+Each limit has a matching flag (`--max-input-bytes`, `--max-rows`, `--max-columns`, `--max-cell-bytes`, `--max-row-bytes`, `--xlsx-max-unzip-bytes`, `--xlsx-max-xml-bytes`, `--xlsx-max-sheets`) on `inspect`, `cells`, `parse`, `config infer`, `config check-source`, `reconcile`, and `verify`. A flag overrides the config, and an explicit `0` disables a limit.
 
 Without `--agent`, unset limits are unbounded, so existing runs behave exactly as before. Under `--agent`, these defaults apply unless the config or a flag sets the limit: `max_columns: 16384`, `max_cell_bytes: 1048576` (1 MiB), `max_row_bytes: 16777216` (16 MiB), `xlsx.max_unzip_bytes: 2147483648` (2 GiB), and `xlsx.max_sheets: 1024`. File size and row count have no agent default, because large streaming inputs are a supported use case. `reconify capabilities` lists every limit with its flag and agent default.
 
@@ -434,7 +440,7 @@ It confirms that the config validates, that each source's `file_pattern` still r
 
 To record every invocation, set `RECONIFY_TRACE_FILE=/path/trace.jsonl`; each `reconify` process then appends one JSON line with `argv`, `exit_code`, `duration_ms`, and `diagnostic_code`.
 
-The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, `reconify schema duplicates`, `reconify schema three-way`, and `reconify config schema`.
+The versioned schemas are available through `reconify schema capabilities`, `reconify schema result`, `reconify schema diagnostic`, `reconify schema profile`, `reconify schema explanation`, `reconify schema verification`, `reconify schema duplicates`, `reconify schema three-way`, `reconify schema cells`, and `reconify config schema`.
 
 ## Go library
 

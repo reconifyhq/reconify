@@ -54,6 +54,18 @@ Apply these rules together with the schema:
   defaults to tab and a `.csv` source to comma, so a semicolon `.csv` without `delimiter` fails.
   `parser.delimiters` in `capabilities` lists the accepted values. Never rewrite or rename the file
   to change its separator.
+- Read the header row from the profile. A profile with `header_row` (the column names sit below a
+  title block: a company name, an account number, a period) needs `parser.header_row` set to that
+  value; rows above it are skipped. Rows keep their physical numbers, so with `header_row: 4` the
+  first data row is row 5 in locations and errors. `header_row` does not drop a total or closing
+  line after the data: keep only data rows with a `parser.filter` (for example a `prefix` on the date
+  column), or, once the user confirms the line is not a transaction, `on_row_error: skip`. Never
+  delete the title lines from the file.
+- For a workbook, read `sheets` in the profile and set `parser.sheet` to the transaction sheet. A
+  `sheet_without_transactions` warning means the first sheet is a cover, notes, or report sheet:
+  profile the sheets it names with `inspect --sheet`. When several sheets each hold transactions
+  (`config infer` returns `sheet_candidates`), ask the user which one to reconcile. A sheet with
+  `layout: report` is not a source; read it with `reconify cells`.
 - Use Go date layouts such as `2006-01-02`.
 - A date column with `date_layout_candidates` (`01/02/2006` and `02/01/2006`) has every day at 12 or
   less, so month first and day first read every value and give different dates; its `date_layout` is

@@ -45,6 +45,7 @@ This writes skill files into `.agents/skills/`, `.claude/skills/`, and `.codex/s
 - Infer a config from two files: `go run ./cmd/reconify config infer LEFT RIGHT`
 - Find duplicate payments in one file: `go run ./cmd/reconify duplicates FILE --auto` (schema: `schema duplicates`)
 - Three-way match PO, receipt, and invoice lines: `go run ./cmd/reconify three-way --purchase-orders PO --goods-receipts GR --invoices INV` (schema: `schema three-way`)
+- Read a report sheet (P&L, balance sheet) as cells: `go run ./cmd/reconify cells FILE --sheet NAME` (schema: `schema cells`)
 
 ## CLI Exit Codes
 
@@ -125,6 +126,8 @@ CLI flag overrides pair config when explicitly set. Filtering is at the writer b
 | `[x] date_col "Date" not found in input fields` | 2 | Column name mismatch. Run `config check-source` and copy the exact header. |
 | `failed to load config: open reconify.yaml: no such file` | 2 | Config file not found. Use `--config` flag or set `RECONIFY_CONFIG`. |
 | `pair "X" not found in config` | 2 | Pair name typo or wrong `--pair` flag. |
+| `sheet "X" does not exist (sheets: ...)` | 2 | `parser.sheet` names a sheet the workbook lacks. Copy a name from the list, or from `inspect`'s `sheets`. |
+| `header_row N is past the last row` | 2 | `parser.header_row` is below the end of the file or sheet. Run `inspect` and use its `header_row`. |
 | `no files match pattern "data/*.csv"` | 2 | File pattern resolved to no files. Path is relative to the config file directory. |
 | `reconciliation has unmatched rows` | 3 | `--fail-if-unmatched` set and unmatched rows exist. Check the summary event for counts. |
 | `reconciliation produced exception events (amount_diff, timing_diff, or unmatched)` | 4 | `--fail-if-exceptions` set and any `amount_diff`, `timing_diff`, or unmatched event was emitted. Superset of `--fail-if-unmatched`; code 4 takes precedence over code 3 when both flags are set. |

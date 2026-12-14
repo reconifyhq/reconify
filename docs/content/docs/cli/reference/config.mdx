@@ -33,6 +33,8 @@ sources:
 |---|---|---|
 | `type` | yes | Parser type: `csv`, `json`, `xlsx`, `ofx`, `camt053`, `mt940`, or `auto`. `auto` reads `.csv`, `.tsv`, and `.txt` as `csv`, `.ofx` and `.qfx` as `ofx`, and `.sta`, `.mt940`, and `.940` as `mt940`. The bank statement types need no column mapping; see [Parsers](./parsers#bank-statements). |
 | `delimiter` | no | Field separator of a `csv` source: `","`, `";"`, `"\t"`, or `"\|"`. Unset: tab for `.tsv`, detected for `.txt`, comma otherwise. See [Parsers](./parsers#delimiters). |
+| `sheet` | no | XLSX sheet name; the first sheet when omitted. A sheet the workbook lacks fails with an error listing its sheets. See [Parsers](./parsers#workbooks-with-several-sheets). |
+| `header_row` | no | 1-based physical row of the column names of a `csv` or `xlsx` source (default `1`, at most `1000`). Rows above it are skipped; locations keep physical row numbers. See [Parsers](./parsers#header-row). |
 | `date_col` | yes | Column that contains the transaction date. Bank statements default to `date`. |
 | `date_layout` | yes | Go time layout, such as `2006-01-02`. Not used by bank statements. |
 | `amount_col` | yes, unless split | Column that contains the signed amount. Bank statements always read `amount`. |

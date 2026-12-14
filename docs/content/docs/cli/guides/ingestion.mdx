@@ -69,6 +69,19 @@ parser:
 
 Without `delimiter`, `.tsv` is tab-separated, `.txt` is detected from its first lines, and `.csv` is comma-separated. `reconify inspect` reports the separator it detects. See [Delimiters](../reference/parsers#delimiters).
 
+When the column names are not on row 1, under a company name, an account number, or a period, set `header_row` to their physical row. `reconify inspect` detects it and reports `header_row`:
+
+```yaml
+parser:
+  type: auto
+  delimiter: ";"
+  header_row: 4
+```
+
+Rows keep their physical numbers, so the first data row is row 5 in results and errors. `header_row` does not skip a total line after the data: keep only data rows with a `filter`, or set `on_row_error: skip`. See [Header row](../reference/parsers#header-row).
+
+For a workbook, `reconify inspect` lists every sheet and warns when the first one holds no transactions. Set `sheet` to the transaction sheet. A report sheet (`layout: report`, such as a P&L) is read with `reconify cells` instead. See [Workbooks with several sheets](../reference/parsers#workbooks-with-several-sheets).
+
 </Step>
 <Step>
 

@@ -48,6 +48,8 @@ Use `make check-fast` (or `go test ./...`) for quick verification while iteratin
 - `parse` formats: `ndjson`, `csv`, `table`, `json`.
 - `duplicates` scans one file (a configured `--source` or `--auto`) and emits `reconify.engine.duplicates.v1` as `json`, `csv`, or `table`. Duplicates found exit `0`; `--fail-if-duplicates` exits `4` with diagnostic `DUPLICATES_FOUND`. Its fuzzy rule is bounded by `--max-candidates`. The MCP tool is `find_duplicates`.
 - `three-way` matches purchase order, goods receipt, and invoice lines (files from flags or `three_way` in `reconify.yaml`; unset columns are detected from headers) and emits `reconify.engine.three-way.v1` as `json`, `csv`, or `table`. Exceptions exit `0`; `--fail-if-exceptions` exits `4` with diagnostic `THREE_WAY_EXCEPTIONS_FOUND`. The MCP tool is `three_way_match`.
+- `cells` reads one sheet of an `.xlsx`/`.xlsm` workbook as cells (ref, type, cached value, formula, number format; merged ranges once; hidden rows and columns) and emits `reconify.engine.cells.v1` as `json`. Formulas are never evaluated. Output is bounded by `--max-cells` (truncated, not rejected) and the input limits. The MCP tool is `read_cells`.
+- `parser.header_row` is a 1-based physical row. Locations, `ROW_PARSE_ERROR` rows, and skipped rows stay physical in every backend; transaction IDs keep counting data rows from 1.
 - `reconcile` formats: `json`, `json-stream`, `ndjson`, `csv`, `table`.
 - Prefer `ndjson` or `csv` for large reconciliation jobs.
 - `--result-mode` controls event emission: `all` (default), `exceptions_only` (suppress clean matches), `summary_only` (suppress all item events). Can also be set per-pair as `result_mode` in YAML. CLI flag overrides pair config.
