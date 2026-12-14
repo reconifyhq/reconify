@@ -217,7 +217,7 @@ reconify reconcile --config reconify.yaml \
   --pair ledger_vs_psp --format json --out result.json
 ~~~
 
-See [examples/reconify.yaml](examples/reconify.yaml) for a larger configuration with resource budgets, multiple counterpart sources, grouped passes, and parser options.
+See the [configuration reference](docs/content/docs/cli/reference/config.mdx) for every key, default, and validation error, and [examples/reconify.yaml](examples/reconify.yaml) for a larger configuration with resource budgets, multiple counterpart sources, grouped passes, and parser options.
 
 ## Inputs and normalization
 
