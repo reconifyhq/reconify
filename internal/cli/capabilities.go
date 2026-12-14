@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/profile"
 	"github.com/reconifyhq/reconify/schemas"
 )
 
@@ -176,7 +177,7 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 		},
 		diagnosticCodeRowParseError: {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
-			Description: "A data row's configured date, amount, or financial column is empty or does not parse. details name the source, file, row (1-based, header is row 1), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
+			Description: "A data row's configured date, amount, or financial column is empty or does not parse. details name the source, file, physical row (1-based; the header is row 1, or parser.header_row), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
 		},
 		diagnosticCodeInferenceAmbiguous: {
 			Category: diagnosticCategoryInference, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
@@ -249,6 +250,16 @@ func buildCapabilities() schemas.Capabilities {
 		ExitCodes:  capabilityExitCodes(),
 		Limits:     capabilityLimits(),
 		Parser:     capabilityParser(),
+		Inspect:    capabilityInspect(),
+	}
+}
+
+func capabilityInspect() *schemas.InspectCapabilities {
+	return &schemas.InspectCapabilities{
+		ProfileFields: []string{"delimiter", "header_row", "layout", "sheet", "sheets", "warnings"},
+		SheetFields:   []string{"name", "index", "visible", "used_range", "rows", "columns", "header_row", "layout"},
+		Layouts:       []string{profile.LayoutTable, profile.LayoutReport},
+		WarningCodes:  []string{schemas.ProfileWarningNoTransactionColumns},
 	}
 }
 
@@ -269,6 +280,10 @@ func capabilityParser() *schemas.ParserCapabilities {
 		},
 		RowFilterOperators: []string{"equals", "in", "prefix"},
 		Delimiters:         append([]string(nil), config.Delimiters...),
+		HeaderRow: &schemas.HeaderRowCapability{
+			Types: []string{"csv", "xlsx"}, Default: 1, Max: config.MaxHeaderRow,
+			Description: "1-based physical row holding the column names; rows above it are ignored. For csv it counts lines, blank ones included. Locations and skipped rows keep physical row numbers. inspect detects it and reports header_row; config infer proposes it.",
+		},
 		InputTypes: []schemas.InputTypeCapability{
 			{Type: "csv", Extensions: []string{".csv", ".tsv", ".txt"}, ColumnMapping: "required", Description: "Delimited text; see delimiters."},
 			{Type: "json", Extensions: []string{".json", ".ndjson"}, ColumnMapping: "required", Description: "A JSON array of objects, or one object per line (NDJSON)."},

@@ -61,15 +61,26 @@ func DefaultDelimiter(filePath string) (delim rune, ok bool) {
 // DetectDelimiter reads the header and first lines of filePath (at most 64
 // KiB) and returns the separator they use. See DetectDelimiterSample.
 func DetectDelimiter(filePath string) (rune, error) {
+	sample, err := ReadDelimitedSample(filePath)
+	if err != nil {
+		return 0, err
+	}
+	return DetectDelimiterSample(sample), nil
+}
+
+// ReadDelimitedSample returns the first 64 KiB of filePath, cut after the
+// last complete line when the file is longer, with any UTF-8 byte order mark
+// removed. Delimiter and header row detection both read this sample.
+func ReadDelimitedSample(filePath string) ([]byte, error) {
 	f, err := os.Open(filePath) // #nosec G304 -- parser input paths are explicit CLI/config/user-selected files.
 	if err != nil {
-		return 0, fmt.Errorf("open %q: %w", filePath, err)
+		return nil, fmt.Errorf("open %q: %w", filePath, err)
 	}
 	defer func() { _ = f.Close() }()
 	buf := make([]byte, delimiterSampleBytes)
 	n, err := io.ReadFull(f, buf)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return 0, fmt.Errorf("read %q: %w", filePath, err)
+		return nil, fmt.Errorf("read %q: %w", filePath, err)
 	}
 	sample := buf[:n]
 	if n == len(buf) {
@@ -78,7 +89,66 @@ func DetectDelimiter(filePath string) (rune, error) {
 			sample = sample[:cut+1]
 		}
 	}
-	return DetectDelimiterSample(sample), nil
+	return bytes.TrimPrefix(sample, []byte("\xef\xbb\xbf")), nil
+}
+
+// SampleFromLine returns sample starting at its 1-based line, or nil when
+// sample has fewer lines.
+func SampleFromLine(sample []byte, line int) []byte {
+	for ; line > 1; line-- {
+		cut := bytes.IndexByte(sample, '\n')
+		if cut < 0 {
+			return nil
+		}
+		sample = sample[cut+1:]
+	}
+	return sample
+}
+
+// DelimiterShape reports how delim splits sample: the field count of its
+// first record and whether the next records (up to 50) all have that count.
+func DelimiterShape(sample []byte, delim rune) (headerFields int, consistent bool) {
+	return delimiterShape(sample, delim)
+}
+
+// SampleRecord is one record of a delimited sample and the 1-based line it
+// starts on.
+type SampleRecord struct {
+	Line   int
+	Fields []string
+}
+
+// SampleRecords splits up to max lines of sample with delim, one record per
+// line, tolerating records of any width and stray quotes, as title lines
+// above a header often have. Each line is split on its own, so an unclosed
+// quote cannot swallow the lines after it; a quoted cell spanning lines is
+// split as separate lines, which is good enough to find a header. Blank lines
+// are not records; the line numbers show where they were.
+func SampleRecords(sample []byte, delim rune, max int) []SampleRecord {
+	var records []SampleRecord
+	for line := 1; len(sample) > 0 && len(records) < max; line++ {
+		text := sample
+		if cut := bytes.IndexByte(sample, '\n'); cut >= 0 {
+			text, sample = sample[:cut], sample[cut+1:]
+		} else {
+			sample = nil
+		}
+		text = bytes.TrimSuffix(text, []byte("\r"))
+		if len(bytes.TrimSpace(text)) == 0 {
+			continue
+		}
+		r := csv.NewReader(bytes.NewReader(text))
+		r.Comma = delim
+		r.FieldsPerRecord = -1
+		r.LazyQuotes = true
+		r.TrimLeadingSpace = trimLeadingSpace(delim)
+		record, err := r.Read()
+		if err != nil {
+			record = []string{string(text)}
+		}
+		records = append(records, SampleRecord{Line: line, Fields: record})
+	}
+	return records
 }
 
 // DetectDelimiterSample returns the separator, among ',', ';', '\t', and

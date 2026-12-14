@@ -308,6 +308,39 @@
                 "type": "string"
               }
             },
+            "header_row": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "properties": {
+                "types": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "default": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "types",
+                "default",
+                "max",
+                "description"
+              ],
+              "additionalProperties": false
+            },
             "input_types": {
               "type": [
                 "null",
@@ -356,6 +389,57 @@
           },
           "required": [
             "amount_modes"
+          ],
+          "additionalProperties": false
+        },
+        "inspect": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "properties": {
+            "profile_fields": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "sheet_fields": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "layouts": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "warning_codes": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "profile_fields",
+            "sheet_fields",
+            "layouts",
+            "warning_codes"
           ],
           "additionalProperties": false
         }

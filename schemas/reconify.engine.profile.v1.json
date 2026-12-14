@@ -26,6 +26,101 @@
             "|"
           ]
         },
+        "header_row": {
+          "type": "integer",
+          "description": "1-based physical row of the header of a csv or xlsx file, when it is not row 1 (title lines above the table). Propose it as parser.header_row."
+        },
+        "layout": {
+          "type": "string",
+          "description": "table (a header with date and amount columns under it; read with parse) or report (amounts but no date column, such as a P\u0026L or trial balance; read with cells). Omitted when neither."
+        },
+        "sheet": {
+          "type": "string",
+          "description": "Worksheet profiled, for an xlsx or xlsm workbook."
+        },
+        "sheets": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer",
+                "description": "1-based position of the sheet in the workbook."
+              },
+              "visible": {
+                "type": "boolean",
+                "description": "False for hidden and very hidden sheets."
+              },
+              "used_range": {
+                "type": "string",
+                "description": "Used range as stored in the sheet (A1:H80). Omitted for an empty sheet."
+              },
+              "rows": {
+                "type": "integer",
+                "description": "Last used row, counted from row 1."
+              },
+              "columns": {
+                "type": "integer",
+                "description": "Last used column, counted from column A."
+              },
+              "header_row": {
+                "type": "integer",
+                "description": "Detected header row when it is not row 1."
+              },
+              "layout": {
+                "type": "string",
+                "description": "table or report; see the profile layout. Omitted when the sheet holds neither."
+              }
+            },
+            "required": [
+              "name",
+              "index",
+              "visible",
+              "rows",
+              "columns"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Every worksheet of an xlsx or xlsm workbook, in tab order."
+        },
+        "warnings": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "sheet_without_transactions: the profiled sheet has no date or no amount column; sheets lists the sheets that look like transaction tables."
+              },
+              "message": {
+                "type": "string"
+              },
+              "sheets": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
         "scan": {
           "type": "object",
           "properties": {

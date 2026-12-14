@@ -47,8 +47,17 @@ type InferredSource struct {
 	Name string `json:"name"`
 	// File is the path written to the source's file_pattern: as given, or
 	// relative to the --out directory.
-	File       string              `json:"file"`
-	Format     string              `json:"format"`
+	File   string `json:"file"`
+	Format string `json:"format"`
+	// Sheet is the worksheet proposed as parser.sheet for a workbook with
+	// several sheets: the one that holds the transactions.
+	Sheet string `json:"sheet,omitempty" jsonschema:"Worksheet proposed as parser.sheet, for a workbook with several sheets."`
+	// SheetCandidates lists the sheets that each hold transactions with
+	// ready mappings, when there are several; the proposal then needs input.
+	SheetCandidates []string `json:"sheet_candidates,omitempty" jsonschema:"Sheets that each hold transactions with ready mappings, when there are several. The proposal needs input: set parser.sheet to one of them."`
+	// HeaderRow is the header row proposed as parser.header_row, when the
+	// header is not row 1.
+	HeaderRow  int                 `json:"header_row,omitempty" jsonschema:"Header row proposed as parser.header_row, when it is not row 1."`
 	Validation InferenceValidation `json:"validation"`
 	Mappings   []InferredRole      `json:"mappings"`
 	// Currency is the ISO 4217 code of the source when its amount column
