@@ -88,3 +88,13 @@ func TestResolveSheetRejectsUnknownSheet(t *testing.T) {
 		t.Fatalf("default sheet = %q, %v", sheet, err)
 	}
 }
+
+func TestParseUnknownSheetListsSheets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "book.xlsx")
+	writeWorkbook(t, path, "Sheet1", [][]string{{"Date", "Amount"}, {"2026-01-01", "1"}})
+	cfg := config.ParserCfg{Type: "xlsx", Sheet: "Bilan", DateCol: "Date", DateLayout: "2006-01-02", AmountCol: "Amount", Multiplier: 100}
+	_, err := Parse("ledger", path, cfg)
+	if err == nil || !strings.Contains(err.Error(), `sheet "Bilan" does not exist (sheets: `) {
+		t.Fatalf("err = %v, want the sheet list", err)
+	}
+}

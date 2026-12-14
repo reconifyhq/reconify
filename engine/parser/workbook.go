@@ -208,14 +208,7 @@ func OpenWorkbook(ctx context.Context, filePath string) (*excelize.File, error) 
 // ResolveSheet returns the sheet a parser config reads: parser.sheet, or the
 // first sheet. It fails when the named sheet does not exist.
 func ResolveSheet(f *excelize.File, cfg config.ParserCfg) (string, error) {
-	sheet, err := resolveSheet(f, cfg)
-	if err != nil {
-		return "", err
-	}
-	if idx, err := f.GetSheetIndex(sheet); err != nil || idx < 0 {
-		return "", fmt.Errorf("sheet %q does not exist (sheets: %s)", sheet, strings.Join(quoteAll(f.GetSheetList()), ", "))
-	}
-	return sheet, nil
+	return resolveSheet(f, cfg)
 }
 
 func quoteAll(values []string) []string {

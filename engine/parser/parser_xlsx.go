@@ -240,6 +240,9 @@ func checkXLSXRow(limits InputLimits, sourceName, filePath string, row int64, re
 
 func resolveSheet(f *excelize.File, cfg config.ParserCfg) (string, error) {
 	if cfg.Sheet != "" {
+		if idx, err := f.GetSheetIndex(cfg.Sheet); err != nil || idx < 0 {
+			return "", fmt.Errorf("sheet %q does not exist (sheets: %s)", cfg.Sheet, strings.Join(quoteAll(f.GetSheetList()), ", "))
+		}
 		return cfg.Sheet, nil
 	}
 	sheets := f.GetSheetList()
