@@ -77,7 +77,7 @@ the legacy `error` and `code` fields and adds `ok`, `schema`, and nested diagnos
 | `json` (default) | Buffers all | `--deterministic` stable sort; `--audit` compatible |
 | `json-stream` | Low GC | Streams each event; bytes accumulate; `--audit` compatible |
 | `ndjson` | O(1) | One JSON line per event; crash-safe; recommended for large jobs |
-| `csv` | O(1) | Fixed schema; no grouped events |
+| `csv` | O(1) | Fixed schema; grouped events use trailing `group_*` columns |
 | `table` | Buffers all | Human-readable ASCII; no grouped events |
 
 **`parse` command** (flag: `--format`): `ndjson` (default), `csv`, `table`, `json`

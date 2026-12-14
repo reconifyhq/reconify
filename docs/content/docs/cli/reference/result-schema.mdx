@@ -96,6 +96,12 @@ with `source` and the appended `balance_opening_minor`, `balance_movement_minor`
 `balance_difference_minor`, `balance_status`, and `balance_reason` columns; an
 unknown balance is an empty cell. See [Parsers](./parsers#statement-balances).
 
+Grouped, many-to-many, and `subset_sum` events in `csv` use the nine trailing
+`group_key`, `left_count`, `right_count`, `left_ids`, `right_ids`,
+`left_total_minor`, `right_total_minor`, `group_reason`, and `alternative_count`
+columns, with every row of the group listed by ID. See
+[Output formats](./output-formats#group-events-in-csv).
+
 ## How each match was made
 
 Every matched, amount-difference, and timing-difference pair, whether one-to-one,

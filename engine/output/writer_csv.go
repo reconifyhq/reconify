@@ -29,7 +29,9 @@ import (
 //	rows_skipped, skipped_column, skipped_value, skipped_reason,
 //	balance_opening_minor, balance_movement_minor, balance_closing_minor,
 //	balance_computed_closing_minor, balance_difference_minor, balance_status,
-//	balance_reason
+//	balance_reason,
+//	group_key, left_count, right_count, left_ids, right_ids,
+//	left_total_minor, right_total_minor, group_reason, alternative_count
 //
 // Unused columns for a given event type are empty string. When summary.inputs
 // lists rows skipped under parser.on_row_error: skip or skip_blank_amount,
@@ -40,6 +42,9 @@ import (
 // When summary.balances is reported (parser.balance), one balance event per
 // source follows them, before the summary row: source and the balance_*
 // columns. A balance that is not known is an empty cell, never 0.
+// Grouped, many-to-many, and subset_sum events (see writer_csv_group.go) use
+// the trailing group_* columns to carry every row of the group; those columns
+// are empty for every other event type.
 // CSVWriter does not implement RunInfoSetter — audit users should use json formats.
 // ---------------------------------------------------------------------------
 
@@ -60,6 +65,8 @@ var csvHeader = []string{
 	"balance_opening_minor", "balance_movement_minor", "balance_closing_minor",
 	"balance_computed_closing_minor", "balance_difference_minor", "balance_status",
 	"balance_reason",
+	"group_key", "left_count", "right_count", "left_ids", "right_ids",
+	"left_total_minor", "right_total_minor", "group_reason", "alternative_count",
 }
 
 // Column offsets of the appended location and skipped-row columns.
@@ -68,6 +75,7 @@ const (
 	csvRightLocation = 43
 	csvRowsSkipped   = 47
 	csvBalance       = 51
+	csvGroup         = 58
 )
 
 // fmtOptionalI64 formats a balance that may be unknown: nil is an empty

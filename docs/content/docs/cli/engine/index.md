@@ -279,7 +279,7 @@ TotalDiscrepancy = UnmatchedAmountLeft + UnmatchedAmountRight + AmountDiffTotal
 
 **`reconciled_rate_pct` denominator caveat.** The `one_to_many` pass inflates `total_right` because N right rows correspond to one left row. A fully reconciled grouped dataset can report a sub-100% `reconciled_rate_pct` — this is expected. `match_rate_pct` counts only exact 1-to-1 matches (unchanged); `reconciled_rate_pct` includes grouped matched, grouped amount diff, and grouped timing diff outcomes.
 
-**Batch operation.** The `one_to_many` pass requires all rows for a group to be in memory simultaneously. With the `partitioned` backend, the CLI hashes the configured group key and runs the batch operation one partition at a time; otherwise it uses the whole-file in-memory batch path. `--audit` is not yet supported with grouped passes. Writers that do not support grouped events (`csv`, `table`) receive a warning on stderr; use `--format=json` or `--format=ndjson` to capture the full output including `grouped_matched`, `grouped_amount_diff`, `grouped_timing_diff`, and `ambiguous_groups`.
+**Batch operation.** The `one_to_many` pass requires all rows for a group to be in memory simultaneously. With the `partitioned` backend, the CLI hashes the configured group key and runs the batch operation one partition at a time; otherwise it uses the whole-file in-memory batch path. `--audit` is not yet supported with grouped passes. Every output format reports grouped events: `json` and `json-stream` as `grouped_matched`, `grouped_amount_diff`, `grouped_timing_diff`, and `ambiguous_groups`; `ndjson`, `csv`, and `table` as `grouped_match`, `grouped_amount_diff`, `grouped_timing_diff`, and `ambiguous_group` events. In `csv` they use the trailing group columns and in `table` one summary row each (see [Output formats](../reference/output-formats#csv)).
 
 ### `many_to_many` pass
 
@@ -320,7 +320,7 @@ passes:
 
 **Pass-order caveat.** If `reference_one_to_one` runs before `many_to_many` and the grouped rows share the same reference, the reference pass can consume individual rows as matches, amount diffs, or timing diffs before the group pass sees them. Use `many_to_many` alone for settlement groups where the reference is the group key, or use a different `group_by` key such as `name` or `group_key` when the reference pass should run first.
 
-**Performance.** The pass is linear in the number of rows for grouping and summing, but it must hold both side groups in memory. The partitioned backend performs this batch operation per partition; unpartitioned grouped pairs use the whole-file batch path. `--audit` is not yet supported with grouped passes. Writers that do not support grouped detail (`csv`, `table`) receive a warning on stderr; use `--format=json`, `--format=json-stream`, or `--format=ndjson` to capture N:M event detail.
+**Performance.** The pass is linear in the number of rows for grouping and summing, but it must hold both side groups in memory. The partitioned backend performs this batch operation per partition; unpartitioned grouped pairs use the whole-file batch path. `--audit` is not yet supported with grouped passes. Every output format reports N:M events (`many_to_many_match`, `many_to_many_amount_diff`, `many_to_many_timing_diff`); `csv` lists every left and right ID in the `left_ids` and `right_ids` columns.
 
 ### Settlement units (`group_by`)
 
@@ -399,7 +399,7 @@ pairs:
 
 Skipped and unmatched left rows, and unconsumed right rows, remain available to later passes and are reported as unmatched at the end. The summary counts `subset_sum_matched_count`, `subset_sum_ambiguous_count`, and `subset_sum_skipped_count`; matched subsets count toward `reconciled_rate_pct`.
 
-**Limits.** The partitioned backend does not run `subset_sum`; the CLI uses the memory or disk backend. `csv` and `table` output warns and omits subset events; use `json`, `json-stream`, or `ndjson`. Choosing limits: the work per left row grows with the number of subsets of up to `max_subset_size` drawn from at most `max_candidates` rows, so raise `max_subset_size` before `max_candidates`, and narrow candidates with filters and `group_by` first.
+**Limits.** The partitioned backend does not run `subset_sum`; the CLI uses the memory or disk backend. Every output format reports subset events, including `subset_sum_ambiguous` and `subset_sum_skipped`, which `--result-mode exceptions_only` keeps. Choosing limits: the work per left row grows with the number of subsets of up to `max_subset_size` drawn from at most `max_candidates` rows, so raise `max_subset_size` before `max_candidates`, and narrow candidates with filters and `group_by` first.
 
 ## Progress and heartbeat telemetry
 

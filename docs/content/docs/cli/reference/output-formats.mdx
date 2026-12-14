@@ -39,11 +39,51 @@ The published Draft 2020-12 document is available at
 
 ## `csv`
 
-Fixed-schema CSV-style output suitable for spreadsheet inspection or downstream processing.
+Fixed-schema CSV-style output suitable for spreadsheet inspection or downstream processing. One row per event, with a `type` column naming it. Existing columns keep their order and meaning; new columns are only ever appended at the end.
+
+The header, in order:
+
+| Columns | Used by |
+|---|---|
+| `type` | every row |
+| `left_id`, `left_date`, `left_amount_minor`, `left_ref`, `left_name`, `left_currency` | the left row of a pair, unmatched left, financial events, and group events with a single left row |
+| `right_id`, `right_date`, `right_amount_minor`, `right_ref`, `right_name`, `right_currency` | the right row of a one-to-one pair or unmatched right; empty for group events |
+| `diff_minor`, `days_diff` | `amount_diff`, `timing_diff`, and the grouped, many-to-many diff events |
+| `source`, `reference`, `dup_count` | `duplicate`, `skipped_row`, and `balance` events |
+| `total_left` through `reconciled_rate_pct` | `summary` |
+| `financial_field`, `financial_actual`, `financial_expected`, `financial_diff_minor`, `financial_status` | financial and settlement events |
+| `left_file`, `left_sheet`, `left_row`, `left_line`, `right_file`, `right_sheet`, `right_row`, `right_line` | source location of the row |
+| `rows_skipped`, `skipped_column`, `skipped_value`, `skipped_reason` | `skipped_row` and `summary` |
+| `balance_opening_minor` through `balance_reason` | `balance` |
+| `group_key`, `left_count`, `right_count`, `left_ids`, `right_ids`, `left_total_minor`, `right_total_minor`, `group_reason`, `alternative_count` | group events (below); empty for every other row |
+
+The nine group columns at the end were added with group support. A file with no group events is the same as before apart from these trailing empty cells, so a reader that selects columns by name is unaffected; a reader that asserts the column count or takes the last column by position must be updated.
+
+### Group events in CSV
+
+Grouped (`one_to_many`), many-to-many, and `subset_sum` events use the same `type` names as NDJSON: `grouped_match`, `grouped_amount_diff`, `grouped_timing_diff`, `ambiguous_group`, `many_to_many_match`, `many_to_many_amount_diff`, `many_to_many_timing_diff`, `subset_sum_match`, `subset_sum_ambiguous`, and `subset_sum_skipped`. Each is one row.
+
+| Column | Meaning |
+|---|---|
+| `group_key` | Value of the pass's grouping key (`reference`, `name`, `group_key`, `settlement_key`, or the date). For `ambiguous_group` it is the shared reference. Empty for `subset_sum` without `group_by`. |
+| `left_count`, `right_count` | Number of left and right rows in the group. For `subset_sum_ambiguous`, `right_count` is the number of distinct right rows across all alternatives; `subset_sum_skipped` has `0`. |
+| `left_ids`, `right_ids` | Every transaction ID in the group, joined with `;` in the order the engine reports them. For `subset_sum_ambiguous`, alternatives are separated by `\|`, so `r1;r2\|r1;r3` is two alternatives. Use the IDs to look the rows up in the JSON or NDJSON output, or in the source files. |
+| `left_total_minor`, `right_total_minor` | Sums of the left and right amounts. `right_total_minor` is empty for `subset_sum_ambiguous` (the alternatives differ). |
+| `group_reason` | The `subset_sum` reason: `multiple_subsets` (with `,alternatives_truncated` appended when more subsets exist than `max_alternatives`), `candidate_limit_exceeded`, or `timeout`. |
+| `alternative_count` | Number of alternative subsets, for `subset_sum_ambiguous` only. |
+
+The single-row columns keep their meaning. `left_*` is filled when the event has exactly one left row and is empty for `many_to_many_*` and `ambiguous_group`. `right_*` is always empty for group events, because a group has several right rows; read `right_ids` instead. `diff_minor` is `left total - right total` and `days_diff` is the largest date distance, as for one-to-one diffs. String values from your data are protected against spreadsheet formula injection like every other CSV cell.
 
 ## `table`
 
 Aligned ASCII table for interactive inspection. It buffers rows and is not intended for large outputs.
+
+A grouped, many-to-many, or `subset_sum` event is one summary row with the same event name as NDJSON. A side with several rows shows a count such as `3 rights` in its ID column and the summed amount in its amount column; the `NOTE` lists every right ID, plus the diff or reason:
+
+```text
+TYPE           LEFT_ID   LEFT_DATE   LEFT_AMT  LEFT_REF  RIGHT_ID  RIGHT_DATE  RIGHT_AMT  RIGHT_REF  NOTE
+grouped_match  ledger-1  2026-11-01  10000     INV-1     2 rights              10000                 rights=bank-1;bank-2
+```
 
 ## Audit support
 
@@ -62,7 +102,7 @@ Use `--result-mode` to control item events without changing summary totals:
 | Mode | Output |
 |---|---|
 | `all` | Every event, including clean matches. Default. |
-| `exceptions_only` | Unmatched rows, diffs, duplicates, and ambiguous groups. |
+| `exceptions_only` | Unmatched rows, diffs, duplicates, and ambiguous groups. Clean grouped, many-to-many, and `subset_sum` matches are suppressed; their diffs, `ambiguous_group`, `subset_sum_ambiguous`, and `subset_sum_skipped` events are kept, in every format including `csv` and `table`. |
 | `summary_only` | Only the final summary. |
 
 The mode can also be set as `result_mode` on a pair in `reconify.yaml`; an
