@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/reconifyhq/reconify/config"
 )
 
 // CSVInput reads records from a delimited source file with the context's
@@ -18,6 +20,10 @@ type CSVInput struct {
 	reader *csv.Reader
 	file   *os.File
 	guard  *csvGuard
+	// skipped is the number of lines above the header (parser.header_row
+	// minus one). They are discarded before the reader sees any byte, so
+	// Line adds them back.
+	skipped int
 }
 
 // OpenCSV opens a comma-separated filePath for record-by-record reading.
@@ -35,6 +41,26 @@ func OpenCSV(ctx context.Context, sourceName, filePath string) (*CSVInput, error
 // '\t', or '|'. TrimLeadingSpace defaults to true except for tab, where
 // encoding/csv would treat empty fields as leading space and drop them.
 func OpenDelimited(ctx context.Context, sourceName, filePath string, delim rune) (*CSVInput, error) {
+	return OpenDelimitedAt(ctx, sourceName, filePath, delim, 1)
+}
+
+// OpenSource opens the delimited source file the way the parser reads it:
+// with cfg's delimiter (see ResolveDelimiter) and header row.
+func OpenSource(ctx context.Context, sourceName, filePath string, cfg config.ParserCfg) (*CSVInput, error) {
+	delim, err := ResolveDelimiter(filePath, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filePath, err)
+	}
+	return OpenDelimitedAt(ctx, sourceName, filePath, delim, cfg.ResolvedHeaderRow())
+}
+
+// OpenDelimitedAt is OpenDelimited for a file whose header is on line
+// headerRow (1-based). The lines above it are discarded as raw text, before
+// encoding/csv or the limit guard sees them, so a title line with a stray
+// quote or a different number of fields cannot fail the read. A discarded
+// line longer than MaxRowBytes is still a limit breach. The first Read
+// returns the header; Line keeps reporting physical lines.
+func OpenDelimitedAt(ctx context.Context, sourceName, filePath string, delim rune, headerRow int) (*CSVInput, error) {
 	if !supportedDelimiter(delim) {
 		return nil, fmt.Errorf("unsupported delimiter %q", string(delim))
 	}
@@ -49,8 +75,17 @@ func OpenDelimited(ctx context.Context, sourceName, filePath string, delim rune)
 	trim := trimLeadingSpace(delim)
 	in := &CSVInput{file: f}
 	var src io.Reader = f
+	if headerRow > 1 {
+		br := bufio.NewReaderSize(f, 64<<10)
+		if err := skipLines(br, headerRow-1, limits, sourceName, filePath); err != nil {
+			_ = f.Close()
+			return nil, err
+		}
+		in.skipped = headerRow - 1
+		src = br
+	}
 	if limits.streaming() {
-		in.guard = &csvGuard{r: f, limits: limits, source: sourceName, file: filePath, delim: byte(delim), trim: trim} // #nosec G115 -- supportedDelimiter admits only ASCII delimiters.
+		in.guard = &csvGuard{r: src, limits: limits, source: sourceName, file: filePath, delim: byte(delim), trim: trim} // #nosec G115 -- supportedDelimiter admits only ASCII delimiters.
 		src = in.guard
 	}
 	// encoding/csv uses a *bufio.Reader of at least 4 KiB as-is, so the guard
@@ -99,7 +134,33 @@ func (in *CSVInput) Read() ([]string, error) {
 // differ from the record's position.
 func (in *CSVInput) Line() int {
 	line, _ := in.reader.FieldPos(0)
-	return line
+	return line + in.skipped
+}
+
+// skipLines discards n lines of br. A file shorter than n lines is left at
+// EOF, so the header read that follows reports it.
+func skipLines(br *bufio.Reader, n int, limits InputLimits, sourceName, filePath string) error {
+	for line := 1; line <= n; line++ {
+		var size int64
+		for {
+			chunk, err := br.ReadSlice('\n')
+			size += int64(len(chunk))
+			if limits.MaxRowBytes > 0 && size > limits.MaxRowBytes {
+				return &LimitError{Limit: LimitMaxRowBytes, Value: size, Max: limits.MaxRowBytes, Source: sourceName, File: filePath}
+			}
+			if errors.Is(err, bufio.ErrBufferFull) {
+				continue
+			}
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("read %q: %w", filePath, err)
+			}
+			break
+		}
+	}
+	return nil
 }
 
 // Close closes the underlying file.

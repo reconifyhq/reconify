@@ -29,6 +29,10 @@ type delimiterVariant struct {
 	// european renders amounts as "1 234,56" (decimal comma, space
 	// thousands) instead of "1234.56".
 	european bool
+	// preamble is written above the header of both files (title lines);
+	// headerRow is then the parser.header_row of both sources.
+	preamble  string
+	headerRow int
 }
 
 // writeDelimitedFixture renders a ledger and a bank statement whose cells
@@ -104,10 +108,10 @@ func writeDelimitedFixture(t *testing.T, v delimiterVariant) (left, right string
 	}
 	dir := t.TempDir()
 	left, right = filepath.Join(dir, "ledger"+v.ext), filepath.Join(dir, "bank"+v.ext)
-	if err := os.WriteFile(left, []byte(render(ledger, 5)), 0o600); err != nil {
+	if err := os.WriteFile(left, []byte(v.preamble+render(ledger, 5)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(right, []byte(render(bank, 0)), 0o600); err != nil {
+	if err := os.WriteFile(right, []byte(v.preamble+render(bank, 0)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return left, right
@@ -117,6 +121,7 @@ func delimiterParserCfgs(v delimiterVariant) (left, right config.ParserCfg) {
 	right = config.ParserCfg{
 		Type: "auto", Delimiter: v.cfgDelimiter, DateCol: "date", DateLayout: "2006-01-02",
 		AmountCol: "amount", Multiplier: 100, RefCol: "reference", NameCol: "name",
+		HeaderRow: v.headerRow,
 		// Streaming paths do not keep Raw on right-side rows; staged raw cells
 		// are checked by TestPartitionStagingPreservesDelimitedCells.
 		SkipRaw: true,
@@ -146,6 +151,11 @@ func TestPartitionedSpillDelimiterParity(t *testing.T) {
 		{name: "tab_tsv_by_extension", ext: ".tsv", delim: '\t'},
 		{name: "tab_txt_explicit", ext: ".txt", delim: '\t', cfgDelimiter: "\t"},
 		{name: "pipe_txt_detected", ext: ".txt", delim: '|', european: true},
+		// Title lines above the header, one with a stray quote that
+		// encoding/csv would reject: staging must skip them as text and
+		// restore physical rows, as the in-memory parser does.
+		{name: "semicolon_title_block", ext: ".csv", delim: ';', cfgDelimiter: ";", european: true,
+			preamble: "ACME SARL - Relevé de compte\nCompte;\"FR76 \"1234\n\n", headerRow: 4},
 	}
 	referencePair := config.Pair{Left: "ledger", Right: "bank", DateWindow: "0d"}
 	groupedPair := config.Pair{Left: "ledger", Right: "bank", DateWindow: "0d", Passes: []config.PassConfig{
@@ -173,6 +183,9 @@ func TestPartitionedSpillDelimiterParity(t *testing.T) {
 			left, right := parse("ledger", leftPath, leftCfg), parse("bank", rightPath, rightCfg)
 			if len(left) != 51 || len(right) != 45 {
 				t.Fatalf("parsed %d ledger and %d bank rows, want 51 and 45", len(left), len(right))
+			}
+			if want := max(v.headerRow, 1) + 1; right[0].Location.Row != want || right[0].ID != "bank-1" {
+				t.Fatalf("first bank row = %s at row %d, want bank-1 at physical row %d", right[0].ID, right[0].Location.Row, want)
 			}
 
 			for _, pair := range []struct {
@@ -265,6 +278,8 @@ func TestPartitionStagingPreservesDelimitedCells(t *testing.T) {
 	for _, v := range []delimiterVariant{
 		{name: "semicolon", ext: ".csv", delim: ';', cfgDelimiter: ";", european: true},
 		{name: "tab", ext: ".tsv", delim: '\t', cfgDelimiter: "\t", european: true},
+		{name: "semicolon_title_block", ext: ".csv", delim: ';', cfgDelimiter: ";", european: true,
+			preamble: "Relevé\n\"unbalanced\n\n", headerRow: 4},
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			path, _ := writeDelimitedFixture(t, v)

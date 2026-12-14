@@ -93,6 +93,7 @@ func (s *rowSkips) handle(err error, sheet string) error {
 // files, and are reported against their original row numbers.
 type RecordValidator struct {
 	headers    []string
+	headerRow  int
 	normalizer *rowNormalizer
 	skips      *rowSkips
 	balance    *balanceTally
@@ -113,6 +114,7 @@ func NewRecordValidator(ctx context.Context, sourceName, filePath string, cfg co
 	normalizer.locationFile = LocationFile(ctx, filePath)
 	return &RecordValidator{
 		headers:    headers,
+		headerRow:  cfg.ResolvedHeaderRow(),
 		normalizer: normalizer,
 		skips:      newRowSkips(cfg, normalizer.locationFile),
 		balance:    newBalanceTally(cfg),
@@ -127,7 +129,7 @@ func (v *RecordValidator) Keep(record []string, dataRow int) (bool, error) {
 	if v == nil {
 		return true, nil
 	}
-	tx, err := v.normalizer.fromRecord(v.headers, record, dataRow, dataRow+1)
+	tx, err := v.normalizer.fromRecord(v.headers, record, dataRow, dataRow+v.headerRow)
 	if err != nil {
 		if err := v.skips.handle(err, ""); err != nil {
 			return false, err

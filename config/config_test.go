@@ -413,6 +413,44 @@ func TestConfigValidate_Delimiter(t *testing.T) {
 	}
 }
 
+func TestConfigValidate_HeaderRow(t *testing.T) {
+	cases := []struct {
+		typ, file string
+		headerRow int
+		wantErr   bool
+	}{
+		{"csv", "bank.csv", 0, false},
+		{"csv", "bank.csv", 1, false},
+		{"csv", "bank.csv", 4, false},
+		{"xlsx", "book.xlsx", MaxHeaderRow, false},
+		{"auto", "book.xlsx", 3, false},
+		{"csv", "bank.csv", -1, true},
+		{"csv", "bank.csv", MaxHeaderRow + 1, true},
+		{"json", "rows.json", 2, true},
+		{"auto", "statement.ofx", 2, true},
+	}
+	for _, tc := range cases {
+		cfg := baseValidConfig()
+		left := cfg.Sources["left"]
+		left.FilePattern = tc.file
+		left.Parser.Type = tc.typ
+		left.Parser.HeaderRow = tc.headerRow
+		cfg.Sources["left"] = left
+		var headerErrs []error
+		for _, err := range cfg.Validate() {
+			if strings.Contains(err.Error(), "sources.left.parser.header_row") {
+				headerErrs = append(headerErrs, err)
+			}
+		}
+		if got := len(headerErrs) > 0; got != tc.wantErr {
+			t.Fatalf("type %s file %s header_row %d: header_row errors %v, want error %v", tc.typ, tc.file, tc.headerRow, headerErrs, tc.wantErr)
+		}
+	}
+	if (ParserCfg{}).ResolvedHeaderRow() != 1 || (ParserCfg{HeaderRow: 4}).ResolvedHeaderRow() != 4 {
+		t.Fatal("ResolvedHeaderRow must default to 1")
+	}
+}
+
 func TestParserDelimiter_YAMLRoundTrip(t *testing.T) {
 	raw := "type: csv\ndelimiter: ;\n"
 	for value, want := range map[string]rune{

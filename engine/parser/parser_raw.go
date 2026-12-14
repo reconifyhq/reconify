@@ -47,11 +47,7 @@ func RawRowsEach(
 }
 
 func rawCSVRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg, limit int, fn func(row map[string]string, rowNum int) error) ([]string, bool, error) {
-	delim, err := ResolveDelimiter(filePath, cfg)
-	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", filePath, err)
-	}
-	in, err := OpenDelimited(ctx, "", filePath, delim)
+	in, err := OpenSource(ctx, "", filePath, cfg)
 	if err != nil {
 		return nil, false, err
 	}
@@ -80,7 +76,7 @@ func rawCSVRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg, 
 			if IsLimitError(err) {
 				return headers, false, err
 			}
-			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
+			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+1+cfg.ResolvedHeaderRow(), err)
 		}
 		rowNum++
 		if limit > 0 && rowNum > limit {
@@ -240,7 +236,7 @@ func rawXLSXRowsEach(ctx context.Context, filePath string, cfg config.ParserCfg,
 		}
 		record, err := rows.Columns()
 		if err != nil {
-			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+2, err)
+			return headers, false, fmt.Errorf("%s: row %d: %w", filePath, rowNum+1+cfg.ResolvedHeaderRow(), err)
 		}
 		rowNum++
 		if err := checkXLSXRow(limits, "", filePath, int64(rowNum), record); err != nil {

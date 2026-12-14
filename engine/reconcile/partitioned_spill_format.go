@@ -42,6 +42,9 @@ func newSpillReader(r io.Reader) *csv.Reader {
 func spillParserCfg(cfg config.ParserCfg) config.ParserCfg {
 	cfg.Type = "csv"
 	cfg.Delimiter = string(spillDelimiter)
+	// Staging drops the rows above parser.header_row: every spill file starts
+	// with the header. The sidecars restore the physical rows.
+	cfg.HeaderRow = 0
 	// Staging already dropped rows that fail to parse (see
 	// parser.NewRecordValidator). A spill re-parse must never skip one: the
 	// row sidecars are positional, so a skipped row would shift every later
