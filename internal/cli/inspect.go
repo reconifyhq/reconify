@@ -36,7 +36,7 @@ when it is not row 1. Use --header-row to set it.
 
 For an xlsx/xlsm workbook "sheets" lists every sheet with its size, header
 row, and layout ("table" for transactions, "report" for a P&L or trial
-balance). When --sheet is not given and
+balance; read those with "reconify cells"). When --sheet is not given and
 the first sheet has no date and amount columns, a sheet_without_transactions
 warning names the sheets that look like transaction tables.
 

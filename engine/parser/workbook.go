@@ -225,3 +225,10 @@ func quoteAll(values []string) []string {
 	}
 	return out
 }
+
+// CheckSheetRow applies the row-count, column, and cell limits on ctx to the
+// 1-based physical row of a worksheet read without a header (every row
+// counts toward max_rows).
+func CheckSheetRow(ctx context.Context, filePath string, row int, record []string) error {
+	return checkXLSXRow(LimitsFromContext(ctx), "", filePath, int64(row), record)
+}
