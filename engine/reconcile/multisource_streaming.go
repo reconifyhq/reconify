@@ -36,8 +36,9 @@ type CounterpartStream struct {
 // replayed against each subsequent counterpart's index in turn, with no second
 // read of the left file.
 //
-// name_mode=tokens is not supported here yet — token-mode buffering across
-// multiple counterpart passes is unimplemented; pass NameMode="none" or "".
+// Name-token matching is not supported here: both name_mode=tokens and an
+// explicit name_tokens_one_to_one pass are rejected with an error (never
+// skipped silently); see rejectMultiSourceNameTokens.
 //
 // Single-counterpart callers should use ReconcileStreaming directly — it is
 // unchanged and remains the documented large-file path. This function is for
@@ -102,8 +103,8 @@ func reconcileStreamingMultiSource(
 	if err := validateCounterpartStreams(counterparts); err != nil {
 		return err
 	}
-	if pair.NameMode == "tokens" {
-		return fmt.Errorf("name_mode=tokens is not yet supported for multi-source (rights) reconciliation")
+	if err := rejectMultiSourceNameTokens(pair); err != nil {
+		return err
 	}
 	if containsPass(pair.Passes, config.PassTypeOneToMany) || containsPass(pair.Passes, config.PassTypeManyToMany) {
 		return fmt.Errorf("grouped passes are not supported in the streaming " +
@@ -541,4 +542,19 @@ func runStreamingPass(
 	}
 
 	return leftover, summary, leftDups, nil
+}
+
+// rejectMultiSourceNameTokens is the shared engine guard for every
+// multi-source (rights) entrypoint. Name-token matching, whether requested via
+// legacy name_mode=tokens or an explicit name_tokens_one_to_one pass, is not
+// supported across ordered counterpart passes; failing loudly prevents the
+// pass from being skipped without notice.
+func rejectMultiSourceNameTokens(pair config.Pair) error {
+	if pair.NameMode == "tokens" {
+		return fmt.Errorf("name_mode=tokens is not supported for multi-source (rights) reconciliation")
+	}
+	if containsPass(pair.Passes, config.PassTypeNameTokensOneToOne) {
+		return fmt.Errorf("%s pass is not supported for multi-source (rights) reconciliation", config.PassTypeNameTokensOneToOne)
+	}
+	return nil
 }

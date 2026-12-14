@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/reconifyhq/reconify/config"
@@ -391,5 +392,68 @@ func TestReconcileStreamingMultiSource_RejectsTokenMode(t *testing.T) {
 	err := ReconcileStreamingMultiSource(context.Background(), "p", "left", "left.csv", config.CSVParserCfg{}, cp, config.Pair{NameMode: "tokens"}, w, 0)
 	if err == nil {
 		t.Fatal("expected an error for name_mode=tokens in multi-source streaming")
+	}
+}
+
+// multiSourceTokenPairs are the two ways to request name-token matching; both
+// must be rejected by every multi-source entrypoint rather than skipped.
+func multiSourceTokenPairs() map[string]config.Pair {
+	return map[string]config.Pair{
+		"legacy name_mode": {NameMode: "tokens"},
+		"explicit pass": {Passes: []config.PassConfig{
+			{Type: config.PassTypeReferenceOneToOne},
+			{Type: config.PassTypeNameTokensOneToOne},
+		}},
+	}
+}
+
+func TestReconcileMultiSource_RejectsNameTokens(t *testing.T) {
+	counterparts := []CounterpartInput{
+		{SourceName: "a", Transactions: []Transaction{makeTx("a1", 100, "REF-1")}},
+		{SourceName: "b"},
+	}
+	for name, pair := range multiSourceTokenPairs() {
+		t.Run(name, func(t *testing.T) {
+			left := []Transaction{makeTx("l1", 100, "REF-1")}
+			if _, err := ReconcileMultiSource("p", "left", left, counterparts, pair); err == nil {
+				t.Fatal("ReconcileMultiSource: expected name-token rejection")
+			}
+			if _, err := ReconcileMultiSourceWithTelemetry("p", "left", left, counterparts, pair, TelemetryOptions{}); err == nil {
+				t.Fatal("ReconcileMultiSourceWithTelemetry: expected name-token rejection")
+			}
+		})
+	}
+}
+
+func TestReconcileStreamingMultiSource_RejectsExplicitNameTokensPass(t *testing.T) {
+	for name, pair := range multiSourceTokenPairs() {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			w := output.NewJSONWriter(&out)
+			cp := []CounterpartStream{{SourceName: "a", RightPath: "a.csv", Index: NewMemoryIndex()}}
+			err := ReconcileStreamingMultiSource(context.Background(), "p", "left", "left.csv", config.CSVParserCfg{}, cp, pair, w, 0)
+			if err == nil || !strings.Contains(err.Error(), "multi-source (rights)") {
+				t.Fatalf("expected multi-source name-token rejection, got %v", err)
+			}
+		})
+	}
+}
+
+func TestReconcilePartitionedMultiSource_RejectsNameTokens(t *testing.T) {
+	for name, pair := range multiSourceTokenPairs() {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			left := filepath.Join(dir, "left.csv")
+			writePartitionedMultiCSV(t, left, "l1,2026-01-01,100,REF-1\n")
+			inputs := []PartitionedCounterpartInput{{SourceName: "a", RightPath: left, ParserCfg: partitionedMultiCSVConfig()}}
+			w, err := NewResultWriter("ndjson", &bytes.Buffer{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = ReconcilePartitionedMultiSourceWithOptions(context.Background(), "p", "left", left, partitionedMultiCSVConfig(), inputs, pair, w, PartitionedOptions{Partitions: 2, SpillDir: filepath.Join(dir, "spill")})
+			if err == nil || !strings.Contains(err.Error(), "multi-source (rights)") {
+				t.Fatalf("expected multi-source name-token rejection, got %v", err)
+			}
+		})
 	}
 }

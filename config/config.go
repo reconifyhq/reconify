@@ -986,6 +986,20 @@ func validatePair(name string, pair Pair, sources map[string]Source) []error {
 			name, pair.ResultMode))
 	}
 
+	// Name-token matching buffers unmatched rows across passes, which the
+	// ordered multi-counterpart (rights) pipeline does not support. Reject both
+	// the legacy name_mode and the explicit pass rather than skipping silently.
+	if len(pair.Counterparts()) > 1 {
+		if pair.NameMode == "tokens" {
+			errs = append(errs, fmt.Errorf("pairs.%s: name_mode=tokens is not supported with rights (multi-counterpart) pairs — use a single right source or remove name_mode", name))
+		}
+		for i, pass := range pair.Passes {
+			if pass.Type == PassTypeNameTokensOneToOne {
+				errs = append(errs, fmt.Errorf("pairs.%s.passes[%d]: %s pass is not supported with rights (multi-counterpart) pairs — use a single right source or remove the pass", name, i, PassTypeNameTokensOneToOne))
+			}
+		}
+	}
+
 	// Validate passes when explicitly set.
 	if pair.Passes != nil {
 		if len(pair.Passes) == 0 {

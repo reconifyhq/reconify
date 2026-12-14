@@ -206,7 +206,7 @@ Caveats:
 - `right` and `rights` are mutually exclusive.
 - `--audit` is not yet supported for multi-counterpart runs. `--progress` and
   `--progress-out` emit lifecycle telemetry for each counterpart pass.
-- `name_mode: tokens` is not yet supported in streaming multi-counterpart mode. CLI reconciliation uses the streaming path for multi-counterpart pairs, so omit `name_mode: tokens` for `rights` pairs in CLI runs.
+- Name-token matching is not supported with `rights` pairs of more than one counterpart. Both the legacy `name_mode: tokens` and an explicit `name_tokens_one_to_one` pass are rejected by config validation (`reconify config validate` and `reconcile` exit `2`) with an error such as `pairs.<name>.passes[<i>]: name_tokens_one_to_one pass is not supported with rights (multi-counterpart) pairs`. They are never skipped silently. Use a single `right` for name-token matching.
 
 ### `one_to_many` pass (installment payments)
 
@@ -270,12 +270,12 @@ Passes run in configured order. Each pass only sees rows that were not matched b
 | Pass type | Description |
 |---|---|
 | `reference_one_to_one` | Matches one left row to one right row by reference. This is the default first tier. |
-| `name_tokens_one_to_one` | Matches unmatched rows by Jaccard token similarity on the name field. Equivalent to `name_mode: tokens` in the legacy model. |
+| `name_tokens_one_to_one` | Matches unmatched rows by Jaccard token similarity on the name field. Equivalent to `name_mode: tokens` in the legacy model. Not supported on pairs with more than one `rights` counterpart (rejected by validation). |
 | `one_to_many` | Matches one left row against N right rows sharing the same grouping key by summing their amounts. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "one_to_many pass" above. |
 | `many_to_many` | Matches M left rows against N right rows sharing the same grouping key by summing both sides. Accepts an optional `group_by` field (`reference` \| `name` \| `group_key` \| `settlement_key` \| `date`; defaults to `reference`). See "many_to_many pass" above. |
 | `subset_sum` | Matches one left row against a bounded subset of right rows whose amounts sum within tolerance. Optional `group_by` scopes candidates to one settlement unit. See "subset_sum pass" above. |
 
-**`passes` vs `rights`**: `rights` selects which counterpart *sources* to reconcile against in order. `passes` defines the matching *strategy* used within each counterpart. They are orthogonal — you can combine them.
+**`passes` vs `rights`**: `rights` selects which counterpart *sources* to reconcile against in order. `passes` defines the matching *strategy* used within each counterpart. They are orthogonal — you can combine them, except that `name_tokens_one_to_one` is rejected when `rights` lists more than one source.
 
 With `rights: [stripe, paypal]`, `many_to_many` runs against `stripe` first, carries only unmatched left rows forward, then runs against `paypal`. It does not match one group across multiple right sources at once.
 

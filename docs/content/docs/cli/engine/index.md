@@ -197,7 +197,8 @@ pairs:
 
 Engine entry points mirror the single-counterpart ones:
 - `ReconcileMultiSource` (non-streaming) is the `rights` equivalent of `Reconcile`.
-- `ReconcileStreamingMultiSource` (streaming) is the `rights` equivalent of `ReconcileStreaming`. Its first pass streams the left file from disk exactly like `ReconcileStreaming` does; unmatched-left rows are buffered in memory and replayed against each subsequent counterpart's freshly built index. It currently does not support `name_mode: tokens`.
+- `ReconcileStreamingMultiSource` (streaming) is the `rights` equivalent of `ReconcileStreaming`. Its first pass streams the left file from disk exactly like `ReconcileStreaming` does; unmatched-left rows are buffered in memory and replayed against each subsequent counterpart's freshly built index. It does not support name-token matching: both `name_mode: tokens` and an explicit `name_tokens_one_to_one` pass return an error.
+- Every multi-source entry point (`ReconcileMultiSource`, `ReconcileStreamingMultiSource`, and the partitioned variants, including their telemetry wrappers) rejects name-token matching, whether requested via `name_mode: tokens` or a `name_tokens_one_to_one` pass, so a pass is never skipped silently. Config validation rejects the same combination for pairs with more than one `rights` counterpart, so `reconify validate` catches it before a run.
 - `ReconcilePartitionedMultiSourceWithOptions` (bounded-memory) stages the left CSV once, partitions each counterpart with the same resolved selector, and carries unmatched left rows through on-disk manifests between ordered passes. `ReconcilePartitionedMultiSourceWithOptionsAndTelemetry` adds the same telemetry options as the single-counterpart partitioned API.
 
 The CLI (`internal/cli/reconcile.go`) calls the existing single-counterpart path unchanged when `len(pair.Counterparts()) == 1`, and switches to the multi-source path for `rights` pairs with more than one counterpart. Explicit `backend: partitioned` uses the disk-backed coordinator; resource-budgeted `auto` can select it when every counterpart is eligible, while no-budget `auto` retains its existing memory/disk behavior. `--audit` is not yet supported in the multi-source path, but `--progress` and `--progress-out` cover every counterpart pass. `--right-file` does not apply because each counterpart resolves its file via its source's `file_pattern`.
@@ -223,7 +224,7 @@ pairs:
 
 Valid pass types:
 - `reference_one_to_one` — best-candidate reference matching (same as Tier 1 above).
-- `name_tokens_one_to_one` — Jaccard name-token matching (same as Tier 2 above). Cannot be combined with `name_mode: tokens`.
+- `name_tokens_one_to_one` — Jaccard name-token matching (same as Tier 2 above). Cannot be combined with `name_mode: tokens`, and is not supported on pairs with more than one `rights` counterpart (rejected by config validation and by every multi-source engine entry point).
 - `one_to_many` — one left transaction settled by N right transactions sharing the same reference (installment payments). See below.
 - `many_to_many` — M left transactions reconciled against N right transactions sharing the same grouping key (settlement or payout groups). See below.
 - `subset_sum` — one left transaction matched to a bounded subset of right transactions whose amounts sum to it, for settlements with no reliable shared key. Opt-in and bounded. See below.
