@@ -379,7 +379,9 @@ func readOFX(_ context.Context, in *statementInput, r io.Reader, emit func(state
 			}
 		case txn != nil && parent == "PAYEE" && name == "NAME":
 			txn.payeeName = value
-		case txn != nil && (parent == "CURRENCY" || parent == "ORIGCURRENCY") && name == "CURSYM":
+		// Only <CURRENCY> says what TRNAMT is in. <ORIGCURRENCY> names what an
+		// amount, already converted to CURDEF, was first in.
+		case txn != nil && parent == "CURRENCY" && name == "CURSYM":
 			txn.currency = value
 		case txn != nil && (parent == "BANKACCTTO" || parent == "CCACCTTO") && name == "ACCTID":
 			txn.fields[config.StatementFieldCounterpartyAccount] = value
