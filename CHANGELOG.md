@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-26
+
+### Fixed
+
+- **OFX amounts in another original currency** — a transaction with `ORIGCURRENCY` is now labelled with the statement currency (`CURDEF`), which its amount is already converted to, instead of the currency it was converted from. `CURRENCY`, which marks an amount that was not converted, still sets the transaction's currency. Results for files without `ORIGCURRENCY` are unchanged.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

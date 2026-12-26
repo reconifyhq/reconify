@@ -3,6 +3,12 @@ title: Changelog
 description: Current notable Reconify changes, separated from planned upcoming behavior.
 ---
 
+## 0.10.1 - 2026-12-26
+
+The 0.10.1 release fixes one OFX currency label. A transaction that carries `ORIGCURRENCY` was
+labelled with the currency it was converted from; its amount is already in the statement currency,
+and is now labelled so. Run again any comparison of an OFX or QFX file with such transactions.
+
 ## 0.9.0 - 2026-12-13
 
 The 0.9.0 release adds `reconify three-way`, which matches purchase order, goods receipt, and invoice

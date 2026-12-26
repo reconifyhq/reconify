@@ -302,7 +302,7 @@ sources:
 | `date` | `DTPOSTED` | `BookgDt` (else `ValDt`) | `:61:` entry date (else value date) |
 | `value_date` | `DTUSER` | `ValDt` | `:61:` value date |
 | `amount` | `TRNAMT`, signed | `Amt`, negative when `CdtDbtInd` is `DBIT` | `:61:` amount, negative for `D` and `RC` |
-| `currency` | `CURRENCY/CURSYM`, else `CURDEF` | `Amt@Ccy` | `:60F:` currency |
+| `currency` | `CURRENCY/CURSYM`, else `CURDEF` (`ORIGCURRENCY` is ignored: its amount is already in `CURDEF`) | `Amt@Ccy` | `:60F:` currency |
 | `reference` | `FITID` | `EndToEndId` (unless `NOTPROVIDED`), else `AcctSvcrRef`, else `NtryRef` | customer reference (unless `NONREF`), else bank reference |
 | `counterparty` | `NAME`, else `PAYEE/NAME` | `Cdtr` of a debit, `Dbtr` of a credit | `:86:` `?32`+`?33` or `/NAME/` |
 | `counterparty_account` | `BANKACCTTO/ACCTID` | `CdtrAcct`/`DbtrAcct` IBAN or other ID | `:86:` `?31` or `/IBAN/` |
