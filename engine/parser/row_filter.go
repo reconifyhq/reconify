@@ -151,6 +151,20 @@ type InputCount struct {
 	// Balance is the statement balance tallied over the kept rows; nil
 	// unless the source configures parser.balance.
 	Balance *BalanceCount
+	// DataQuality counts kept rows a reader should know about.
+	DataQuality
+}
+
+// DataQuality counts rows that entered matching with a value the input does
+// not state exactly.
+type DataQuality struct {
+	// RowsRounded counts rows with an amount that had more decimals than the
+	// multiplier can hold; Rounded lists the first
+	// domain.MaxRoundedRowsListed of their rounded cells.
+	RowsRounded int
+	Rounded     []domain.RoundedRow
+	// RowsWithoutCurrency counts rows whose Transaction.Currency is blank.
+	RowsWithoutCurrency int
 }
 
 type inputStatsKey struct{}
@@ -184,8 +198,9 @@ func RecordInputStats(ctx context.Context, source, path string, count InputCount
 }
 
 // recordRead stores the counts of one parse loop: read data rows, rows the
-// filter kept, the rows skips left out, and the balance tallied.
-func recordRead(ctx context.Context, source, path string, read, passed int, skips *rowSkips, balance *balanceTally) {
+// filter kept, the rows skips left out, the balance tallied, and what the
+// normalizer noticed about the kept rows.
+func recordRead(ctx context.Context, source, path string, read, passed int, skips *rowSkips, balance *balanceTally, n *rowNormalizer) {
 	RecordInputStats(ctx, source, path, InputCount{
 		RowsRead:     read,
 		RowsKept:     passed - skips.count,
@@ -193,6 +208,7 @@ func recordRead(ctx context.Context, source, path string, read, passed int, skip
 		RowsSkipped:  skips.count,
 		Skipped:      skips.rows,
 		Balance:      balance.result(),
+		DataQuality:  n.quality,
 	})
 }
 

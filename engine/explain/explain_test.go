@@ -121,3 +121,40 @@ func TestExplainOmitsPassesForResultsWithoutMatchDetails(t *testing.T) {
 		t.Fatalf("passes = %+v, want omitted for pre-0.9 results", got.Passes)
 	}
 }
+
+// TestExplainReportsRoundedAndCurrencylessRows checks that a result where
+// everything matched still says its inputs need a look, from either format.
+func TestExplainReportsRoundedAndCurrencylessRows(t *testing.T) {
+	result := domain.Result{
+		Schema: schemas.ResultSchemaV1,
+		Summary: domain.Summary{MatchedCount: 3, Inputs: []domain.InputSummary{
+			{Source: "bank", RowsRead: 3, RowsKept: 3, RowsRounded: 2},
+			{Source: "books", RowsRead: 3, RowsKept: 3, RowsRounded: 1, RowsWithoutCurrency: 3},
+		}},
+	}
+	document, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := json.Marshal(result.Summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := `{"type":"warning","data":{"code":"empty_currency","message":"m"}}` + "\n" + `{"type":"summary","data":` + string(summary) + "}\n"
+	for name, input := range map[string]string{"json": string(document), "ndjson": events} {
+		got, err := Explain(strings.NewReader(input), Options{TopN: 5})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		counts := map[string]int{}
+		for _, finding := range got.Findings {
+			counts[finding.Category] = finding.Count
+		}
+		if counts["rounded_rows"] != 3 || counts["empty_currency"] != 3 {
+			t.Errorf("%s: findings = %+v", name, got.Findings)
+		}
+		if _, present := counts["skipped_rows"]; present {
+			t.Errorf("%s: reports skipped rows when none were: %+v", name, got.Findings)
+		}
+	}
+}

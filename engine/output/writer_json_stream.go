@@ -34,6 +34,7 @@ type jsonStreamWriter struct {
 	byKey          map[string]*jsonStreamSection
 	summary        *Summary
 	bySource       map[string]Summary
+	warnings       []string
 	// grouped/ambiguous events from one_to_many pass — only emitted when non-empty
 	groupedMatched       []json.RawMessage
 	groupedAmountDiff    []json.RawMessage
@@ -100,6 +101,14 @@ func (j *jsonStreamWriter) WriteDuplicate(group DuplicateGroup) error {
 func (j *jsonStreamWriter) WriteSummary(s Summary) error {
 	j.summary = &s
 	return nil
+}
+
+// ObserveWarning adds a warning about the input data to the warnings section.
+// Implements WarningObserver.
+func (j *jsonStreamWriter) ObserveWarning(warning Warning) {
+	if warning.DescribesInput() {
+		j.warnings = append(j.warnings, warning.Message)
+	}
 }
 
 // WriteSourceSummary records a per-counterpart breakdown for 1-N source runs.
@@ -233,6 +242,9 @@ func (j *jsonStreamWriter) Flush() error {
 	}
 	if len(j.bySource) > 0 {
 		result["by_source"] = j.bySource
+	}
+	if len(j.warnings) > 0 {
+		result["warnings"] = j.warnings
 	}
 	for _, sec := range j.sections {
 		if len(sec.events) == 0 {

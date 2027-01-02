@@ -2,7 +2,7 @@ module github.com/reconifyhq/reconify
 
 go 1.26.0
 
-toolchain go1.26.12
+toolchain go1.27.5
 
 require (
 	charm.land/huh/v2 v2.0.0

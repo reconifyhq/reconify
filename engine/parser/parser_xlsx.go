@@ -35,6 +35,7 @@ func parseXLSXEach(
 		return err
 	}
 	normalizer.locationFile = LocationFile(ctx, filePath)
+	normalizer.sheet = sheet
 	filter, err := NewRowFilter(cfg.Filter).BindHeaders(headers)
 	if err != nil {
 		return fmt.Errorf("%s: sheet %q: source %q: %w", filePath, sheet, sourceName, err)
@@ -79,7 +80,7 @@ func parseXLSXEach(
 	if err := rows.Error(); err != nil {
 		return fmt.Errorf("%s: sheet %q: %w", filePath, sheet, err)
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance, normalizer)
 
 	return nil
 }

@@ -154,9 +154,12 @@ func drainResultToWriter(w engine.ResultWriter, res *engine.Result) error {
 			}
 		}
 	}
-	// Emit warnings to stderr — mirrors what the streaming path does via cc.Warnings().
-	for _, warning := range res.Warnings {
-		fmt.Fprintln(os.Stderr, "warning:", warning)
+	// A batch result only warns about rows without a currency. The observer
+	// puts that on stderr and in the output, as the streaming path does.
+	if observer, ok := w.(engine.WarningObserver); ok {
+		for _, warning := range res.Warnings {
+			observer.ObserveWarning(engine.Warning{Code: engine.WarningEmptyCurrency, Message: warning})
+		}
 	}
 	if sbw, ok := w.(engine.SourceBreakdownWriter); ok {
 		for name, summary := range res.BySource {

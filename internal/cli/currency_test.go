@@ -65,7 +65,7 @@ func TestReconcileRejectsMixedCurrencyWithRowDiagnostic(t *testing.T) {
 		t.Fatalf("exit code = %d, want %d (exit codes are frozen)", ExitCode(err), ErrCodeConfig)
 	}
 	if details.Source != "left" || details.Column != "amount" || details.Row != 4 || details.FirstRow != 2 ||
-		details.First != "USD" || details.Found != "EUR" || !strings.HasSuffix(details.File, "left.csv") {
+		details.First != "$" || details.Found != "EUR" || !strings.HasSuffix(details.File, "left.csv") {
 		t.Fatalf("details = %+v", details)
 	}
 	if !strings.Contains(diagnostic.Message, "row 4") {
@@ -74,7 +74,7 @@ func TestReconcileRejectsMixedCurrencyWithRowDiagnostic(t *testing.T) {
 }
 
 func TestReconcileAcceptsConsistentCurrencySymbols(t *testing.T) {
-	dir, configPath := writeCurrencyWorkspace(t, "", "$1.00", "-$1,000.00", "USD 2.00")
+	dir, configPath := writeCurrencyWorkspace(t, ", currency: USD", "$1.00", "-$1,000.00", "USD 2.00")
 	if _, _, err := runCLI(t, "--config", configPath, "reconcile", "--out", filepath.Join(dir, "result.json")); err != nil {
 		t.Fatalf("reconcile with one consistent currency: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestConfigInferReportsSourceCurrency(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &proposal); err != nil {
 		t.Fatalf("decode proposal: %v\n%s", err, stdout)
 	}
-	if len(proposal.Sources) != 2 || proposal.Sources[0].Currency != "USD" || proposal.Sources[1].Currency != "" {
-		t.Fatalf("currencies = %+v, want left USD and right unset", proposal.Sources)
+	if len(proposal.Sources) != 2 || proposal.Sources[0].Currency != "$" || proposal.Sources[1].Currency != "" {
+		t.Fatalf("currencies = %+v, want left $ as written and right unset", proposal.Sources)
 	}
 }

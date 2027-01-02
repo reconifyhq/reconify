@@ -140,12 +140,9 @@ Formats:
 				pairName = "left_to_right"
 			} else {
 				cfgPath := getConfigPath()
-				cfg, err = config.Load(cfgPath)
+				cfg, err = loadConfig(cmd, cfgPath)
 				if err != nil {
-					return configErrf("failed to load config: %v", err)
-				}
-				if errs := cfg.Validate(); len(errs) > 0 {
-					return validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
+					return err
 				}
 				pairName, err = resolvePairName(cfg, pairName)
 				if err != nil {
@@ -284,26 +281,20 @@ Formats:
 			// Always wrap: adds ResultMode/RunID to Summary and filters events by mode.
 			w = engine.WrapWithResultModeAndWarnings(w, effectiveMode, telemetry.RunID, stderrWarningObserver{})
 
-			// When a source filters rows or skips rows that fail to parse,
-			// collect per-source row counts (read, filtered, skipped, kept)
-			// while inputs are parsed; the summary reports them as inputs.
-			// Runs without either keep their output unchanged.
-			if runCountsInputs(cfg, pair.Left, counterparts) {
-				inputStats := parser.NewInputStats()
-				ctx = parser.WithInputStats(ctx, inputStats)
-				if setter, ok := w.(engine.InputSummarySetter); ok {
-					setter.SetInputSummaries(inputSummaryProvider(inputStats, pair.Left, leftPath, counterparts, rightPaths))
-				}
+			// Collect per-source row counts while inputs are parsed. The
+			// summary reports them as inputs when a source leaves rows out,
+			// rounds an amount, or has rows without the run's currency. Other
+			// runs keep their output unchanged.
+			inputStats := parser.NewInputStats()
+			ctx = parser.WithInputStats(ctx, inputStats)
+			if setter, ok := w.(engine.InputSummarySetter); ok {
+				setter.SetInputSummaries(inputSummaryProvider(inputStats, pair.Left, leftPath, counterparts, rightPaths,
+					runCountsInputs(cfg, pair.Left, counterparts)))
 			}
 			// When a source declares parser.balance or is a bank statement,
 			// its movement is tallied while it is parsed and the summary
 			// reports its balances.
 			if runReportsBalances(cfg, pair.Left, leftPath, counterparts, rightPaths) {
-				inputStats, _ := parser.InputStatsFrom(ctx)
-				if inputStats == nil {
-					inputStats = parser.NewInputStats()
-					ctx = parser.WithInputStats(ctx, inputStats)
-				}
 				if setter, ok := w.(engine.BalanceSummarySetter); ok {
 					setter.SetBalanceSummaries(pair.Left, balanceSummaryProvider(cfg, inputStats, pair.Left, leftPath, counterparts, rightPaths))
 				}
@@ -750,11 +741,13 @@ func runCountsInputs(cfg *config.Config, left string, counterparts []string) boo
 
 // inputSummaryProvider reports the recorded row counts for the left source
 // and each counterpart, in pair order. Sources whose input was not read to
-// the end are omitted.
-func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, counterparts []string, rightPaths map[string]string) func() []engine.InputSummary {
+// the end are omitted. Unless always is set, it reports nothing when no row
+// was rounded and none lacks a currency that other rows name.
+func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, counterparts []string, rightPaths map[string]string, always bool) func() []engine.InputSummary {
 	return func() []engine.InputSummary {
 		sources := append([]string{left}, counterparts...)
 		out := make([]engine.InputSummary, 0, len(sources))
+		report, rounded, currencyNamed := always, false, false
 		for i, source := range sources {
 			count, ok := stats.Lookup(source, inputPath(i, leftPath, source, rightPaths))
 			if !ok {
@@ -767,7 +760,24 @@ func inputSummaryProvider(stats *parser.InputStats, left, leftPath string, count
 				RowsFiltered: count.RowsFiltered,
 				RowsSkipped:  count.RowsSkipped,
 				SkippedRows:  count.Skipped,
+
+				RowsRounded:         count.RowsRounded,
+				RoundedRows:         count.Rounded,
+				RowsWithoutCurrency: count.RowsWithoutCurrency,
 			})
+			rounded = rounded || count.RowsRounded > 0
+			currencyNamed = currencyNamed || count.RowsKept > count.RowsWithoutCurrency
+		}
+		report = report || rounded
+		for i := range out {
+			if !currencyNamed {
+				// No row names a currency, so none is missing one.
+				out[i].RowsWithoutCurrency = 0
+			}
+			report = report || out[i].RowsWithoutCurrency > 0
+		}
+		if !report {
+			return nil
 		}
 		return out
 	}

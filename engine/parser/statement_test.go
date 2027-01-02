@@ -374,3 +374,75 @@ func TestStatementColumnOverrides(t *testing.T) {
 		t.Fatalf("tx = %+v, want entry_reference, description, and a 1000 multiplier", txns[1])
 	}
 }
+
+func TestStatementBalancePrecision(t *testing.T) {
+	entry := `<Ntry><Amt Ccy="EUR">5.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-01</Dt></BookgDt></Ntry>`
+	camt := func(opening, closing string) string {
+		return writeStatement(t, "b.xml", camtHead+camtStmt("DE01",
+			camtBal("OPBD", opening, "DBIT", "2026-11-01")+camtBal("CLBD", closing, "CRDT", "2026-11-01")+entry)+`</BkToCstmrStmt></Document>`)
+	}
+	cfg := config.ParserCfg{Type: "camt053"}
+	balance := func(path string, cfg config.ParserCfg) BalanceSummary {
+		t.Helper()
+		_, count, err := parseStatement(t, path, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count.Balance.BalanceSummary("bank", cfg.Balance)
+	}
+
+	// -1.005 + 5.00 is 3.995, which rounds to 4.00 and not to 3.99.
+	path := camt("1.005", "3.9950")
+	s := balance(path, cfg)
+	if *s.OpeningMinor != -101 || s.OpeningRoundedFrom != "-1.005" || *s.ClosingMinor != 400 || s.ClosingRoundedFrom != "3.9950" {
+		t.Fatalf("rounded = %+v", s)
+	}
+	if msg := RoundedBalanceMessage(s); !strings.Contains(msg, `opening "-1.005" to -101; closing "3.9950" to 400`) {
+		t.Fatalf("message = %q", msg)
+	}
+	// Trailing zeros lose nothing.
+	if s := balance(camt("1.0000", "4.0"), cfg); s.OpeningRoundedFrom != "" || s.ClosingRoundedFrom != "" || RoundedBalanceMessage(s) != "" {
+		t.Fatalf("exact = %+v", s)
+	}
+
+	path = camt("1.00", "4.001")
+	fail := cfg
+	fail.OnExtraPrecision = config.ExtraPrecisionFail
+	// The balance is not a row, so skipping rows does not excuse it.
+	fail.OnRowError = config.RowErrorSkip
+	_, _, err := parseStatement(t, path, fail)
+	if stmtErr := requireStatementError(t, err, StatementReasonExtraPrecision); !strings.Contains(stmtErr.Detail, "4.001") || stmtErr.Line == 0 {
+		t.Fatalf("err = %+v", stmtErr)
+	}
+	// A balance the config overrides is not used, so it is not checked.
+	fail.Balance = &config.BalanceCfg{ClosingMinor: new(int64(400))}
+	if s := balance(path, fail); s.Status != BalanceMatch || s.ClosingFrom != BalanceFromConfig || s.ClosingRoundedFrom != "" {
+		t.Fatalf("overridden = %+v", s)
+	}
+
+	t.Run("mt940 and ofx", func(t *testing.T) {
+		for name, content := range map[string]string{
+			"b.sta": ":20:X\n:25:1\n:28C:1/1\n:60F:C261101EUR1,005\n:61:2611011101C5,00NTRFA\n:62F:C261101EUR6,01\n-\n",
+			"b.ofx": "OFXHEADER:100\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>1</BANKACCTFROM><BANKTRANLIST><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261101<TRNAMT>5.00<FITID>A</STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>6.005<DTASOF>20261101</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+		} {
+			s := balance(writeStatement(t, name, content), config.ParserCfg{})
+			if s.OpeningRoundedFrom == "" && s.ClosingRoundedFrom == "" {
+				t.Errorf("%s: no rounded balance in %+v", name, s)
+			}
+			_, _, err := parseStatement(t, writeStatement(t, name, content), config.ParserCfg{OnExtraPrecision: config.ExtraPrecisionFail})
+			requireStatementError(t, err, StatementReasonExtraPrecision)
+		}
+	})
+}
+
+// TestCAMTSplitBatchesCompareExactAmounts checks that rounding each detail
+// cannot hide that the details do not add up to the entry.
+func TestCAMTSplitBatchesCompareExactAmounts(t *testing.T) {
+	split := config.ParserCfg{Type: "camt053", Statement: &config.StatementCfg{SplitBatches: true}}
+	path := writeStatement(t, "batch.xml", camtHead+camtStmt("DE01", strings.Replace(camtBatch, "%s", "200.004", 1))+`</BkToCstmrStmt></Document>`)
+	_, _, err := parseStatement(t, path, split)
+	var rowErr *RowError
+	if !errors.As(err, &rowErr) || !strings.Contains(rowErr.Reason, "sum to -300.004 before rounding, not the entry amount -300.00") {
+		t.Fatalf("err = %v", err)
+	}
+}

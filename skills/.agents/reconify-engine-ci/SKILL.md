@@ -16,6 +16,12 @@ exception events—including financial-effect and settlement differences—shoul
 contract. This checkpoint is complete when config failures and reconciliation-policy failures have
 separate handling.
 
+Check the config first, so a misspelled key fails the job instead of being ignored:
+
+```bash
+reconify config validate --config reconify.yaml --strict
+```
+
 ## 2. Produce a complete artifact
 
 ```bash
@@ -62,7 +68,9 @@ When financial checks are configured, retain `financial_effect_diff` and `settle
 the failure artifact. `financial_unchecked` is informational and does not fail the job by itself;
 `--fail-if-exceptions` fails for financial and settlement differences as well as ordinary exceptions.
 It does not fail for a statement balance difference: when sources configure `parser.balance`, fail
-the job yourself if any `summary.balances[].status` is `diff`, and retain the result.
+the job yourself if any `summary.balances[].status` is `diff`, and retain the result. Nor does it fail
+for entries in `warnings`, such as rounded amounts or rows without a currency: check them, or refuse
+rounding with `parser.on_extra_precision: fail`.
 
 ## 4. Retain evidence on failure
 

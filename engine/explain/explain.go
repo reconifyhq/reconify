@@ -227,6 +227,12 @@ func appendEvent(result *domain.Result, event envelope) error {
 			result.BySource = map[string]domain.Summary{}
 		}
 		result.BySource[value.Source] = value.Summary
+	case "warning":
+		var value domain.Warning
+		if err := decode(&value); err != nil {
+			return err
+		}
+		result.Warnings = append(result.Warnings, value.Message)
 	case "summary":
 		return decode(&result.Summary)
 	}

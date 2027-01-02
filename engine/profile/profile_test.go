@@ -451,7 +451,7 @@ func TestInspectCurrencyAmounts(t *testing.T) {
 		currency, symbol   string
 		mixed              bool
 	}{
-		{"dollar_grouped", "amount\n\"$1,234.56\"\n-$45.00\n$10.00\n", ".", ",", "USD", "$", false},
+		{"dollar_grouped", "amount\n\"$1,234.56\"\n-$45.00\n$10.00\n", ".", ",", "$", "$", false},
 		{"euro_suffix_space_thousands", "amount\n\"1 234,56 €\"\n\"-45,00 €\"\n\"12,00 €\"\n", ",", " ", "EUR", "€", false},
 		{"iso_prefix", "amount\n\"EUR 1 234,56\"\n\"EUR 12,00\"\n\"EUR -45,00\"\n", ",", " ", "EUR", "EUR", false},
 		{"iso_suffix", "amount\n\"1,234.56 GBP\"\n\"12.00 GBP\"\n", ".", ",", "GBP", "GBP", false},
@@ -460,7 +460,8 @@ func TestInspectCurrencyAmounts(t *testing.T) {
 		{"trailing_minus", "amount\n45.00-\n12.00\n3.50\n", ".", ",", "", "", false},
 		{"partial_symbol", "amount\n$10.00\n20.00\n30.00\n", ".", ",", "", "$", false},
 		{"mixed", "amount\n$10.00\n€20.00\n$30.00\n", ".", ",", "", "$", true},
-		{"symbol_and_code_agree", "amount\n$10.00\nUSD 20.00\n", ".", ",", "USD", "$", false},
+		{"symbol_and_code_agree", "amount\n€10.00\nEUR 20.00\n", ".", ",", "EUR", "€", false},
+		{"shared_symbol_and_code", "amount\n$10.00\nUSD 20.00\n", ".", ",", "", "$", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

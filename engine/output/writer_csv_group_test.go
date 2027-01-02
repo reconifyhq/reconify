@@ -51,11 +51,15 @@ func mustWrite(t *testing.T, errs ...error) {
 	}
 }
 
-func TestCSVHeaderAppendsGroupColumnsAtTheEnd(t *testing.T) {
+func TestCSVHeaderAppendsNewColumnsAtTheEnd(t *testing.T) {
 	want := []string{"group_key", "left_count", "right_count", "left_ids", "right_ids",
-		"left_total_minor", "right_total_minor", "group_reason", "alternative_count"}
+		"left_total_minor", "right_total_minor", "group_reason", "alternative_count",
+		"rows_rounded", "rounded_column", "rounded_value", "rows_without_currency"}
 	if got := csvHeader[csvGroup:]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("trailing columns = %v, want %v", got, want)
+	}
+	if csvHeader[csvRowsRounded] != "rows_rounded" || csvHeader[csvNoCurrency] != "rows_without_currency" {
+		t.Fatalf("offsets point at %q and %q", csvHeader[csvRowsRounded], csvHeader[csvNoCurrency])
 	}
 	if csvHeader[csvGroup-1] != "balance_reason" {
 		t.Fatalf("column before group columns = %q, existing order changed", csvHeader[csvGroup-1])

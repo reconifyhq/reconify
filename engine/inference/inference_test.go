@@ -656,17 +656,17 @@ func currencyCSV(t *testing.T, cell func(i int) string) string {
 }
 
 func TestInferReportsSourceCurrencyFromAmountSymbols(t *testing.T) {
-	usd := currencyCSV(t, func(i int) string { return fmt.Sprintf("$%d.00", i+1) })
+	dollars := currencyCSV(t, func(i int) string { return fmt.Sprintf("$%d.00", i+1) })
 	eur := currencyCSV(t, func(i int) string { return fmt.Sprintf("%d,00 €", i+1) })
-	got, cfg, err := InferWithConfig(context.Background(), usd, eur)
+	got, cfg, err := InferWithConfig(context.Background(), dollars, eur)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != "ready" {
 		t.Fatalf("status = %q, want ready; reasons: %v", got.Status, got.Reasons)
 	}
-	if got.Sources[0].Currency != "USD" || got.Sources[1].Currency != "EUR" {
-		t.Fatalf("currencies = %q, %q; want USD, EUR", got.Sources[0].Currency, got.Sources[1].Currency)
+	if got.Sources[0].Currency != "$" || got.Sources[1].Currency != "EUR" {
+		t.Fatalf("currencies = %q, %q; want $ as written and EUR", got.Sources[0].Currency, got.Sources[1].Currency)
 	}
 	for _, source := range got.Sources {
 		for _, mapping := range source.Mappings {

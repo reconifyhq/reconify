@@ -37,6 +37,7 @@ type Summary = domain.Summary
 type SourceSummary = domain.SourceSummary
 type InputSummary = domain.InputSummary
 type SkippedRow = domain.SkippedRow
+type RoundedRow = domain.RoundedRow
 type BalanceSummary = domain.BalanceSummary
 type Result = domain.Result
 type RunInfo = domain.RunInfo
@@ -46,6 +47,11 @@ type InferenceConfidenceSource = domain.InferenceConfidenceSource
 type InferenceConfidence = domain.InferenceConfidence
 type Warning = domain.Warning
 type WarningObserver = domain.WarningObserver
+
+// WarningEmptyCurrency is the code of the warning that some rows name no
+// currency while others do.
+const WarningEmptyCurrency = domain.WarningEmptyCurrency
+
 type IndexSelection = domain.IndexSelection
 type IndexFallback = domain.IndexFallback
 

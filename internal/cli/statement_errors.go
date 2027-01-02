@@ -48,6 +48,8 @@ func statementSuggestion(e *parser.StatementError) string {
 		return "Check that the file is a statement of the configured parser.type: ofx for OFX/QFX, camt053 for an ISO 20022 camt.053 Document, mt940 for SWIFT MT940."
 	case parser.StatementReasonCharsetUnsupported:
 		return "Convert the file to UTF-8, ISO-8859-1, or Windows-1252."
+	case parser.StatementReasonExtraPrecision:
+		return "Raise parser.multiplier so it holds every decimal, on every source of the pair, state the balance with parser.balance.opening_minor or closing_minor, or set parser.on_extra_precision: round to round it and report it."
 	default:
 		return "The file is not a well-formed statement; export it again from the bank. details.line points at the problem."
 	}

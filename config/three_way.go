@@ -93,6 +93,13 @@ type ThreeWayParserCfg struct {
 	// quantity × unit price.
 	AmountCol   string `yaml:"amount_col,omitempty"`
 	CurrencyCol string `yaml:"currency_col,omitempty"`
+	// Currency states the currency of a document that does not name one, like
+	// parser.currency of a source.
+	Currency string `yaml:"currency,omitempty"`
+	// OnExtraPrecision decides what a line total with more decimals than
+	// Multiplier can hold does, like parser.on_extra_precision of a source.
+	// Unit prices are exact and never rounded.
+	OnExtraPrecision ExtraPrecisionPolicy `yaml:"on_extra_precision,omitempty"`
 }
 
 // ResolvedMultiplier returns the multiplier, defaulting to 100.
@@ -169,6 +176,14 @@ func validateThreeWay(c *ThreeWayCfg) []error {
 		}
 		if p.Multiplier < 0 {
 			errs = append(errs, fmt.Errorf("%s.multiplier: must be positive (got %d)", path, p.Multiplier))
+		}
+		if p.Currency != "" && !IsCurrencyCode(p.Currency) {
+			errs = append(errs, fmt.Errorf("%s.currency: must be an upper-case ISO 4217 code such as USD (got %q)", path, p.Currency))
+		}
+		switch p.OnExtraPrecision {
+		case "", ExtraPrecisionRound, ExtraPrecisionFail:
+		default:
+			errs = append(errs, fmt.Errorf("%s.on_extra_precision: must be one of [round, fail] (got %q)", path, p.OnExtraPrecision))
 		}
 		if role == ThreeWayGoodsReceipts && (p.UnitPriceCol != "" || p.AmountCol != "") {
 			errs = append(errs, fmt.Errorf("%s: unit_price_col and amount_col do not apply to goods receipts, which are priced at the purchase order price", path))

@@ -20,32 +20,32 @@ func TestParseAmountCurrency(t *testing.T) {
 		currency  string
 	}{
 		// The cells from the issue.
-		{name: "dollar grouped", cell: "$1,234.56", decimal: ".", thousands: ",", want: 123456, currency: "USD"},
-		{name: "negative dollar", cell: "-$45.00", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
+		{name: "dollar grouped", cell: "$1,234.56", decimal: ".", thousands: ",", want: 123456, currency: "$"},
+		{name: "negative dollar", cell: "-$45.00", decimal: ".", thousands: ",", want: -4500, currency: "$"},
 		{name: "euro suffix space thousands", cell: "1 234,56 €", decimal: ",", thousands: " ", want: 123456, currency: "EUR"},
 		{name: "negative euro suffix", cell: "-45,00 €", decimal: ",", thousands: " ", want: -4500, currency: "EUR"},
 		{name: "iso prefix", cell: "EUR 12,00", decimal: ",", thousands: " ", want: 1200, currency: "EUR"},
 		{name: "plain french", cell: "1 234,56", decimal: ",", thousands: " ", want: 123456},
 
 		// Sign in every position.
-		{name: "sign after symbol", cell: "$-45.00", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
+		{name: "sign after symbol", cell: "$-45.00", decimal: ".", thousands: ",", want: -4500, currency: "$"},
 		{name: "trailing minus", cell: "45.00-", decimal: ".", thousands: ",", want: -4500},
-		{name: "trailing minus then symbol", cell: "45.00- $", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
-		{name: "trailing minus after symbol", cell: "45.00 $-", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
-		{name: "explicit plus", cell: "+$45.00", decimal: ".", thousands: ",", want: 4500, currency: "USD"},
-		{name: "symbol space sign", cell: "$ -45.00", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
-		{name: "minus space symbol", cell: "- $45.00", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
+		{name: "trailing minus then symbol", cell: "45.00- $", decimal: ".", thousands: ",", want: -4500, currency: "$"},
+		{name: "trailing minus after symbol", cell: "45.00 $-", decimal: ".", thousands: ",", want: -4500, currency: "$"},
+		{name: "explicit plus", cell: "+$45.00", decimal: ".", thousands: ",", want: 4500, currency: "$"},
+		{name: "symbol space sign", cell: "$ -45.00", decimal: ".", thousands: ",", want: -4500, currency: "$"},
+		{name: "minus space symbol", cell: "- $45.00", decimal: ".", thousands: ",", want: -4500, currency: "$"},
 
 		// Parenthesized negatives.
 		{name: "paren plain", cell: "(45.00)", decimal: ".", thousands: ",", want: -4500},
-		{name: "paren symbol inside", cell: "($45.00)", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
-		{name: "paren symbol before", cell: "$(45.00)", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
+		{name: "paren symbol inside", cell: "($45.00)", decimal: ".", thousands: ",", want: -4500, currency: "$"},
+		{name: "paren symbol before", cell: "$(45.00)", decimal: ".", thousands: ",", want: -4500, currency: "$"},
 		{name: "paren symbol suffix inside", cell: "(45,00 €)", decimal: ",", thousands: " ", want: -4500, currency: "EUR"},
-		{name: "paren symbol after", cell: "(45.00)$", decimal: ".", thousands: ",", want: -4500, currency: "USD"},
+		{name: "paren symbol after", cell: "(45.00)$", decimal: ".", thousands: ",", want: -4500, currency: "$"},
 		{name: "paren iso", cell: "(USD 1,250.00)", decimal: ".", thousands: ",", want: -125000, currency: "USD"},
 
 		// Symbols and codes, with and without a space.
-		{name: "pound", cell: "£100.00", decimal: ".", thousands: ",", want: 10000, currency: "GBP"},
+		{name: "pound", cell: "£100.00", decimal: ".", thousands: ",", want: 10000, currency: "£"},
 		{name: "naira", cell: "₦1,500.50", decimal: ".", thousands: ",", want: 150050, currency: "NGN"},
 		{name: "yen unmapped", cell: "¥1500", decimal: ".", thousands: ",", want: 150000, currency: "¥"},
 		{name: "rupee suffix", cell: "1,500.00 ₹", decimal: ".", thousands: ",", want: 150000, currency: "INR"},
@@ -57,7 +57,7 @@ func TestParseAmountCurrency(t *testing.T) {
 		{name: "iso suffix no space", cell: "12.00GBP", decimal: ".", thousands: ",", want: 1200, currency: "GBP"},
 		{name: "iso prefix no space", cell: "NGN12.00", decimal: ".", thousands: ",", want: 1200, currency: "NGN"},
 		{name: "nbsp before symbol", cell: "12,00 €", decimal: ",", thousands: "", want: 1200, currency: "EUR"},
-		{name: "surrounding whitespace", cell: "  $1.00  ", decimal: ".", thousands: ",", want: 100, currency: "USD"},
+		{name: "surrounding whitespace", cell: "  $1.00  ", decimal: ".", thousands: ",", want: 100, currency: "$"},
 		{name: "dollar sign and usd agree", cell: "USD 1.00", decimal: ".", thousands: ",", want: 100, currency: "USD"},
 	}
 	for _, tt := range tests {
@@ -188,7 +188,7 @@ func TestParseCSV_CurrencySymbols(t *testing.T) {
 }
 
 func TestParseCSV_MixedCurrencyNamesTheRow(t *testing.T) {
-	// Row 2 sets USD, row 3 is plain, row 4 carries EUR.
+	// Row 2 sets "$", row 3 is plain, row 4 carries EUR.
 	path := writeCurrencyCSV(t, "$10.00", "20.00", "€30.00")
 	_, err := ParseCSV("bank", path, currencyParserCfg())
 	if err == nil {
@@ -198,21 +198,37 @@ func TestParseCSV_MixedCurrencyNamesTheRow(t *testing.T) {
 	if !errors.As(err, &mixed) {
 		t.Fatalf("error %v is not a *MixedCurrencyError", err)
 	}
-	if mixed.Row != 4 || mixed.FirstRow != 2 || mixed.First != "USD" || mixed.Found != "EUR" ||
+	if mixed.Row != 4 || mixed.FirstRow != 2 || mixed.First != "$" || mixed.Found != "EUR" || mixed.SharedSymbol() != "" ||
 		mixed.Column != "amount" || mixed.Source != "bank" || mixed.File != path {
 		t.Fatalf("unexpected details: %+v", mixed)
 	}
-	for _, want := range []string{path, "row 4", `source "bank"`, "USD", "EUR"} {
+	for _, want := range []string{path, "row 4", `source "bank"`, "$", "EUR"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not contain %q", err, want)
 		}
 	}
 }
 
-func TestParseCSV_SymbolAndMatchingCodeAreNotMixed(t *testing.T) {
+func TestParseCSV_SharedSymbolNeedsAStatedCurrency(t *testing.T) {
 	path := writeCurrencyCSV(t, "$10.00", "USD 20.00", "30.00 US$")
-	if _, err := ParseCSV("bank", path, currencyParserCfg()); err != nil {
-		t.Fatal(err)
+	cfg := currencyParserCfg()
+	_, err := ParseCSV("bank", path, cfg)
+	var mixed *MixedCurrencyError
+	if !errors.As(err, &mixed) || mixed.First != "$" || mixed.Found != "USD" || mixed.SharedSymbol() != "$" ||
+		!strings.Contains(err.Error(), "parser.currency") {
+		t.Fatalf("err = %v, want $ and USD mixed, naming parser.currency", err)
+	}
+	cfg.Currency = "USD"
+	if _, err := ParseCSV("bank", path, cfg); err != nil {
+		t.Fatalf("USD stated: %v", err)
+	}
+	// "$" is then Canadian, which the USD row is not.
+	cfg.Currency = "CAD"
+	if _, err := ParseCSV("bank", path, cfg); !errors.As(err, &mixed) || mixed.First != "CAD" {
+		t.Fatalf("CAD stated: %v", err)
+	}
+	if _, err := ParseCSV("bank", writeCurrencyCSV(t, "€10.00", "EUR 20.00"), currencyParserCfg()); err != nil {
+		t.Fatalf("a symbol one currency uses agrees with its code: %v", err)
 	}
 }
 

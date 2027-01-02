@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-02
+
+This release stops changing or interpreting amounts without saying so. Totals from earlier runs stay the same unless a note below says otherwise, but results carry new columns and events.
+
+### Compatibility: check these before upgrading an integration
+
+- **`csv`: four columns are appended and the header grows from 67 to 71** — in order, `rows_rounded`, `rounded_column`, `rounded_value`, `rows_without_currency`. The first 67 columns keep their names, order, and meaning. Reading columns by name needs no change. Update readers that assert the column count, load into a fixed table, or take the last column by position: the last one was `alternative_count` and is now `rows_without_currency`.
+- **`csv`: three new values of `type`** — `rounded_row`, `empty_currency`, and `rounded_balance`. They are written before the `summary` row and only when there is something to report. Ignore `type` values you do not know, and do not count rows to count transactions.
+- **`ndjson`: a new event `type`, `warning`** — `{"schema": "...", "type": "warning", "data": {"code": "...", "message": "..."}}`, written before the `summary`, which stays the last line. Files without warnings are unchanged. Readers that fail on an unknown `type` must accept or skip it. Branch on `data.code`; `data.message` is text for people.
+- **`json` and `json-stream`** — additive only: an optional top-level `warnings`, and optional fields in `summary.inputs[]` and `summary.balances[]`. `summary.inputs` now also appears when a row was rounded or names no currency. Validators that forbid unknown properties need the new schema from `reconify schema result`.
+- **`$`, `£`, and `₩` no longer name a currency** — `inspect`, `config infer`, `three-way`, and `INPUT_MIXED_CURRENCY` details report them as written instead of `USD`, `GBP`, and `KRW`, as `¥` already was. An amount column holding both `$10` and `USD 10` now fails with `INPUT_MIXED_CURRENCY`, and a `three-way` line with `$` on one document and `USD` on the other is a `currency_mismatch`. State the currency with `parser.currency: USD` (or `three_way.<document>.parser.currency`) to settle both.
+
+### Added
+
+- **`config validate --strict`** — unknown config keys make the config invalid: exit code `2`, `CONFIG_INVALID`, each key in `details.errors` with its `path`, `message`, and `did_you_mean`. Use it in CI. Without the flag they stay warnings; strict may become the default in the next major release. The MCP tool `validate_config` takes `strict` ([#188](https://github.com/reconifyhq/reconify/issues/188)).
+- **`three_way.<document>.parser.currency` and `on_extra_precision`** — the same settings as for sources, for line totals and for documents that do not name their currency ([#187](https://github.com/reconifyhq/reconify/issues/187), [#190](https://github.com/reconifyhq/reconify/issues/190)).
+
+- **State a source's currency** — `parser.currency: USD` gives a currency to the rows of a source that do not name one. A code in `currency_col` or in the amount cell wins. A symbol that several currencies share, such as `$`, is read as the stated currency when that currency uses it, and is a `ROW_PARSE_ERROR` when it does not. The currency is applied before matching, so a source stated as `EUR` against one whose rows say `USD` fails like any other mixed currency. It must be an upper-case ISO 4217 code ([#190](https://github.com/reconifyhq/reconify/issues/190)).
+- **Refuse amounts that would be rounded** — `parser.on_extra_precision: fail` makes an amount with more decimals than `multiplier` can hold a `ROW_PARSE_ERROR`, which `on_row_error` then decides. For the opening or closing balance a bank statement states, which is not a row, the file fails with `INPUT_STATEMENT_INVALID`, reason `extra_precision`. The default, `round`, keeps the amounts of earlier releases ([#187](https://github.com/reconifyhq/reconify/issues/187)).
+
+### Changed
+
+- **Warnings about the input are part of the result** — `json` and `json-stream` list them in `warnings`, and `ndjson` writes a `warning` event (`code`, `message`) for each, before the `summary`. The codes are `empty_currency`, `rounded_rows`, `rounded_balance`, `skipped_rows`, and `balance_mismatch`. They were only on stderr before, where they still appear. Warnings about the run itself, such as memory pressure, stay on stderr only.
+- **`csv` appends four columns** at the end of the header — `rows_rounded`, `rounded_column`, `rounded_value`, `rows_without_currency` — and three events, `rounded_row`, `rounded_balance`, and `empty_currency`, before the `summary` row. See [Compatibility](#compatibility-check-these-before-upgrading-an-integration).
+- **Currency is not guessed from a shared symbol** — `$` was read as US dollars, `£` as British pounds, and `₩` as South Korean won, though several currencies use each. They are now reported as written unless `parser.currency`, or a code in the same cell, says which one it is.
+- **Go 1.27.5** — release binaries, the container image, and CI are built with it instead of Go 1.26.12. Building from source with an earlier Go 1.27 release, whose standard library has known vulnerabilities, now downloads 1.27.5 under the default `GOTOOLCHAIN=auto`. The minimum version to build from source is still 1.26.0.
+
+### Fixed
+
+- **Rounded line totals in `three-way` are reported** — a line total with more decimals than `multiplier` can hold was rounded with no trace. `documents.<document>` now carries `rows_rounded` and `rounded_rows`, and `warnings` and stderr name the first cells. A unit price derived from a line total now uses the total as written, so `10.005` no longer matches `10.01` at the default tolerance.
+- **Rounded statement balances are reported** — the opening and closing balances of an OFX, camt.053, or MT940 file were rounded with no trace. The entry in `summary.balances` now carries `opening_rounded_from` or `closing_rounded_from` with the balance as written, a `rounded_balance` warning names it, and `explain` reports a `rounded_balance` finding. Balances set under `parser.balance` still take precedence.
+- **camt.053 `split_batches` compares exact amounts** — transaction details that add up to the entry only after rounding now fail the entry, as other differences do.
+- **Rounded amounts are reported** — an amount with more decimals than `multiplier` can hold (`1.005` with `multiplier: 100`) was rounded with no trace, so two different amounts could match exactly. Each entry of `summary.inputs` now carries `rows_rounded` and up to 100 `rounded_rows` (`file`, `row`, `sheet`, `column`, `value`), a `rounded_rows` warning names the first cells, and `explain` reports a `rounded_rows` finding. Amounts, debit and credit columns, `financials`, and the running balance are covered; trailing zeros (`1.0100`) lose nothing and do not count. `parse`, `duplicates`, and `config check-source` warn too ([#187](https://github.com/reconifyhq/reconify/issues/187)).
+- **Unknown config keys are reported** — a misspelled key was ignored and the config called valid. `config validate` and every command that loads the config now warn with the key's path and the closest known key, for example `sources.books.parser.skip_blank_amounts: unknown key, ignored (did you mean "skip_blank_amount"?)`. Under `--agent` or `--error-format json`, `config validate` writes `{"valid", "config", "warnings"}` to stdout, and `CONFIG_INVALID` lists the keys in `details.warnings`. The MCP tool `validate_config` returns the same `warnings`. The exit code is unchanged: use `--strict` to reject such keys. Top-level keys that start with `x-` are not reported ([#188](https://github.com/reconifyhq/reconify/issues/188)).
+- **Rows without a currency are reported in the result** — when some rows name a currency and others do not, each source's entry in `summary.inputs` carries `rows_without_currency`, the result carries the `empty_currency` warning, and `explain` reports an `empty_currency` finding. Partitioned runs warned once per partition with partial counts, and runs with grouped passes over several counterparts counted the left source once per pass; both now warn once per source with the full count ([#189](https://github.com/reconifyhq/reconify/issues/189)).
+
 ## [0.10.1] - 2026-12-26
 
 ### Fixed

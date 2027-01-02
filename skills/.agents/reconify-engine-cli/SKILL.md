@@ -28,17 +28,20 @@ text.
 ## Recover from structured diagnostics
 
 Under `--agent` (or `--error-format json`) stderr carries one `reconify.engine.diagnostic.v1`
-envelope and nothing else. Branch on `diagnostic.code`, then read `details`:
+envelope, after any `warning:` lines. Branch on `diagnostic.code`, then read `details`:
 
 | Code | Exit | Recover with |
 |---|---|---|
-| `CONFIG_INVALID` | 2 | `details.errors` is a list of `{path, message}`; fix each `path` in `reconify.yaml`, then rerun `config validate`. `details.pairs` lists the pair names when several exist and `--pair` was omitted. |
+| `CONFIG_INVALID` | 2 | `details.errors` is a list of `{path, message}`; fix each `path` in `reconify.yaml`, then rerun `config validate`. `details.warnings` lists unknown keys with their `path` and `did_you_mean`; a misspelled key is often the cause. `details.pairs` lists the pair names when several exist and `--pair` was omitted. |
 | `USAGE_ERROR` | 2 | The command line is wrong, not the config. Apply `details.did_you_mean` when present, otherwise run the command named in `suggestions` (`reconify COMMAND --help`); `details.usage` is the usage line. |
 | `INPUT_LIMIT_EXCEEDED` | 2 | The input breached a safety limit: `details.limit` (for example `max_rows` or `xlsx.max_unzip_bytes`), `details.value`, `details.max`, `details.source`. Report it; only the user may raise or disable a limit (`limits` in `reconify.yaml`, or `--max-rows`-style flags). `reconify capabilities` lists every limit and its `--agent` default. |
-| `INPUT_MIXED_CURRENCY` | 2 | One amount column mixes currency symbols or codes: `details.source`, `details.column`, `details.row` (header is row 1), `details.first`, `details.found`. Ask the user which currency applies and split the file or map `currency_col`; do not strip symbols yourself. |
-| `INPUT_STATEMENT_INVALID` | 2 | An `ofx`, `camt053`, or `mt940` file is not a readable statement: `details.format`, `details.file`, `details.line`, `details.reason` (`malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document`, `charset_unsupported`). Report it and ask for a fresh export from the bank; a `doctype_forbidden` file was refused on purpose, so do not edit it to get past the check without the user's say-so. |
+| `INPUT_MIXED_CURRENCY` | 2 | One amount column mixes currency symbols or codes: `details.source`, `details.column`, `details.row` (header is row 1), `details.first`, `details.found`. `$`, `£`, `¥`, and `₩` are shared by several currencies, so they also conflict with a code such as `USD`. Ask the user which currency applies, then set `parser.currency`, split the file, or map `currency_col`; do not strip symbols yourself. |
+| `INPUT_STATEMENT_INVALID` | 2 | An `ofx`, `camt053`, or `mt940` file is not a readable statement: `details.format`, `details.file`, `details.line`, `details.reason` (`malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document`, `charset_unsupported`, `extra_precision`). For `extra_precision` a stated balance has more decimals than `parser.multiplier` holds: raise it. Otherwise report it and ask for a fresh export from the bank; a `doctype_forbidden` file was refused on purpose, so do not edit it to get past the check without the user's say-so. |
 | `ROW_PARSE_ERROR` | 2 | One row's date, amount, or financial cell is empty or does not parse: `details.source`, `details.row` (the physical row: the header is row 1, or `parser.header_row`), `details.sheet` for XLSX, `details.column`, `details.value`, `details.reason`. If many rows fail, fix the mapping or `date_layout`. If the row is not a transaction (a draft, a memo line), ask the user before setting `parser.on_row_error: skip`, then report `summary.inputs[].skipped_rows`. |
 | `VERIFICATION_FAILED` | 2 | Read the failing checks in the `verify` output on stdout. |
+
+`config validate` also succeeds for a config with unknown keys: read `warnings` in its JSON output and
+correct each `path`, because an unknown key has no effect. `config validate --strict` fails on them instead.
 
 A usage error is never an Engine fault: do not retry it unchanged or report it as a bug.
 

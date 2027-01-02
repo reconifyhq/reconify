@@ -81,6 +81,44 @@ and writes one `skipped_row` event per listed row before the `summary` row,
 with the row's location in the `left_*` columns for the left source and in the
 `right_*` columns for a counterpart.
 
+`summary.inputs` also appears when a row had an amount rounded or names no
+currency while other rows of the run do. Its entries then carry:
+
+| Field | Meaning |
+|---|---|
+| `rows_rounded` | Rows with an amount that has more decimals than `multiplier` can hold. See [Parsers](./parsers#amounts-with-too-many-decimals). |
+| `rounded_rows` | Up to 100 rounded cells, each with `file`, `row`, `sheet` for XLSX, `column`, and raw `value`. |
+| `rows_without_currency` | Rows that name no currency. They match rows in any currency and are included in the monetary totals. |
+
+The `csv` format appends `rows_rounded`, `rounded_column`, `rounded_value`, and
+`rows_without_currency`. It writes one `rounded_row` event per listed cell and
+one `empty_currency` event per source with such rows, before the `summary` row.
+A stated balance that was rounded gets a `rounded_balance` event.
+
+## Warnings
+
+`warnings` lists, in words, what the reader of the result should know about the
+input. In NDJSON each is a `warning` event with a `code` and a `message`, written
+before the `summary`:
+
+```json
+{"schema":"reconify.engine.result.v1","type":"warning","data":{"code":"empty_currency","message":"source \"books\": 1 row(s) had an empty currency and were included in monetary totals alongside currency \"USD\""}}
+```
+
+| Code | Meaning |
+|---|---|
+| `skipped_rows` | Rows were left out because they did not parse. |
+| `rounded_rows` | Amounts were rounded to fit `multiplier`. |
+| `rounded_balance` | The opening or closing balance a bank statement states was rounded to fit `multiplier`. |
+| `empty_currency` | Rows name no currency while others do. |
+| `balance_mismatch` | A source's closing balance is not its opening balance plus movement. |
+
+The counts behind them are in `summary.inputs` and `summary.balances`; read
+those rather than the text. Warnings about the run itself, such as memory
+pressure, are only printed on stderr.
+
+## Balances
+
 When a source configures `parser.balance` or reads a bank statement (`ofx`,
 `camt053`, `mt940`), the summary carries `balances`, one entry per such source
 (the left source first), with `opening_minor`, `movement_minor`,
@@ -96,7 +134,7 @@ with `source` and the appended `balance_opening_minor`, `balance_movement_minor`
 `balance_difference_minor`, `balance_status`, and `balance_reason` columns; an
 unknown balance is an empty cell. See [Parsers](./parsers#statement-balances).
 
-Grouped, many-to-many, and `subset_sum` events in `csv` use the nine trailing
+Grouped, many-to-many, and `subset_sum` events in `csv` use the nine
 `group_key`, `left_count`, `right_count`, `left_ids`, `right_ids`,
 `left_total_minor`, `right_total_minor`, `group_reason`, and `alternative_count`
 columns, with every row of the group listed by ID. See

@@ -61,6 +61,7 @@ sources:
 | `thousands` | no | Thousands separator. |
 | `strict_amounts` | no | `true` rejects currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code is ignored and a column mixing currencies fails with `INPUT_MIXED_CURRENCY`. See [Parsers](./parsers#currency-symbols-in-amounts). |
 | `on_row_error` | no | `fail` (default) stops at the first row whose date, amount, or financial column is empty or unparseable, with `ROW_PARSE_ERROR`. `skip` leaves such rows out of matching and lists them in `summary.inputs[].skipped_rows`. |
+| `on_extra_precision` | no | `round` (default) rounds an amount with more decimals than `multiplier` can hold and reports it in `summary.inputs[].rounded_rows`. `fail` makes it a `ROW_PARSE_ERROR`, which `on_row_error` then decides; an opening or closing balance stated by a bank statement fails the file instead. See [Parsers](./parsers#amounts-with-too-many-decimals). |
 | `skip_blank_amount` | no | `true` leaves out rows whose amount (`amount_col`, or both `debit_col` and `credit_col`) is blank, such as draft invoices and memo lines, while other bad rows still follow `on_row_error`. Skipped rows are reported like `on_row_error: skip`. |
 | `balance` | no | Statement balances: `running_col` (balance after each row), `opening_minor`, and `closing_minor` (minor units). The summary reports `balances` with opening, movement, and closing and a `match`/`diff` check. Bank statement sources report the balances their file states without it. See [Parsers](./parsers#statement-balances). |
 | `statement` | no | Bank statement options. `split_batches: true` (camt053 only) makes each transaction detail of a batched entry its own row. See [Parsers](./parsers#bank-statements). |
@@ -73,6 +74,7 @@ sources:
 | `skip_raw` | no | `true` skips keeping the original row on each transaction, reducing allocations on large files. Defaults to `false`. |
 | `name_col` | no | Description or merchant column. |
 | `currency_col` | no | Currency code column. |
+| `currency` | no | ISO 4217 code for rows that name no currency of their own, such as `USD`. See [Parsers](./parsers#a-source-in-one-currency). |
 | `tz` | no | IANA timezone for date parsing. Defaults to `UTC`. This is the field that controls parsing; see [Root fields](#root-fields). |
 
 ## Pairs
@@ -381,6 +383,8 @@ Each of `purchase_orders`, `goods_receipts`, and `invoices` takes a `file_patter
 | `unit_price_col` | Unit price in major units. POs and invoices need it or `amount_col`. Not used for goods receipts. |
 | `amount_col` | Line total in major units. Not used for goods receipts. |
 | `currency_col` | Currency code. |
+| `currency` | Upper-case ISO 4217 code of a document that does not name its currency, as for sources. |
+| `on_extra_precision` | `round` (default) rounds a line total with more decimals than `multiplier` can hold and reports it; `fail` makes it a `ROW_PARSE_ERROR`. Not used for goods receipts. |
 | `document_col` | Receipt or invoice number. Not used for purchase orders. |
 
 A column left unset is detected from the headers by common names; the report lists the column of each field and which were detected.
@@ -412,6 +416,7 @@ Run `reconify config validate --config reconify.yaml` to list every problem at o
 | `sources.<name>.parser.amount_col: required field is missing (or set debit_col and credit_col)` | Map the amount column, or use the debit and credit pair. |
 | `sources.<name>.parser: amount_col and debit_col/credit_col are mutually exclusive` | Keep `amount_col` or the debit/credit pair, not both. |
 | `sources.<name>.parser.multiplier: must be > 0 (got 0)` | Set `multiplier`, usually `100`. |
+| `sources.<name>.parser.currency: must be an upper-case ISO 4217 code such as USD (got "X")` | Use the three-letter code, in upper case. |
 | `sources.<name>.parser.decimal and thousands cannot be the same (both ",")` | Use different separators for decimal and thousands. |
 | `sources.<name>.parser.tz: invalid timezone "X": ...` | `tz` is not an IANA name. |
 | `pairs.<name>.left: required field is missing` | The pair has no `left`. |
@@ -438,7 +443,31 @@ Run `reconify config validate --config reconify.yaml` to list every problem at o
 | `index.partition_count: must be 0 (default) or >= 2 (got 1)` | Use `0` or at least `2`. |
 | `index.spill_dir: must not contain '..' (got "X")` | Use a path without `..`. |
 
-Other messages follow the same pattern: `<path>: must be >= 0` for negative `index` budgets, `<path>: must be 0 (no limit) or positive` for `limits`, and `<path>: must be one of [...]` for enum fields such as `sign`, `on_row_error`, `duplicate_policy`, and `delimiter`.
+Other messages follow the same pattern: `<path>: must be >= 0` for negative `index` budgets, `<path>: must be 0 (no limit) or positive` for `limits`, and `<path>: must be one of [...]` for enum fields such as `sign`, `on_row_error`, `on_extra_precision`, `duplicate_policy`, and `delimiter`.
+
+## Unknown keys
+
+A key Reconify does not know has no effect. `config validate`, and every command that loads the config, warns about each one with its path and the closest known key:
+
+```text
+warning: sources.books.parser.skip_blank_amounts: unknown key, ignored (did you mean "skip_blank_amount"?)
+```
+
+The config is still valid and the exit code does not change. To reject unknown keys, for example in CI, add `--strict`:
+
+```bash
+reconify config validate --config reconify.yaml --strict
+```
+
+The command then exits `2` with `CONFIG_INVALID`, and lists each key in `details.errors` with its `path`, `message`, and `did_you_mean`. Strict may become the default in the next major release. Top-level keys that start with `x-` are never reported; use one to hold YAML anchors.
+
+Under `--agent` or `--error-format json`, `config validate` writes its outcome to stdout:
+
+```json
+{"valid":true,"config":"reconify.yaml","warnings":[{"code":"unknown_key","path":"sources.books.parser.skip_blank_amounts","message":"unknown key, ignored (did you mean \"skip_blank_amount\"?)","did_you_mean":"skip_blank_amount"}]}
+```
+
+When the config is also invalid, the `CONFIG_INVALID` diagnostic lists them in `details.warnings`.
 
 ## Input Limits
 

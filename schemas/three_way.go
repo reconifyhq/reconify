@@ -73,7 +73,10 @@ const (
 //
 // Quantities, unit prices, and tolerances are exact decimal strings; unit
 // prices are in minor units per unit and may carry decimals (up to 6 places,
-// rounded half away from zero). Amounts are integers in minor units.
+// rounded half away from zero). Amounts are integers in minor units. One
+// computed as quantity × unit price is rounded half away from zero; a line
+// total read from a file that had to be rounded is listed in its document's
+// rounded_rows.
 type ThreeWay struct {
 	Schema string `json:"schema"`
 	// MatchOn is the line key: "line" (PO line number) or "item" (item code).
@@ -90,7 +93,10 @@ type ThreeWay struct {
 	// Invoices totals each invoice, in order of first appearance. It is
 	// empty when the invoices have no invoice number column.
 	Invoices []ThreeWayInvoice `json:"invoices"`
-	Warnings []string          `json:"warnings,omitempty"`
+	// Warnings says what to know about the inputs before relying on the
+	// report: line totals that were rounded, and currency symbols that several
+	// currencies share.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // ThreeWayDocuments describes the three inputs.
@@ -105,6 +111,11 @@ type ThreeWayDocument struct {
 	// File is the input as configured or passed.
 	File string `json:"file"`
 	Rows int    `json:"rows"`
+	// RowsRounded counts rows whose line total had more decimals than the
+	// parser's multiplier can hold, so its amount_minor is a rounded value.
+	// RoundedRows lists the first 100 of them.
+	RowsRounded int                 `json:"rows_rounded,omitempty"`
+	RoundedRows []domain.RoundedRow `json:"rounded_rows,omitempty"`
 	// Columns maps each field to the column it was read from.
 	Columns ThreeWayColumns `json:"columns"`
 	// Detected lists the fields whose column was detected from the headers

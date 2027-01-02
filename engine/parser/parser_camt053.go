@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math/big"
 	"strconv"
 	"strings"
 
@@ -326,7 +327,10 @@ func camtRows(n camtEntry, st *camtStatement, entryNum int, split bool, multipli
 	}
 
 	rows := make([]statementEntry, 0, len(details))
+	// The details must add up to the entry both as written and in minor units:
+	// rounding could otherwise hide a difference, or create one.
 	var sum int64
+	exact := new(big.Rat)
 	for i, d := range details {
 		amount := firstNonEmpty(d.Amt.Value, d.AmtDtls.TxAmt.Amt.Value)
 		if amount == "" {
@@ -352,6 +356,9 @@ func camtRows(n camtEntry, st *camtStatement, entryNum int, split bool, multipli
 		if err != nil {
 			return []statementEntry{camtSplitError(base, fmt.Sprintf("split_batches: %v", err))}
 		}
+		if r, ok := exactAmount(row[config.StatementFieldAmount]); ok {
+			exact.Add(exact, r)
+		}
 		rows = append(rows, statementEntry{fields: row})
 	}
 	total, err := parseAmount(base[config.StatementFieldAmount], ".", "", multiplier)
@@ -359,7 +366,17 @@ func camtRows(n camtEntry, st *camtStatement, entryNum int, split bool, multipli
 		return []statementEntry{camtSplitError(base, fmt.Sprintf("split_batches: the %d transaction details sum to %s, not the entry amount %s",
 			len(details), formatMinor(sum, multiplier), base[config.StatementFieldAmount]))}
 	}
+	if entry, ok := exactAmount(base[config.StatementFieldAmount]); ok && entry.Cmp(exact) != 0 {
+		return []statementEntry{camtSplitError(base, fmt.Sprintf("split_batches: the %d transaction details sum to %s before rounding, not the entry amount %s",
+			len(details), strings.TrimSuffix(strings.TrimRight(exact.FloatString(18), "0"), "."), base[config.StatementFieldAmount]))}
+	}
 	return rows
+}
+
+// exactAmount reads an amount as written. It reports false for a form that
+// only parseAmount accepts.
+func exactAmount(amount string) (*big.Rat, bool) {
+	return new(big.Rat).SetString(strings.TrimSpace(amount))
 }
 
 // applyCAMTDetails copies one TxDtls onto a row. The counterparty is the

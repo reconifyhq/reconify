@@ -93,17 +93,37 @@ func configErrDetails(msg string, details map[string]any) *Error {
 type validationDetail struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`
+	// DidYouMean is set for an unknown key under config validate --strict.
+	DidYouMean string `json:"did_you_mean,omitempty"`
 }
 
 // validationErr reports structural config validation failures. msg keeps the
 // historical human text; details.errors carries every {path, message} entry.
-func validationErr(msg string, errs []error) *Error {
+// A misspelled key often causes the failure, so details.warnings lists the
+// unknown ones.
+func validationErr(msg string, errs []error, unknown []config.UnknownKey) *Error {
 	entries := config.ValidationErrors(errs)
 	list := make([]validationDetail, 0, len(entries))
 	for _, entry := range entries {
 		list = append(list, validationDetail{Path: entry.Path, Message: entry.Message})
 	}
-	return configErrDetails(msg, map[string]any{"errors": list})
+	details := map[string]any{"errors": list}
+	if len(unknown) > 0 {
+		details["warnings"] = configWarnings(unknown)
+	}
+	return configErrDetails(msg, details)
+}
+
+// strictValidationErr is validationErr for config validate --strict: unknown
+// keys are entries of details.errors, after the structural ones.
+func strictValidationErr(msg string, errs []error, unknown []config.UnknownKey) *Error {
+	err := validationErr(msg, errs, nil)
+	list, _ := err.Diagnostic.Details["errors"].([]validationDetail)
+	for _, key := range unknown {
+		list = append(list, validationDetail{Path: key.Path, Message: key.Problem(), DidYouMean: key.DidYouMean})
+	}
+	err.Diagnostic.Details["errors"] = list
+	return err
 }
 
 // usageErr reports a command-line usage mistake. cmd supplies the usage line

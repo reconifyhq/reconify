@@ -125,7 +125,7 @@ func parseJSONEach(
 			}
 			return fmt.Errorf("%s: trailing JSON after array", filePath)
 		}
-		recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
+		recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance, normalizer)
 		return nil
 	}
 
@@ -159,7 +159,7 @@ func parseJSONEach(
 			return err
 		}
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance, normalizer)
 
 	return nil
 }

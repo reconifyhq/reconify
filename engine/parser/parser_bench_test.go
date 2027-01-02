@@ -77,11 +77,11 @@ func benchmarkParseAmount(b *testing.B, cells []string, decimal, thousands strin
 	b.ResetTimer()
 	var sum int64
 	for i := 0; i < b.N; i++ {
-		v, _, err := parseAmountCurrency(cells[i%len(cells)], decimal, thousands, 100, false)
+		v, err := parseAmountCell(cells[i%len(cells)], decimal, thousands, 100, false)
 		if err != nil {
 			b.Fatal(err)
 		}
-		sum += v
+		sum += v.minor
 	}
 	benchAmountSink = sum
 }

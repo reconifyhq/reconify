@@ -114,7 +114,7 @@ func statementDiagnosticRule() *jsonschema.Schema {
 						"reason": {
 							Type:        "string",
 							Description: "Why the file was refused.",
-							Enum:        []any{"malformed", "doctype_forbidden", "depth_exceeded", "unsupported_document", "charset_unsupported"},
+							Enum:        []any{"malformed", "doctype_forbidden", "depth_exceeded", "unsupported_document", "charset_unsupported", "extra_precision"},
 						},
 						"detail": str("Human-readable description of the problem."),
 					},

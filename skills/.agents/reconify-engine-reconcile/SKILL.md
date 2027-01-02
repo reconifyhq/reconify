@@ -166,6 +166,11 @@ Compare the summary counters with the expected business scenario. A surprising c
 to investigate; read `../reconify-engine-debug/SKILL.md`, correct the earliest unsupported mapping or
 policy decision, and rerun from config validation.
 
+Read `warnings` in the result and the `skipped_rows`, `rounded_rows`, `rounded_balance`, `empty_currency`, and
+`balance_mismatch` findings in the explanation, even when every row matched: rounded amounts can match
+amounts they differ from, and a row without a currency matches any currency. Correct the config or
+report each one; the rows and counts are in `summary.inputs` and `summary.balances`.
+
 This checkpoint is complete when the explanation names the same counters as the result and every
 surprising difference is either corrected or reported as unresolved.
 

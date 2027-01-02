@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/reconifyhq/reconify/engine/parser"
 )
@@ -19,9 +20,12 @@ func mixedCurrencyErr(err error) *Error {
 	if !errors.As(err, &mixed) {
 		return nil
 	}
+	hint := "One amount column mixes currencies. Split the file by currency, or add a currency column and map it with `currency_col`. Set `parser.strict_amounts: true` to reject symbols in amounts instead."
+	if symbol := mixed.SharedSymbol(); symbol != "" {
+		hint = fmt.Sprintf("Several currencies are written %q. If the whole file is in one of them, state it with `parser.currency`. ", symbol) + hint
+	}
 	return newCLIError(ErrCodeConfig, "config_error", mixed.Error(),
-		diagnosticCodeInputMixedCurrency, diagnosticCategoryInput,
-		"One amount column mixes currencies. Split the file by currency, or add a currency column and map it with `currency_col`. Set `parser.strict_amounts: true` to reject symbols in amounts instead.",
+		diagnosticCodeInputMixedCurrency, diagnosticCategoryInput, hint,
 		map[string]any{
 			"source":    mixed.Source,
 			"file":      mixed.File,

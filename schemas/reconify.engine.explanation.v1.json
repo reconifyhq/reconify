@@ -181,6 +181,45 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "rows_rounded": {
+                    "type": "integer"
+                  },
+                  "rounded_rows": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer"
+                        },
+                        "sheet": {
+                          "type": "string"
+                        },
+                        "column": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "row",
+                        "column",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "rows_without_currency": {
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -218,6 +257,9 @@
                   "opening_from": {
                     "type": "string"
                   },
+                  "opening_rounded_from": {
+                    "type": "string"
+                  },
                   "movement_minor": {
                     "type": "integer"
                   },
@@ -228,6 +270,9 @@
                     ]
                   },
                   "closing_from": {
+                    "type": "string"
+                  },
+                  "closing_rounded_from": {
                     "type": "string"
                   },
                   "computed_closing_minor": {
@@ -454,6 +499,45 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "rows_rounded": {
+                      "type": "integer"
+                    },
+                    "rounded_rows": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "row": {
+                            "type": "integer"
+                          },
+                          "sheet": {
+                            "type": "string"
+                          },
+                          "column": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "row",
+                          "column",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rows_without_currency": {
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -491,6 +575,9 @@
                     "opening_from": {
                       "type": "string"
                     },
+                    "opening_rounded_from": {
+                      "type": "string"
+                    },
                     "movement_minor": {
                       "type": "integer"
                     },
@@ -501,6 +588,9 @@
                       ]
                     },
                     "closing_from": {
+                      "type": "string"
+                    },
+                    "closing_rounded_from": {
                       "type": "string"
                     },
                     "computed_closing_minor": {

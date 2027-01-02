@@ -234,7 +234,8 @@
                           "doctype_forbidden",
                           "depth_exceeded",
                           "unsupported_document",
-                          "charset_unsupported"
+                          "charset_unsupported",
+                          "extra_precision"
                         ]
                       },
                       "source": {

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/reconifyhq/reconify/config"
+	"github.com/reconifyhq/reconify/engine/domain"
 	"github.com/reconifyhq/reconify/engine/parser"
 	"github.com/reconifyhq/reconify/schemas"
 )
@@ -259,7 +260,7 @@ func TestMatchCurrencyAndLineTotal(t *testing.T) {
 	}
 	first := report.Lines[0]
 	if first.Status != schemas.ThreeWayStatusPriceVariance || strings.Join(first.Issues, ",") != schemas.ThreeWayIssueCurrencyMismatch ||
-		first.Invoices[0].Price.Status != schemas.ThreeWayPriceUnchecked || first.Currency != "EUR" || first.Invoices[0].Currency != "USD" {
+		first.Invoices[0].Price.Status != schemas.ThreeWayPriceUnchecked || first.Currency != "EUR" || first.Invoices[0].Currency != "$" {
 		t.Fatalf("currency mismatch line = %+v", first)
 	}
 	second := report.Lines[1]
@@ -275,6 +276,83 @@ func TestMatchCurrencyAndLineTotal(t *testing.T) {
 	}
 	if len(report.Summary.Totals) != 2 || report.Summary.Totals[0].Currency != "" || report.Summary.Totals[1].Currency != "EUR" {
 		t.Fatalf("totals = %+v", report.Summary.Totals)
+	}
+}
+
+func TestMatchReportsRoundedLineTotals(t *testing.T) {
+	inputs := writeFiles(t, map[string]string{
+		"po.csv":  "po,line,qty,amount\nP1,1,1,10.005\nP1,2,1,5.0000\n",
+		"gr.csv":  "po,line,qty\nP1,1,1\nP1,2,1\n",
+		"inv.csv": "po,line,qty,unit_price,amount\nP1,1,1,10.01,10.01\nP1,2,1,5,5\n",
+	})
+	report, err := Match(context.Background(), inputs, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	po := report.Documents.PurchaseOrders
+	want := domain.RoundedRow{File: "po.csv", Row: 2, Column: "amount", Value: "10.005"}
+	if po.RowsRounded != 1 || len(po.RoundedRows) != 1 || po.RoundedRows[0] != want || report.Documents.Invoices.RowsRounded != 0 {
+		t.Fatalf("documents = %+v", report.Documents)
+	}
+	if len(report.Warnings) != 1 || !strings.Contains(report.Warnings[0], `"purchase_orders": rounded amounts in 1 row`) {
+		t.Fatalf("warnings = %q", report.Warnings)
+	}
+	// The unit price derived from the total keeps its decimals, so the
+	// rounded total does not make two different prices equal.
+	if first := report.Lines[0]; first.UnitPriceMinor != "1000.5" || *first.PurchaseOrder.AmountMinor != 1001 ||
+		first.Status != schemas.ThreeWayStatusPriceVariance || report.Lines[1].Status != schemas.ThreeWayStatusMatched {
+		t.Fatalf("lines = %+v", report.Lines)
+	}
+
+	inputs.PurchaseOrders.Parser.OnExtraPrecision = config.ExtraPrecisionFail
+	_, err = Match(context.Background(), inputs, Options{})
+	var rowErr *parser.RowError
+	if !errors.As(err, &rowErr) || !rowErr.ExtraPrecision || rowErr.Row != 2 || rowErr.Column != "amount" || rowErr.Value != "10.005" {
+		t.Fatalf("fail: err = %v", err)
+	}
+}
+
+func TestMatchDoesNotGuessSharedSymbols(t *testing.T) {
+	inputs := writeFiles(t, map[string]string{
+		"po.csv":  "po,line,qty,unit_price,currency\nP1,1,1,10,CAD\n",
+		"gr.csv":  "po,line,qty\nP1,1,1\n",
+		"inv.csv": "po,line,qty,unit_price\nP1,1,1,$10.00\n",
+	})
+	match := func(currency string) (schemas.ThreeWay, error) {
+		inputs.Invoices.Parser.Currency = currency
+		return Match(context.Background(), inputs, Options{})
+	}
+	report, err := match("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := report.Lines[0]; strings.Join(got.Issues, ",") != schemas.ThreeWayIssueCurrencyMismatch || got.Invoices[0].Currency != "$" {
+		t.Fatalf("line = %+v", got)
+	}
+	if len(report.Warnings) != 1 || !strings.Contains(report.Warnings[0], "three_way.invoices.parser.currency") {
+		t.Fatalf("warnings = %q", report.Warnings)
+	}
+	if report, err = match("CAD"); err != nil || report.Lines[0].Status != schemas.ThreeWayStatusMatched || report.Warnings != nil {
+		t.Fatalf("CAD stated: %+v, %v", report.Lines, err)
+	}
+	if report, err = match("USD"); err != nil || report.Lines[0].Invoices[0].Currency != "USD" || report.Lines[0].Status != schemas.ThreeWayStatusPriceVariance {
+		t.Fatalf("USD stated: %+v, %v", report.Lines, err)
+	}
+	var rowErr *parser.RowError
+	if _, err = match("EUR"); !errors.As(err, &rowErr) || rowErr.Column != "unit_price" || rowErr.Value != "$10.00" {
+		t.Fatalf("EUR stated: err = %v", err)
+	}
+}
+
+func TestMatchAmountCodeSettlesTheSymbol(t *testing.T) {
+	inputs := writeFiles(t, map[string]string{
+		"po.csv":  "po,line,qty,unit_price,currency\nP1,1,1,10,CAD\n",
+		"gr.csv":  "po,line,qty\nP1,1,1\n",
+		"inv.csv": "po,line,qty,unit_price,amount\nP1,1,1,$10.00,CAD 10.00\n",
+	})
+	report, err := Match(context.Background(), inputs, Options{})
+	if err != nil || report.Lines[0].Invoices[0].Currency != "CAD" || report.Lines[0].Status != schemas.ThreeWayStatusMatched {
+		t.Fatalf("lines = %+v, err = %v", report.Lines, err)
 	}
 }
 

@@ -31,6 +31,10 @@ One tagged JSON event per line.
 {"schema":"reconify.engine.result.v1","type":"summary","data":{}}
 ```
 
+A `warning` event (`code`, `message`) precedes the summary for anything the reader should know about the input, such as rounded amounts or rows without a currency. See [Warnings](./result-schema#warnings).
+
+The `summary` is the last line, so warnings never follow it. Skip a `type` you do not know: new ones can be added in any release.
+
 NDJSON is streaming, O(1) for result writing, and crash-safe for already-written lines.
 Every envelope carries the same `schema` identifier; event names remain stable.
 
@@ -49,15 +53,37 @@ The header, in order:
 | `left_id`, `left_date`, `left_amount_minor`, `left_ref`, `left_name`, `left_currency` | the left row of a pair, unmatched left, financial events, and group events with a single left row |
 | `right_id`, `right_date`, `right_amount_minor`, `right_ref`, `right_name`, `right_currency` | the right row of a one-to-one pair or unmatched right; empty for group events |
 | `diff_minor`, `days_diff` | `amount_diff`, `timing_diff`, and the grouped, many-to-many diff events |
-| `source`, `reference`, `dup_count` | `duplicate`, `skipped_row`, and `balance` events |
+| `source`, `reference`, `dup_count` | `duplicate`, `skipped_row`, `rounded_row`, `empty_currency`, `balance`, and `rounded_balance` events |
 | `total_left` through `reconciled_rate_pct` | `summary` |
 | `financial_field`, `financial_actual`, `financial_expected`, `financial_diff_minor`, `financial_status` | financial and settlement events |
 | `left_file`, `left_sheet`, `left_row`, `left_line`, `right_file`, `right_sheet`, `right_row`, `right_line` | source location of the row |
 | `rows_skipped`, `skipped_column`, `skipped_value`, `skipped_reason` | `skipped_row` and `summary` |
 | `balance_opening_minor` through `balance_reason` | `balance` |
 | `group_key`, `left_count`, `right_count`, `left_ids`, `right_ids`, `left_total_minor`, `right_total_minor`, `group_reason`, `alternative_count` | group events (below); empty for every other row |
+| `rows_rounded`, `rounded_column`, `rounded_value` | `rounded_row`, one per rounded cell; `rounded_balance`, with `opening` or `closing` in `rounded_column`; `rows_rounded` is on `summary` |
+| `rows_without_currency` | `empty_currency` and `summary` |
 
-The nine group columns at the end were added with group support. A file with no group events is the same as before apart from these trailing empty cells, so a reader that selects columns by name is unaffected; a reader that asserts the column count or takes the last column by position must be updated.
+New columns are empty for events that do not use them, so a reader that selects columns by name is unaffected; a reader that asserts the column count or takes the last column by position must be updated.
+
+### Reading results across versions
+
+Columns and events are added over time; existing ones keep their name, order, and meaning. A reader that follows these rules keeps working:
+
+- **CSV**: select columns by header name. Do not assert the column count, and do not take the last column by position.
+- **CSV and NDJSON**: branch on `type` and skip the values you do not know. Do not count rows or lines to count transactions; use the `summary`.
+- **JSON**: ignore fields you do not know, or validate against the schema of the installed version (`reconify schema result`).
+
+What changed for readers that do not:
+
+| Version | Format | Change |
+|---|---|---|
+| 0.11.0 | `csv` | 67 columns became 71: `rows_rounded`, `rounded_column`, `rounded_value`, `rows_without_currency` were appended. The last column was `alternative_count` and is now `rows_without_currency`. |
+| 0.11.0 | `csv` | New `type` values `rounded_row`, `rounded_balance`, and `empty_currency`, before the `summary` row. |
+| 0.11.0 | `ndjson` | New `type` value `warning`, before the `summary` line. |
+| 0.11.0 | `json`, `json-stream` | New optional `warnings`, and new optional fields in `summary.inputs[]` and `summary.balances[]`. |
+| 0.10.0 | `csv` | 58 columns became 67: nine group columns were appended, `group_key` through `alternative_count`, and group events are written instead of dropped. |
+
+The new events appear only when there is something to report, so a run over clean inputs writes the same NDJSON as before, and the same CSV apart from the four trailing columns.
 
 ### Group events in CSV
 

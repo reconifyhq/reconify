@@ -138,17 +138,23 @@ func (t *tableWriter) WriteSummary(s Summary) error {
 	return nil
 }
 
-// filteredNote lists sources whose filter excluded rows and sources that
-// skipped rows that failed to parse, e.g.
-// " filtered=ledger:150/300 skipped=invoices:1/40".
+// filteredNote lists sources whose filter excluded rows, sources that skipped
+// rows that failed to parse, and sources with rounded amounts or rows without
+// a currency, e.g. " filtered=ledger:150/300 skipped=invoices:1/40".
 func filteredNote(inputs []InputSummary) string {
-	var filtered, skipped []string
+	var filtered, skipped, rounded, noCurrency []string
 	for _, input := range inputs {
 		if input.RowsFiltered > 0 {
 			filtered = append(filtered, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsFiltered, input.RowsRead))
 		}
 		if input.RowsSkipped > 0 {
 			skipped = append(skipped, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsSkipped, input.RowsRead))
+		}
+		if input.RowsRounded > 0 {
+			rounded = append(rounded, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsRounded, input.RowsRead))
+		}
+		if input.RowsWithoutCurrency > 0 {
+			noCurrency = append(noCurrency, fmt.Sprintf("%s:%d/%d", input.Source, input.RowsWithoutCurrency, input.RowsRead))
 		}
 	}
 	note := ""
@@ -158,24 +164,39 @@ func filteredNote(inputs []InputSummary) string {
 	if len(skipped) > 0 {
 		note += " skipped=" + strings.Join(skipped, ",")
 	}
+	if len(rounded) > 0 {
+		note += " rounded=" + strings.Join(rounded, ",")
+	}
+	if len(noCurrency) > 0 {
+		note += " no_currency=" + strings.Join(noCurrency, ",")
+	}
 	return note
 }
 
 // balancesNote lists each source's balance check, with the difference in
-// minor units when it failed, e.g. " balances=bank:diff(-1500),ledger:match".
+// minor units when it failed, and the sources whose stated balances were
+// rounded, e.g. " balances=bank:diff(-1500),ledger:match rounded_balance=bank".
 func balancesNote(balances []BalanceSummary) string {
 	if len(balances) == 0 {
 		return ""
 	}
 	parts := make([]string, 0, len(balances))
+	var rounded []string
 	for _, b := range balances {
+		if b.OpeningRoundedFrom != "" || b.ClosingRoundedFrom != "" {
+			rounded = append(rounded, b.Source)
+		}
 		part := b.Source + ":" + b.Status
 		if b.Status == BalanceDiff && b.DifferenceMinor != nil {
 			part += fmt.Sprintf("(%d)", *b.DifferenceMinor)
 		}
 		parts = append(parts, part)
 	}
-	return " balances=" + strings.Join(parts, ",")
+	note := " balances=" + strings.Join(parts, ",")
+	if len(rounded) > 0 {
+		note += " rounded_balance=" + strings.Join(rounded, ",")
+	}
+	return note
 }
 
 func (t *tableWriter) WriteFinancialEffectMatch(f FinancialEffectFinding) error {

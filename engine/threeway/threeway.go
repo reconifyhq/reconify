@@ -87,6 +87,10 @@ type document struct {
 	cols     map[string]string
 	detected []string
 	file     string
+	// rowsRounded counts rows with a rounded line total, and rounded lists
+	// the first of them.
+	rowsRounded int
+	rounded     []domain.RoundedRow
 }
 
 // Match reads the three documents and returns the deterministic three-way
@@ -132,6 +136,7 @@ func Match(ctx context.Context, inputs Inputs, opts Options) (schemas.ThreeWay, 
 		}
 		report.Lines = append(report.Lines, out)
 	}
+	report.Warnings = m.warnings(docs)
 	if !hasDocuments(docs[config.ThreeWayInvoices]) {
 		m.billed = nil
 	}
@@ -142,7 +147,26 @@ func Match(ctx context.Context, inputs Inputs, opts Options) (schemas.ThreeWay, 
 }
 
 func (d *document) report() schemas.ThreeWayDocument {
-	return schemas.ThreeWayDocument{File: d.file, Rows: len(d.rows), Columns: reportColumns(d.cols), Detected: d.detected}
+	return schemas.ThreeWayDocument{File: d.file, Rows: len(d.rows), RowsRounded: d.rowsRounded, RoundedRows: d.rounded,
+		Columns: reportColumns(d.cols), Detected: d.detected}
+}
+
+// warnings lists what the reader should know about the inputs: documents with
+// rounded line totals, and documents whose currency is only a shared symbol
+// where another document names a different one.
+func (m *matcher) warnings(docs map[string]*document) []string {
+	var out []string
+	for _, role := range config.ThreeWayRoles {
+		if d := docs[role]; d.rowsRounded > 0 {
+			out = append(out, domain.RoundedRowsMessage(role, d.rowsRounded, d.rounded))
+		}
+	}
+	for _, role := range config.ThreeWayRoles {
+		if symbol := m.sharedSymbols[role]; symbol != "" {
+			out = append(out, fmt.Sprintf("%s: %q is shared by several currencies, so its lines are not compared with lines in another currency; state it with three_way.%s.parser.currency", role, symbol, role))
+		}
+	}
+	return out
 }
 
 func readDocument(ctx context.Context, role string, in Input) (*document, error) {
@@ -187,6 +211,7 @@ func readDocument(ctx context.Context, role string, in Input) (*document, error)
 		}
 		r := row{document: cell(fieldDocument), po: cell(fieldPONumber), line: cell(fieldLine), item: cell(fieldItem),
 			currency: strings.ToUpper(cell(fieldCurrency)), loc: loc}
+		var exactAmount *big.Rat
 		qtyCell := cell(fieldQuantity)
 		if qtyCell == "" {
 			return nil, rowErr(fieldQuantity, fmt.Sprintf("quantity column %q is empty", cols[fieldQuantity]))
@@ -194,26 +219,41 @@ func readDocument(ctx context.Context, role string, in Input) (*document, error)
 		if r.qty, err = parseDecimal(qtyCell, p.Decimal, p.Thousands); err != nil {
 			return nil, rowErr(fieldQuantity, fmt.Sprintf("quantity column %q: %v", cols[fieldQuantity], err))
 		}
-		symbolCurrency := ""
+		token := ""
 		if c := cell(fieldUnitPrice); c != "" {
 			price, cur, err := parseMoney(c, p.Decimal, p.Thousands, mult, p.StrictAmounts)
 			if err != nil {
 				return nil, rowErr(fieldUnitPrice, fmt.Sprintf("unit price column %q: %v", cols[fieldUnitPrice], err))
 			}
-			r.unitPrice, symbolCurrency = price, cur
+			r.unitPrice, token = price, cur
 		}
 		if c := cell(fieldAmount); c != "" {
 			amount, cur, err := parseMoney(c, p.Decimal, p.Thousands, mult, p.StrictAmounts)
 			if err != nil {
 				return nil, rowErr(fieldAmount, fmt.Sprintf("amount column %q: %v", cols[fieldAmount], err))
 			}
+			if !amount.IsInt() {
+				value := strings.TrimSpace(c)
+				if p.OnExtraPrecision == config.ExtraPrecisionFail {
+					return nil, &parser.RowError{Source: role, File: in.File, Row: loc.Row, Sheet: loc.Sheet, Column: cols[fieldAmount], Value: value,
+						Reason: parser.ExtraPrecisionReason(value, mult), ExtraPrecision: true}
+				}
+				doc.rowsRounded++
+				if len(doc.rounded) < domain.MaxRoundedRowsListed {
+					doc.rounded = append(doc.rounded, domain.RoundedRow{File: in.File, Row: loc.Row, Sheet: loc.Sheet, Column: cols[fieldAmount], Value: value})
+				}
+			}
 			minor, err := minorUnits(amount)
 			if err != nil {
 				return nil, rowErr(fieldAmount, fmt.Sprintf("amount column %q: %v", cols[fieldAmount], err))
 			}
-			r.amount = &minor
-			if symbolCurrency == "" {
-				symbolCurrency = cur
+			r.amount, exactAmount = &minor, amount
+			// A code in the amount says which currency a shared symbol in the
+			// unit price means.
+			if token == "" {
+				token = cur
+			} else if code, err := parser.ResolveCurrency(cur, token); err == nil && config.IsCurrencyCode(cur) {
+				token = code
 			}
 		}
 		if role != config.ThreeWayGoodsReceipts && r.unitPrice == nil && r.amount == nil {
@@ -223,13 +263,20 @@ func readDocument(ctx context.Context, role string, in Input) (*document, error)
 			}
 			return nil, rowErr(field, fmt.Sprintf("%s column %q is empty", strings.ReplaceAll(field, "_", " "), cols[field]))
 		}
-		// A unit price derived from the amount when the file has none.
+		// A unit price derived from the amount, before rounding, when the file
+		// has none.
 		if r.unitPrice == nil && r.amount != nil && r.qty.Sign() != 0 {
-			r.unitPrice = new(big.Rat).Quo(new(big.Rat).SetInt64(*r.amount), r.qty)
+			r.unitPrice = new(big.Rat).Quo(exactAmount, r.qty)
 			r.priceDerived = true
 		}
 		if r.currency == "" {
-			r.currency = strings.ToUpper(symbolCurrency)
+			if r.currency, err = parser.ResolveCurrency(p.Currency, token); err != nil {
+				field := fieldUnitPrice
+				if cell(field) == "" {
+					field = fieldAmount
+				}
+				return nil, rowErr(field, fmt.Sprintf("parser.currency is %s, but %v", p.Currency, err))
+			}
 		}
 		doc.rows = append(doc.rows, r)
 	}
@@ -318,6 +365,9 @@ type matcher struct {
 	// billed holds each invoice row's amount and expected amount, in
 	// line order, for the per-invoice totals.
 	billed []billed
+	// sharedSymbols holds, by document role, a currency symbol that several
+	// currencies use and that kept a line from being compared.
+	sharedSymbols map[string]string
 }
 
 // billed is one invoice row's contribution to its invoice's totals.
@@ -330,7 +380,7 @@ func newMatcher(matchOn string, t config.ThreeWayTolerances) *matcher {
 	return &matcher{
 		matchOn: matchOn, pricePct: ratFromFloat(t.PricePercent), priceMinor: ratFromFloat(t.PriceMinor),
 		qtyAbs: ratFromFloat(t.Quantity), qtyPct: ratFromFloat(t.QuantityPercent), amountTol: t.AmountMinor,
-		byKey: map[string]*line{},
+		byKey: map[string]*line{}, sharedSymbols: map[string]string{},
 	}
 }
 
@@ -531,6 +581,12 @@ func (m *matcher) priceCheck(po *row, r row, issues map[string]bool) *schemas.Th
 	check.ExpectedMinor = formatDecimal(po.unitPrice)
 	if po.currency != "" && r.currency != "" && po.currency != r.currency {
 		issues[schemas.ThreeWayIssueCurrencyMismatch] = true
+		if parser.IsSharedSymbol(po.currency) {
+			m.sharedSymbols[config.ThreeWayPurchaseOrders] = po.currency
+		}
+		if parser.IsSharedSymbol(r.currency) {
+			m.sharedSymbols[config.ThreeWayInvoices] = r.currency
+		}
 		return check
 	}
 	delta := sub(r.unitPrice, po.unitPrice)

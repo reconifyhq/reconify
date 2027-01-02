@@ -305,19 +305,28 @@ with these clarified applications:
 - A source amount column that mixes currency symbols or codes (`$` on one row, `€` on another) returns exit
   code `2` with diagnostic code `INPUT_MIXED_CURRENCY` (category `input`) and legacy code `config_error`.
   `details` carries `source`, `file`, `column`, `row` (the first row with the second currency, header as row
-  1), `found`, `first`, and `first_row`.
+  1), `found`, `first`, and `first_row`. `$`, `£`, `¥`, and `₩` are shared by several currencies and are
+  reported as written; next to a code such as `USD` they fail too, unless `parser.currency` is set.
 - A data row whose date, amount, debit/credit, or financial cell is empty or does not parse returns exit
   code `2` with diagnostic code `ROW_PARSE_ERROR` (category `input`) and legacy code `config_error`.
   `details` carries `source`, `file`, `row` (header as row 1; the object number for JSON), `sheet` for
   XLSX, `column`, `value`, and `reason`. A source with `parser.on_row_error: skip` (or, for blank amounts
   only, `parser.skip_blank_amount: true`) instead leaves such rows out of matching and lists them in
   `summary.inputs[].skipped_rows`, with the count in `rows_skipped`; `explain` reports a `skipped_rows`
-  finding.
+  finding. With `parser.on_extra_precision: fail`, an amount with more decimals than `multiplier` can hold is
+  the same diagnostic; by default it is rounded, counted in `rows_rounded`, and listed in `rounded_rows`.
+- `config validate` returns exit code `0` for a config with unknown keys, which have no effect, and under
+  `--agent` writes `{"valid", "config", "warnings"}` to stdout, each warning with `code` (`unknown_key`),
+  `path`, `message`, and `did_you_mean` when a known key is close. With `--strict`, unknown keys return exit
+  code `2` with `CONFIG_INVALID` and are entries of `details.errors`, with `did_you_mean`. When validation fails, `CONFIG_INVALID`
+  carries them in `details.warnings`. Other commands that load the config print them on stderr as `warning:`
+  lines, which come before a diagnostic envelope if the command then fails.
 - A bank statement file (`ofx`, `camt053`, `mt940`) that cannot be read as a whole returns exit code `2`
   with diagnostic code `INPUT_STATEMENT_INVALID` (category `input`) and legacy code `config_error`.
   `details` carries `format`, `source`, `file`, `line` when known, `detail`, and `reason`: `malformed`,
   `doctype_forbidden` (the file declares a DOCTYPE or entities, refused to rule out entity expansion),
-  `depth_exceeded`, `unsupported_document` (not a statement of the format), or `charset_unsupported`. One
+  `depth_exceeded`, `unsupported_document` (not a statement of the format), `charset_unsupported`, or `extra_precision` (a stated
+  balance with more decimals than `multiplier` can hold, under `parser.on_extra_precision: fail`). One
   entry that does not parse is `ROW_PARSE_ERROR` instead, with `row` the entry's position.
 - `verify` returns exit code `0` when every check passes or is skipped. Any failing check returns exit
   code `2` with legacy code `config_error`: `CONFIG_INVALID` when the config is invalid, otherwise
