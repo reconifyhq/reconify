@@ -2,12 +2,16 @@ package parser
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/reconifyhq/reconify/config"
 )
 
 // currencySymbol maps a written currency symbol to its ISO 4217 code. iso is
-// empty when the symbol is ambiguous (for example "¥" is JPY or CNY); such a
-// symbol is still stripped and tracked, but under its own text.
+// empty when several currencies share the symbol (see sharedSymbols): such a
+// symbol is still stripped and tracked, but under its own text, because
+// reading "$" as USD would be a guess.
 type currencySymbol struct {
 	symbol string
 	iso    string
@@ -17,28 +21,49 @@ type currencySymbol struct {
 // it contains ("R$" and "US$" before "$").
 var currencySymbols = []currencySymbol{
 	{"US$", "USD"}, {"R$", "BRL"},
-	{"$", "USD"}, {"€", "EUR"}, {"£", "GBP"}, {"¥", ""}, {"₦", "NGN"},
-	{"₹", "INR"}, {"₩", "KRW"}, {"₽", "RUB"}, {"₺", "TRY"}, {"₪", "ILS"},
+	{"$", ""}, {"€", "EUR"}, {"£", ""}, {"¥", ""}, {"₦", "NGN"},
+	{"₹", "INR"}, {"₩", ""}, {"₽", "RUB"}, {"₺", "TRY"}, {"₪", "ILS"},
 	{"₫", "VND"}, {"₱", "PHP"}, {"฿", "THB"}, {"₴", "UAH"}, {"₵", "GHS"},
 	{"₡", "CRC"}, {"₸", "KZT"}, {"₼", "AZN"}, {"₾", "GEL"},
 }
 
-// isoCurrencyCodes is the set of ISO 4217 alphabetic codes accepted as a
-// currency token. Membership is required so an arbitrary three-letter word
-// next to a number is rejected instead of silently dropped.
-var isoCurrencyCodes = func() map[string]struct{} {
-	codes := strings.Fields(`AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN
-		BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP
-		GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
-		LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB
-		PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB
-		TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL`)
-	m := make(map[string]struct{}, len(codes))
-	for _, c := range codes {
-		m[c] = struct{}{}
+// sharedSymbols lists the currencies written with a symbol that more than one
+// uses. Only parser.currency settles which one a cell means; without it the
+// symbol is reported as written.
+var sharedSymbols = map[string][]string{
+	"$": {"USD", "ARS", "AUD", "BBD", "BMD", "BND", "BSD", "BZD", "CAD", "CLP", "COP", "CUP", "DOP", "FJD", "GYD",
+		"HKD", "JMD", "KYD", "LRD", "MXN", "NAD", "NZD", "SBD", "SGD", "SRD", "TTD", "TWD", "UYU", "XCD"},
+	"£": {"GBP", "EGP", "FKP", "GIP", "LBP", "SDG", "SHP", "SSP", "SYP"},
+	"¥": {"JPY", "CNY"},
+	"₩": {"KRW", "KPW"},
+}
+
+// IsSharedSymbol reports whether token is a currency symbol that several
+// currencies use, such as "$", so that it does not name one by itself.
+func IsSharedSymbol(token string) bool {
+	_, ok := sharedSymbols[token]
+	return ok
+}
+
+// ResolveCurrency returns the currency an amount is in, from the one its
+// source states (parser.currency, "" for none) and the symbol or code its cell
+// carried ("" for none). A code, or a symbol only one currency uses, wins over
+// the stated currency. A shared symbol is read as the stated currency when
+// that one uses it, is returned as written when none is stated, and is an
+// error when it contradicts the stated one: which currency was meant is then
+// unknown.
+func ResolveCurrency(stated, token string) (string, error) {
+	if token == "" {
+		return stated, nil
 	}
-	return m
-}()
+	if stated == "" || !IsSharedSymbol(token) {
+		return canonicalOf(token), nil
+	}
+	if slices.Contains(sharedSymbols[token], stated) {
+		return stated, nil
+	}
+	return "", fmt.Errorf("the amount is written with %q, which is not a %s symbol and is shared by several currencies", token, stated)
+}
 
 // leadingNumeric and trailingNumeric mark the bytes a plain numeric cell may
 // start and end with once one sign or parenthesis is set aside.
@@ -56,7 +81,7 @@ var leadingNumeric, trailingNumeric = func() (lead, trail [256]bool) {
 // fast path: a leading sign or "(" and a trailing ")" are skipped, then the
 // first and last byte are looked up in a table. Anything else (a symbol or
 // letter, a trailing sign, a non-ASCII byte) returns false and is handled by
-// stripCurrency.
+// splitCurrency.
 func plainEdges(s string) bool {
 	i, j := 0, len(s)-1
 	switch s[0] {
@@ -72,20 +97,14 @@ func plainEdges(s string) bool {
 	return leadingNumeric[s[i]] && trailingNumeric[s[j]]
 }
 
-// stripCurrency removes one leading or trailing currency symbol or ISO 4217
+// splitCurrency removes one leading or trailing currency symbol or ISO 4217
 // code from the trimmed, non-empty cell s and returns the remainder together
-// with the canonical currency token ("" when there was none). A sign or
+// with the token as written ("$", "EUR"; "" when there was none). A sign or
 // parenthesis may sit outside or inside the token ("-$45", "$-45", "45.00 €-",
 // "(€45)"), and a trailing sign is moved to the front so the numeric parser
 // sees one canonical form. The remainder is not validated: a second symbol, a
 // symbol in the middle, or no digits at all is left for the numeric parser to
 // reject.
-func stripCurrency(s string) (rest, currency string) {
-	rest, raw := splitCurrency(s)
-	return rest, canonicalOf(raw)
-}
-
-// splitCurrency is stripCurrency returning the token as written ("$", "EUR").
 func splitCurrency(s string) (rest, raw string) {
 	rest = s
 	if r, t, ok := stripLeadingToken(s); ok {
@@ -100,8 +119,8 @@ func splitCurrency(s string) (rest, raw string) {
 // code from an amount cell, the way ParseAmount does. It returns the cell
 // without it (trimmed, with a trailing sign moved to the front), the token as
 // written ("$", "EUR"), and its canonical form: the ISO 4217 code for a known
-// symbol or code ("$" and "USD" both give "USD"), or the symbol itself when it
-// has no single code ("¥"). The remainder is not validated as a number.
+// symbol or code ("€" and "EUR" both give "EUR"), or the symbol itself when
+// several currencies share it ("$", "¥"). The remainder is not validated as a number.
 func SplitCurrency(cell string) (rest, raw, currency string) {
 	cell = strings.TrimSpace(cell)
 	if cell == "" || plainEdges(cell) {
@@ -158,7 +177,7 @@ func matchPrefixToken(s string) int {
 		}
 	}
 	if len(s) >= 3 && isUpperAlpha3(s[:3]) && (len(s) == 3 || !isLetter(s[3])) {
-		if _, ok := isoCurrencyCodes[s[:3]]; ok {
+		if config.IsCurrencyCode(s[:3]) {
 			return 3
 		}
 	}
@@ -174,7 +193,7 @@ func matchSuffixToken(s string) int {
 		}
 	}
 	if len(s) >= 3 && isUpperAlpha3(s[len(s)-3:]) && (len(s) == 3 || !isLetter(s[len(s)-4])) {
-		if _, ok := isoCurrencyCodes[s[len(s)-3:]]; ok {
+		if config.IsCurrencyCode(s[len(s)-3:]) {
 			return 3
 		}
 	}
@@ -233,6 +252,22 @@ type MixedCurrencyError struct {
 }
 
 func (e *MixedCurrencyError) Error() string {
-	return fmt.Sprintf("%s: row %d: source %q: amount column %q mixes currencies: %s here, but %s at row %d",
+	msg := fmt.Sprintf("%s: row %d: source %q: amount column %q mixes currencies: %s here, but %s at row %d",
 		e.File, e.Row, e.Source, e.Column, e.Found, e.First, e.FirstRow)
+	if symbol := e.SharedSymbol(); symbol != "" {
+		msg += fmt.Sprintf("; %s is shared by several currencies, so parser.currency must say which one it is", symbol)
+	}
+	return msg
+}
+
+// SharedSymbol returns the symbol that stating parser.currency would settle:
+// one that several currencies use, such as "$", next to the code of one of
+// them. It returns "" when the two can only be different currencies.
+func (e *MixedCurrencyError) SharedSymbol() string {
+	for _, pair := range [][2]string{{e.First, e.Found}, {e.Found, e.First}} {
+		if slices.Contains(sharedSymbols[pair[0]], pair[1]) {
+			return pair[0]
+		}
+	}
+	return ""
 }

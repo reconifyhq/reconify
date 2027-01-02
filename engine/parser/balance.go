@@ -41,6 +41,11 @@ type BalanceCount struct {
 	StatementOpening *int64
 	StatementClosing *int64
 	Accounts         int
+	// StatementOpeningValue and StatementClosingValue are the balances as the
+	// file writes them, set only when they have more decimals than the
+	// multiplier can hold, so StatementOpening or StatementClosing is rounded.
+	StatementOpeningValue string
+	StatementClosingValue string
 }
 
 // balancePoint is one row that carried a running balance.
@@ -182,16 +187,14 @@ func (n *rowNormalizer) runningBalance(values map[string]string, fileRowNum int)
 	if value == "" {
 		return nil
 	}
-	balance, currency, err := parseAmountCurrency(value, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
+	balance, err := parseAmountCell(value, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 	if err != nil {
 		return n.rowError(fileRowNum, col, value, err, fmt.Sprintf("parse running balance %q: %v", value, err))
 	}
-	if currency != "" {
-		if err := n.noteCurrency(col, currency, fileRowNum); err != nil {
-			return err
-		}
+	if err := n.noteCell(col, value, balance, fileRowNum); err != nil {
+		return err
 	}
-	n.balance, n.hasBalance = balance, true
+	n.balance, n.hasBalance = balance.minor, true
 	return nil
 }
 
@@ -199,8 +202,11 @@ func (n *rowNormalizer) runningBalance(values map[string]string, fileRowNum int)
 // opening balances the earliest dated one is used, and of the closing
 // balances the latest, so a file of several statements or pages for one
 // account spans them all; equal dates keep file order. A file covering more
-// than one account keeps no balance, as its balances cannot be added up.
-func (t *balanceTally) setStatement(balances []statementBalance, accounts accountSet, multiplier int64, format, source, file string) error {
+// than one account keeps no balance, as its balances cannot be added up. A
+// balance that parser.balance overrides is not read. One with more decimals
+// than the multiplier can hold is a *StatementError under
+// on_extra_precision: fail, and is otherwise rounded and noted.
+func (t *balanceTally) setStatement(balances []statementBalance, accounts accountSet, cfg config.ParserCfg, format, source, file string) error {
 	t.count.Statement = true
 	for _, b := range balances {
 		accounts.add(b.account)
@@ -222,22 +228,36 @@ func (t *balanceTally) setStatement(balances []statementBalance, accounts accoun
 			closing = b
 		}
 	}
-	parse := func(b *statementBalance) (*int64, error) {
+	if cfg.Balance != nil && cfg.Balance.OpeningMinor != nil {
+		opening = nil
+	}
+	if cfg.Balance != nil && cfg.Balance.ClosingMinor != nil {
+		closing = nil
+	}
+	parse := func(b *statementBalance) (minor *int64, rounded string, err error) {
 		if b == nil {
-			return nil, nil
+			return nil, "", nil
 		}
-		v, err := parseAmount(b.amount, ".", "", multiplier)
+		fail := func(reason, detail string) error {
+			return &StatementError{Format: format, Source: source, File: file, Line: b.line, Reason: reason, Detail: detail}
+		}
+		cell, err := parseAmountCell(b.amount, ".", "", cfg.Multiplier, false)
 		if err != nil {
-			return nil, &StatementError{Format: format, Source: source, File: file, Line: b.line,
-				Reason: StatementReasonMalformed, Detail: fmt.Sprintf("balance amount %q: %v", b.amount, err)}
+			return nil, "", fail(StatementReasonMalformed, fmt.Sprintf("balance amount %q: %v", b.amount, err))
 		}
-		return &v, nil
+		if cell.rounded {
+			rounded = strings.TrimSpace(b.amount)
+			if cfg.OnExtraPrecision == config.ExtraPrecisionFail {
+				return nil, "", fail(StatementReasonExtraPrecision, "balance "+ExtraPrecisionReason(rounded, cfg.Multiplier))
+			}
+		}
+		return &cell.minor, rounded, nil
 	}
 	var err error
-	if t.count.StatementOpening, err = parse(opening); err != nil {
+	if t.count.StatementOpening, t.count.StatementOpeningValue, err = parse(opening); err != nil {
 		return err
 	}
-	t.count.StatementClosing, err = parse(closing)
+	t.count.StatementClosing, t.count.StatementClosingValue, err = parse(closing)
 	return err
 }
 
@@ -260,6 +280,7 @@ func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) Bala
 		s.OpeningMinor, s.OpeningFrom = new(*cfg.OpeningMinor), BalanceFromConfig
 	case c.StatementOpening != nil:
 		s.OpeningMinor, s.OpeningFrom = new(*c.StatementOpening), BalanceFromStatement
+		s.OpeningRoundedFrom = c.StatementOpeningValue
 	case c.HasRunning:
 		s.OpeningMinor, s.OpeningFrom = new(c.RunningOpening), BalanceFromRunning
 		usedRunning = true
@@ -269,6 +290,7 @@ func (c BalanceCount) BalanceSummary(source string, cfg *config.BalanceCfg) Bala
 		s.ClosingMinor, s.ClosingFrom = new(*cfg.ClosingMinor), BalanceFromConfig
 	case c.StatementClosing != nil:
 		s.ClosingMinor, s.ClosingFrom = new(*c.StatementClosing), BalanceFromStatement
+		s.ClosingRoundedFrom = c.StatementClosingValue
 	case c.HasRunning:
 		s.ClosingMinor, s.ClosingFrom = new(c.RunningClosing), BalanceFromRunning
 		usedRunning = true

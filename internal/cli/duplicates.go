@@ -167,12 +167,9 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 		}
 		cmd.PrintErrf("Inferred columns: date=%q amount=%q reference=%q counterparty=%q\n", parserCfg.DateCol, amount, parserCfg.RefCol, parserCfg.NameCol)
 	} else {
-		cfg, loadErr := config.Load(getConfigPath())
+		cfg, loadErr := loadConfig(cmd, getConfigPath())
 		if loadErr != nil {
-			return configErrf("failed to load config: %v", loadErr)
-		}
-		if errs := cfg.Validate(); len(errs) > 0 {
-			return validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
+			return loadErr
 		}
 		if sourceName, err = resolveSourceName(cfg, f.source); err != nil {
 			return err
@@ -194,11 +191,8 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 		return err
 	}
 	cmd.PrintErrf("Scanning %q for duplicates...\n", filePath)
-	var inputStats *parser.InputStats
-	if parserCfg.MaySkipRows() {
-		inputStats = parser.NewInputStats()
-		ctx = parser.WithInputStats(ctx, inputStats)
-	}
+	inputStats := parser.NewInputStats()
+	ctx = parser.WithInputStats(ctx, inputStats)
 	report, err := duplicates.Find(ctx, sourceName, absPath, filePath, parserCfg, opts)
 	if err != nil {
 		if limitErr := inputLimitErr(err); limitErr != nil {
@@ -219,7 +213,7 @@ func runDuplicates(cmd *cobra.Command, filePath string, f duplicatesFlags) error
 		cmd.PrintErrf("warning: %s\n", warning)
 	}
 	if count, ok := inputStats.Lookup(sourceName, absPath); ok {
-		writeSkippedRows(cmd.ErrOrStderr(), sourceName, count)
+		writeRowWarnings(cmd.ErrOrStderr(), sourceName, count)
 	}
 	s := report.Summary
 	cmd.PrintErrf("Scanned %d rows: %d duplicate groups (%d exact, %d fuzzy), %d duplicate rows\n",

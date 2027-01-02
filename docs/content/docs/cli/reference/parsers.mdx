@@ -36,6 +36,7 @@ Legacy `.xls` files are not supported.
 | `thousands` | no | Thousands separator; must be one character or empty. |
 | `multiplier` | yes | Converts parsed amount to minor units. Must be greater than zero. Bank statements default to `100`. |
 | `currency_col` | no | Currency code column/key. |
+| `currency` | no | ISO 4217 code for rows that name no currency. See [A source in one currency](#a-source-in-one-currency). |
 | `name_col` | no | Description, merchant, or account name column/key. |
 | `ref_col` | no | Reference, transaction ID, or order ID column/key. |
 | `ref_pattern` | no | Go regular expression applied to the trimmed `ref_col` cell. The first capture group becomes the reference. An unmatched or empty capture leaves the reference empty. |
@@ -43,6 +44,7 @@ Legacy `.xls` files are not supported.
 | `skip_raw` | no | Skip raw row map allocation for lower memory use. |
 | `filter` | no | Keep only rows matching every condition. See [Row filters](#row-filters). |
 | `on_row_error` | no | `fail` (default) or `skip`. See [Rows that fail to parse](#rows-that-fail-to-parse). |
+| `on_extra_precision` | no | `round` (default) or `fail`. See [Amounts with too many decimals](#amounts-with-too-many-decimals). |
 | `statement` | no | Bank statement options: `split_batches` (camt053 only). See [Bank statements](#bank-statements). |
 | `skip_blank_amount` | no | `true` skips only rows with a blank amount. See [Rows that fail to parse](#rows-that-fail-to-parse). |
 | `balance` | no | Statement balances: `running_col`, `opening_minor`, `closing_minor`. See [Statement balances](#statement-balances). |
@@ -162,19 +164,36 @@ With `decimal: ","` and `thousands: " "`, `1 234,56 €` is `123456`, `-45,00 �
 ISO 4217 codes in upper case. Two symbols (`$45€`), a symbol in the middle (`1$234`), a bare symbol,
 or an unknown code is a parse error.
 
-All symbols in one source's amount columns must denote the same currency (`$` and `USD` agree; `$` and
+All symbols in one source's amount columns must denote the same currency (`€` and `EUR` agree; `$` and
 `€` do not). The first row with a different currency fails the run with `INPUT_MIXED_CURRENCY` and names
 the file, source, column, and row; rows without a symbol are accepted. Detection is per file, so
-split mixed exports by currency or map a `currency_col`. `¥` has no single code (JPY or CNY), so it is
-compared as written.
+split mixed exports by currency or map a `currency_col`.
+
+Several currencies use `$`, `£`, `¥`, and `₩`, so Reconify does not guess which one is meant. They are
+compared and reported as written. A column holding both `$10` and `USD 10` therefore fails too, until
+[`currency`](#a-source-in-one-currency) says what `$` is. `US$` is always USD.
 
 `reconify inspect` types such a column as `amount` and reports `amount_format.currency` (an ISO code,
-set only when every row carries the same symbol or code), `currency_symbol`, and `mixed_currency`.
-`config infer` reports the same code as `sources[].currency`; it is informational and does not write a
-config key, because the engine has no fixed-currency setting.
+or a shared symbol as written, set only when every row carries the same one), `currency_symbol`, and `mixed_currency`.
+`config infer` reports the same value as `sources[].currency`; it is informational and does not write a
+config key. Set `currency` to give the rows that currency.
 
 Set `strict_amounts: true` to turn all of this off: a cell with a symbol, or a trailing minus, is then a
 parse error, as in earlier releases.
+
+## A source in one currency
+
+Many ledger and bank exports have no currency column because the whole account is in one currency. State it:
+
+```yaml
+currency: USD
+```
+
+It applies to rows that name no currency of their own: a code in `currency_col`, or a code or unshared symbol in the amount cell, wins. A symbol that several currencies share, such as `$`, is read as the stated currency when it is one of them, so `currency: CAD` reads `$45.00` as CAD. With `currency: EUR`, `$45.00` is a `ROW_PARSE_ERROR`: the file and the config disagree, and the symbol does not say which currency was meant.
+
+The currency is applied before matching. A source stated as `EUR` against one whose rows say `USD` therefore fails as a mixed-currency run instead of matching on the numbers. `config validate` checks that the value is an upper-case ISO 4217 code.
+
+Without `currency`, rows that name no currency match rows in any currency, and a symbol in the amount cell does not set one. When other rows of the run do name a currency, the result says so: the source's entry in `summary.inputs` carries `rows_without_currency`, and the result carries an `empty_currency` warning.
 
 ## Amount examples
 
@@ -193,6 +212,31 @@ multiplier: 1
 ```
 
 `123456` stays `123456`.
+
+## Amounts with too many decimals
+
+`multiplier: 100` holds two decimals. An amount with more, such as `1.005`, is rounded half away from zero to `101`, which also equals `1.01`, so two different amounts can match. The run reports every rounded row: the source's entry in `summary.inputs` carries the count and the cells, up to 100 of them.
+
+```json
+{"source": "bank", "rows_read": 1000, "rows_kept": 1000, "rows_filtered": 0, "rows_rounded": 1000,
+ "rounded_rows": [{"file": "bank.csv", "row": 2, "column": "Amount", "value": "1.005"}]}
+```
+
+`rows_rounded` counts rows, and `rounded_rows` has one entry per cell, so a row with two rounded cells is listed twice. Trailing zeros lose nothing: `1.0100` is not counted. The amount, debit and credit columns, `financials` columns, and `balance.running_col` are checked.
+
+The opening and closing balances that a bank statement file states are checked too. They are not rows, so they are reported in `summary.balances`: `opening_rounded_from` or `closing_rounded_from` holds the balance as written, a `rounded_balance` warning names it, and the table summary adds `rounded_balance=bank`. A balance that `parser.balance` overrides is not read.
+
+[`three-way`](../guides/three-way-match#line-totals-with-too-many-decimals) applies the same rule to line totals.
+
+`reconcile`, `parse`, and `duplicates` print a `rounded_rows` warning on stderr, the table summary adds `rounded=bank:1000/1000`, `reconify explain` reports a `rounded_rows` finding, and `config check-source` warns about its sample.
+
+To keep the decimals, raise `multiplier` on every source of the pair, for example to `1000`; `amount_tolerance_minor` is then in the new unit. To refuse such amounts instead of rounding them:
+
+```yaml
+on_extra_precision: fail
+```
+
+The row is then a `ROW_PARSE_ERROR`, and [`on_row_error`](#rows-that-fail-to-parse) decides whether it stops the run or is skipped and listed. A stated balance is not a row, so it always stops the run, with `INPUT_STATEMENT_INVALID` and reason `extra_precision`.
 
 ## Row filters
 
@@ -340,7 +384,7 @@ A file of several statements or pages for one account spans them all: the earlie
 
 ### Hostile and malformed files
 
-Statement files are parsed as untrusted input. A file that declares a `DOCTYPE` or entities is refused outright, which rules out entity expansion ("billion laughs") and external entity attacks; elements may nest at most 64 levels; and the [input limits](./config#input-limits) apply: `max_input_bytes` before reading, `max_rows` to entries, `max_cell_bytes` to any run of text or tag before it is buffered, and `max_row_bytes` to one entry. A file that cannot be read as a statement fails with `INPUT_STATEMENT_INVALID` (exit `2`), whose `details.reason` is `malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document` (for example a camt.052 report or a pain.001 payment file), or `charset_unsupported`. XML may be UTF-8, ISO-8859-1, or Windows-1252; OFX and MT940 text that is not UTF-8 is read as Windows-1252. A UTF-8 byte order mark is ignored, and a file that starts with a UTF-16 byte order mark is read as UTF-16. One entry that does not parse, such as an MT940 `:61:` line, is a `ROW_PARSE_ERROR` instead.
+Statement files are parsed as untrusted input. A file that declares a `DOCTYPE` or entities is refused outright, which rules out entity expansion ("billion laughs") and external entity attacks; elements may nest at most 64 levels; and the [input limits](./config#input-limits) apply: `max_input_bytes` before reading, `max_rows` to entries, `max_cell_bytes` to any run of text or tag before it is buffered, and `max_row_bytes` to one entry. A file that cannot be read as a statement fails with `INPUT_STATEMENT_INVALID` (exit `2`), whose `details.reason` is `malformed`, `doctype_forbidden`, `depth_exceeded`, `unsupported_document` (for example a camt.052 report or a pain.001 payment file), `charset_unsupported`, or `extra_precision` (a stated balance, under [`on_extra_precision: fail`](#amounts-with-too-many-decimals)). XML may be UTF-8, ISO-8859-1, or Windows-1252; OFX and MT940 text that is not UTF-8 is read as Windows-1252. A UTF-8 byte order mark is ignored, and a file that starts with a UTF-16 byte order mark is read as UTF-16. One entry that does not parse, such as an MT940 `:61:` line, is a `ROW_PARSE_ERROR` instead.
 
 ## Split debit and credit columns
 

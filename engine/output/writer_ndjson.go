@@ -17,6 +17,9 @@ import (
 
 type ndjsonWriter struct {
 	enc *json.Encoder
+	// warningErr is the first error from writing a warning event, which
+	// ObserveWarning cannot return. WriteSummary and Flush report it.
+	warningErr error
 }
 
 func newNDJSONWriter(w io.Writer) *ndjsonWriter {
@@ -52,8 +55,24 @@ func (n *ndjsonWriter) WriteUnmatched(tx Transaction, side string) error {
 	return n.emit("unmatched_"+side, tx)
 }
 func (n *ndjsonWriter) WriteDuplicate(group DuplicateGroup) error { return n.emit("duplicate", group) }
-func (n *ndjsonWriter) WriteSummary(s Summary) error              { return n.emit("summary", s) }
-func (n *ndjsonWriter) Flush() error                              { return nil }
+func (n *ndjsonWriter) WriteSummary(s Summary) error {
+	if n.warningErr != nil {
+		return n.warningErr
+	}
+	return n.emit("summary", s)
+}
+func (n *ndjsonWriter) Flush() error { return n.warningErr }
+
+// ObserveWarning emits one warning line for a warning about the input data.
+// Implements WarningObserver.
+func (n *ndjsonWriter) ObserveWarning(warning Warning) {
+	if !warning.DescribesInput() {
+		return
+	}
+	if err := n.emit("warning", warning); err != nil && n.warningErr == nil {
+		n.warningErr = err
+	}
+}
 
 // WriteSourceSummary emits one source_summary line per counterpart for 1-N
 // source runs. Implements SourceBreakdownWriter.

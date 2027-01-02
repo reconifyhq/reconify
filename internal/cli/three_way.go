@@ -138,12 +138,9 @@ func loadThreeWayConfig(cmd *cobra.Command) (*config.Config, string, error) {
 		}
 		return nil, "", nil
 	}
-	cfg, err := config.Load(path)
+	cfg, err := loadConfig(cmd, path)
 	if err != nil {
-		return nil, "", configErrf("failed to load config: %v", err)
-	}
-	if errs := cfg.Validate(); len(errs) > 0 {
-		return nil, "", validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
+		return nil, "", err
 	}
 	dir, err := filepath.Abs(filepath.Dir(path))
 	if err != nil {
@@ -272,9 +269,11 @@ func threeWayErr(ctxErr, err error) error {
 		if rowErr.Sheet != "" {
 			details["sheet"] = rowErr.Sheet
 		}
-		return newCLIError(ErrCodeConfig, "config_error", rowErr.Error(), diagnosticCodeRowParseError, diagnosticCategoryInput,
-			fmt.Sprintf("Fix row %d of %s, or map the right column under three_way.%s.parser if every row fails.", rowErr.Row, rowErr.File, rowErr.Source),
-			details)
+		hint := fmt.Sprintf("Fix row %d of %s, or map the right column under three_way.%s.parser if every row fails.", rowErr.Row, rowErr.File, rowErr.Source)
+		if rowErr.ExtraPrecision {
+			hint = fmt.Sprintf("Raise three_way.*.parser.multiplier in all three documents so it holds every decimal, fix row %d of %s, or set three_way.%s.parser.on_extra_precision: round to round such amounts and report them.", rowErr.Row, rowErr.File, rowErr.Source)
+		}
+		return newCLIError(ErrCodeConfig, "config_error", rowErr.Error(), diagnosticCodeRowParseError, diagnosticCategoryInput, hint, details)
 	}
 	var colErr *threeway.ColumnError
 	if errors.As(err, &colErr) {
@@ -403,21 +402,23 @@ func configSchemaThreeWay() map[string]interface{} {
 		return map[string]interface{}{"type": "string", "required": false, "description": desc}
 	}
 	parser := map[string]interface{}{
-		"type":           map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format; auto detects from the file extension."},
-		"delimiter":      map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv file; detected like sources.*.parser.delimiter when unset."},
-		"sheet":          str("Sheet name for xlsx files. Uses the first sheet when empty."),
-		"decimal":        map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator of quantities, unit prices, and amounts."},
-		"thousands":      map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
-		"multiplier":     map[string]interface{}{"type": "integer", "default": 100, "description": "Converts unit prices and amounts from major to minor units (100 for cents, 1 for JPY)."},
-		"strict_amounts": map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in unit prices and amounts."},
-		"po_col":         str("Purchase order number. Required in every document; detected from headers such as PO Number or Purchase Order."),
-		"line_col":       str("Purchase order line number; integer values ignore leading zeros. Detected from headers such as Line or PO Line."),
-		"item_col":       str("Item code (SKU, material, part number). Detected from headers such as Item Code or SKU."),
-		"quantity_col":   str("Quantity ordered, received, or invoiced. Required; detected from headers such as Qty Ordered, Qty Received, Qty Invoiced, or Quantity."),
-		"unit_price_col": str("Unit price in major units. Purchase orders and invoices need it or amount_col; without it the unit price is amount / quantity. Not used for goods receipts."),
-		"amount_col":     str("Line total in major units. Without it the amount is quantity x unit price. Not used for goods receipts."),
-		"currency_col":   str("Currency code. Without it the currency is taken from a symbol or code in the unit price or amount, if any."),
-		"document_col":   str("Receipt or invoice number; invoices are totalled per document when it is read. Not used for purchase orders."),
+		"type":               map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "auto"}, "default": "auto", "description": "Input format; auto detects from the file extension."},
+		"delimiter":          map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv file; detected like sources.*.parser.delimiter when unset."},
+		"sheet":              str("Sheet name for xlsx files. Uses the first sheet when empty."),
+		"decimal":            map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator of quantities, unit prices, and amounts."},
+		"thousands":          map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
+		"multiplier":         map[string]interface{}{"type": "integer", "default": 100, "description": "Converts unit prices and amounts from major to minor units (100 for cents, 1 for JPY)."},
+		"strict_amounts":     map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in unit prices and amounts."},
+		"po_col":             str("Purchase order number. Required in every document; detected from headers such as PO Number or Purchase Order."),
+		"line_col":           str("Purchase order line number; integer values ignore leading zeros. Detected from headers such as Line or PO Line."),
+		"item_col":           str("Item code (SKU, material, part number). Detected from headers such as Item Code or SKU."),
+		"quantity_col":       str("Quantity ordered, received, or invoiced. Required; detected from headers such as Qty Ordered, Qty Received, Qty Invoiced, or Quantity."),
+		"unit_price_col":     str("Unit price in major units. Purchase orders and invoices need it or amount_col; without it the unit price is amount / quantity. Not used for goods receipts."),
+		"amount_col":         str("Line total in major units. Without it the amount is quantity x unit price. Not used for goods receipts."),
+		"currency_col":       str("Currency code. Without it the currency is taken from a symbol or code in the unit price or amount, if any. A symbol several currencies share, such as $, is kept as written unless currency settles it."),
+		"currency":           str("Upper-case ISO 4217 code of a document that does not name its currency. A value in currency_col or a code in the unit price or amount wins; a shared symbol such as $ is read as this currency when it uses it, and is a ROW_PARSE_ERROR otherwise."),
+		"on_extra_precision": map[string]interface{}{"type": "string", "enum": []string{"round", "fail"}, "default": "round", "description": "What a line total (amount_col) with more decimals than multiplier can hold does. round rounds half away from zero, lists the cell in documents.<document>.rounded_rows, and adds a warning. fail makes it a ROW_PARSE_ERROR. Unit prices and quantities are exact and never rounded. Not used for goods receipts."},
+		"document_col":       str("Receipt or invoice number; invoices are totalled per document when it is read. Not used for purchase orders."),
 	}
 	document := map[string]interface{}{
 		"type": "object", "required": false,

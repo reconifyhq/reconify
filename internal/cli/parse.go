@@ -42,13 +42,9 @@ Formats:
 			}
 
 			cfgPath := getConfigPath()
-			cfg, err := config.Load(cfgPath)
+			cfg, err := loadConfig(cmd, cfgPath)
 			if err != nil {
-				return configErrf("failed to load config: %v", err)
-			}
-
-			if errs := cfg.Validate(); len(errs) > 0 {
-				return validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
+				return err
 			}
 
 			source, ok := cfg.Sources[sourceName]
@@ -63,13 +59,10 @@ Formats:
 				return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("file %q not found", filePath), diagnosticCodeInputUnreadable)
 			}
 			resolvedPath := filePath
-			// A source that skips bad rows reports them on stderr after the
-			// parse, so the output never looks complete when rows were left out.
-			var inputStats *parser.InputStats
-			if source.Parser.MaySkipRows() {
-				inputStats = parser.NewInputStats()
-				cmd.SetContext(parser.WithInputStats(cmd.Context(), inputStats))
-			}
+			// Skipped rows and rounded amounts are reported on stderr after the
+			// parse, so the output never looks complete and exact when it is not.
+			inputStats := parser.NewInputStats()
+			cmd.SetContext(parser.WithInputStats(cmd.Context(), inputStats))
 
 			var parseErr error
 			switch format {
@@ -89,7 +82,7 @@ Formats:
 			}
 			if parseErr == nil {
 				if count, ok := inputStats.Lookup(sourceName, resolvedPath); ok {
-					writeSkippedRows(cmd.ErrOrStderr(), sourceName, count)
+					writeRowWarnings(cmd.ErrOrStderr(), sourceName, count)
 				}
 			}
 			return parseErr

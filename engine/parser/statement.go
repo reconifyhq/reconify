@@ -38,6 +38,9 @@ const (
 	// StatementReasonCharsetUnsupported: the file declares a character set
 	// the parser cannot decode.
 	StatementReasonCharsetUnsupported = "charset_unsupported"
+	// StatementReasonExtraPrecision: the opening or closing balance has more
+	// decimals than the multiplier can hold, under on_extra_precision: fail.
+	StatementReasonExtraPrecision = "extra_precision"
 )
 
 // StatementReasons lists every StatementError reason.
@@ -47,6 +50,7 @@ var StatementReasons = []string{
 	StatementReasonDepthExceeded,
 	StatementReasonUnsupportedDocument,
 	StatementReasonCharsetUnsupported,
+	StatementReasonExtraPrecision,
 }
 
 // maxStatementDepth bounds element nesting in XML and OFX statements. Real
@@ -280,10 +284,10 @@ func parseStatementEach(
 	if err != nil {
 		return err
 	}
-	if err := balance.setStatement(balances, accounts, cfg.Multiplier, parserType, sourceName, filePath); err != nil {
+	if err := balance.setStatement(balances, accounts, cfg, parserType, sourceName, filePath); err != nil {
 		return err
 	}
-	recordRead(ctx, sourceName, filePath, read, kept, skips, balance)
+	recordRead(ctx, sourceName, filePath, read, kept, skips, balance, normalizer)
 	return nil
 }
 

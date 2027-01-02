@@ -166,7 +166,7 @@ func reconcilePartitionedMultiSource(
 	if err != nil {
 		return err
 	}
-	currency, err := validatePartitionedMultiSourceCurrencies(ctx, leftSource, leftPath, leftCfg, counterparts)
+	currencies, err := validatePartitionedMultiSourceCurrencies(ctx, leftSource, leftPath, leftCfg, counterparts)
 	if err != nil {
 		return err
 	}
@@ -249,9 +249,12 @@ func reconcilePartitionedMultiSource(
 	if leftDisposition != nil {
 		aggregate.DuplicateCount += leftDisposition.duplicateCount
 	}
-	aggregate.Currency = currency
+	aggregate.Currency = currencies.Currency()
 	finalizeAggregateSummary(&aggregate)
 
+	for _, warning := range currencies.Warnings() {
+		observeWarning(w, reporter, Warning{Code: WarningEmptyCurrency, Message: warning})
+	}
 	if sbw, ok := w.(SourceBreakdownWriter); ok {
 		for _, name := range names {
 			if err := sbw.WriteSourceSummary(name, bySource[name]); err != nil {
@@ -325,22 +328,22 @@ func counterpartNames(counterparts []PartitionedCounterpartInput) []string {
 	return names
 }
 
-func validatePartitionedMultiSourceCurrencies(ctx context.Context, leftSource, leftPath string, leftCfg config.ParserCfg, counterparts []PartitionedCounterpartInput) (string, error) {
+func validatePartitionedMultiSourceCurrencies(ctx context.Context, leftSource, leftPath string, leftCfg config.ParserCfg, counterparts []PartitionedCounterpartInput) (*matching.CurrencyTracker, error) {
 	cc := &matching.CurrencyTracker{}
 	if err := ParseEach(ctx, leftSource, leftPath, leftCfg, func(tx Transaction, _ int) error {
 		return cc.Observe(leftSource, tx)
 	}); err != nil {
-		return "", fmt.Errorf("validate left currencies: %w", err)
+		return nil, fmt.Errorf("validate left currencies: %w", err)
 	}
 	for _, counterpart := range counterparts {
 		cfg := counterpart.parserCfg()
 		if err := ParseEach(ctx, counterpart.SourceName, counterpart.RightPath, cfg, func(tx Transaction, _ int) error {
 			return cc.Observe(counterpart.SourceName, tx)
 		}); err != nil {
-			return "", fmt.Errorf("validate counterpart %q currencies: %w", counterpart.SourceName, err)
+			return nil, fmt.Errorf("validate counterpart %q currencies: %w", counterpart.SourceName, err)
 		}
 	}
-	return cc.Currency(), nil
+	return cc, nil
 }
 
 func preparePartitionedCounterpart(
@@ -551,7 +554,7 @@ func (p partitionedCounterpartWorker) reconcileStreaming(workCtx context.Context
 		p.options.MaxTokenBuffer, p.reporter, streamingDuplicateOptions{
 			rightRepresentativeRows: rightRepresentatives, leftRepresentativeRows: leftRepresentatives,
 			rightPartitionOriginalRows: rightRows, leftPartitionOriginalRows: leftRows,
-			rightPartitionInput: p.rightParts.input, leftPartitionInput: p.leftParts.input,
+			rightPartitionInput: p.rightParts.input, leftPartitionInput: p.leftParts.input, partition: true,
 		})
 	if closeErr := idx.Close(); runErr == nil {
 		runErr = closeErr

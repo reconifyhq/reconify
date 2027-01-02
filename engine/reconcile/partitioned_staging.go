@@ -214,10 +214,17 @@ func partitionCSVWithDuplicateSpill(ctx context.Context, source, input string, c
 		}
 	}
 	skipped, skippedRows := validator.Skipped()
+	quality, checked := validator.Quality()
+	if stats, ok := parser.InputStatsFrom(ctx); ok && !checked {
+		// Without a validator the rows were not parsed here. The currency
+		// check read this input in full just before; keep what it noticed.
+		prior, _ := stats.Lookup(source, input)
+		quality = prior.DataQuality
+	}
 	parser.RecordInputStats(ctx, source, input, parser.InputCount{
 		RowsRead: read, RowsKept: rows, RowsFiltered: read - passed,
 		RowsSkipped: skipped, Skipped: skippedRows,
-		Balance: validator.Balance(),
+		Balance: validator.Balance(), DataQuality: quality,
 	})
 
 	for i := range writers {

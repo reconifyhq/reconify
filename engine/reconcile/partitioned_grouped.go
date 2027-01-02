@@ -495,6 +495,9 @@ func reconcileGroupedPartition(
 		if err != nil {
 			return err
 		}
+		// One group's count of rows without a currency is not the run's; the
+		// partitioned backend reports that once, after every partition.
+		res.Warnings = nil
 		if err := WriteResultEvents(agg, res, false); err != nil {
 			return err
 		}

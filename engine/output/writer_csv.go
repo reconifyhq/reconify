@@ -31,7 +31,8 @@ import (
 //	balance_computed_closing_minor, balance_difference_minor, balance_status,
 //	balance_reason,
 //	group_key, left_count, right_count, left_ids, right_ids,
-//	left_total_minor, right_total_minor, group_reason, alternative_count
+//	left_total_minor, right_total_minor, group_reason, alternative_count,
+//	rows_rounded, rounded_column, rounded_value, rows_without_currency
 //
 // Unused columns for a given event type are empty string. When summary.inputs
 // lists rows skipped under parser.on_row_error: skip or skip_blank_amount,
@@ -39,9 +40,15 @@ import (
 // the row's location in the left_* columns for the pair's left source and in
 // right_* for a counterpart, and skipped_column/value/reason. The summary
 // row's rows_skipped is the total across inputs whenever inputs are reported.
+// A cell listed in summary.inputs[].rounded_rows gets a rounded_row event the
+// same way, with rounded_column/value. A source with rows that lack a currency
+// other rows name gets one empty_currency event: source and
+// rows_without_currency. The summary row carries the totals of both counts.
 // When summary.balances is reported (parser.balance), one balance event per
 // source follows them, before the summary row: source and the balance_*
-// columns. A balance that is not known is an empty cell, never 0.
+// columns. A balance that is not known is an empty cell, never 0. A stated
+// balance that was rounded gets a rounded_balance event: source, opening or
+// closing in rounded_column, and the balance as written in rounded_value.
 // Grouped, many-to-many, and subset_sum events (see writer_csv_group.go) use
 // the trailing group_* columns to carry every row of the group; those columns
 // are empty for every other event type.
@@ -67,6 +74,7 @@ var csvHeader = []string{
 	"balance_reason",
 	"group_key", "left_count", "right_count", "left_ids", "right_ids",
 	"left_total_minor", "right_total_minor", "group_reason", "alternative_count",
+	"rows_rounded", "rounded_column", "rounded_value", "rows_without_currency",
 }
 
 // Column offsets of the appended location and skipped-row columns.
@@ -76,6 +84,8 @@ const (
 	csvRowsSkipped   = 47
 	csvBalance       = 51
 	csvGroup         = 58
+	csvRowsRounded   = 67
+	csvNoCurrency    = 70
 )
 
 // fmtOptionalI64 formats a balance that may be unknown: nil is an empty
@@ -228,9 +238,11 @@ func (c *csvWriter) WriteSummary(s Summary) error {
 	if err := c.writeHeader(); err != nil {
 		return err
 	}
-	skippedTotal := 0
+	skippedTotal, roundedTotal, noCurrencyTotal := 0, 0, 0
 	for i, input := range s.Inputs {
 		skippedTotal += input.RowsSkipped
+		roundedTotal += input.RowsRounded
+		noCurrencyTotal += input.RowsWithoutCurrency
 		col := csvLeftLocation
 		if i > 0 {
 			col = csvRightLocation
@@ -242,6 +254,24 @@ func (c *csvWriter) WriteSummary(s Summary) error {
 			row[csvRowsSkipped+1] = SanitizeCSVField(skipped.Column)
 			row[csvRowsSkipped+2] = SanitizeCSVField(skipped.Value)
 			row[csvRowsSkipped+3] = SanitizeCSVField(skipped.Reason)
+			if err := c.w.Write(row); err != nil {
+				return err
+			}
+		}
+		for _, rounded := range input.RoundedRows {
+			row := emptyRow("rounded_row")
+			row[15] = input.Source
+			txLocation(row, col, Location{File: rounded.File, Sheet: rounded.Sheet, Row: rounded.Row})
+			row[csvRowsRounded+1] = SanitizeCSVField(rounded.Column)
+			row[csvRowsRounded+2] = SanitizeCSVField(rounded.Value)
+			if err := c.w.Write(row); err != nil {
+				return err
+			}
+		}
+		if input.RowsWithoutCurrency > 0 {
+			row := emptyRow("empty_currency")
+			row[15] = input.Source
+			row[csvNoCurrency] = fmtInt(input.RowsWithoutCurrency)
 			if err := c.w.Write(row); err != nil {
 				return err
 			}
@@ -260,10 +290,24 @@ func (c *csvWriter) WriteSummary(s Summary) error {
 		if err := c.w.Write(row); err != nil {
 			return err
 		}
+		for _, rounded := range [][2]string{{"opening", balance.OpeningRoundedFrom}, {"closing", balance.ClosingRoundedFrom}} {
+			if rounded[1] == "" {
+				continue
+			}
+			row := emptyRow("rounded_balance")
+			row[15] = balance.Source
+			row[csvRowsRounded+1] = rounded[0]
+			row[csvRowsRounded+2] = SanitizeCSVField(rounded[1])
+			if err := c.w.Write(row); err != nil {
+				return err
+			}
+		}
 	}
 	row := emptyRow("summary")
 	if len(s.Inputs) > 0 {
 		row[csvRowsSkipped] = fmtInt(skippedTotal)
+		row[csvRowsRounded] = fmtInt(roundedTotal)
+		row[csvNoCurrency] = fmtInt(noCurrencyTotal)
 	}
 	row[18] = fmtInt(s.TotalLeft)
 	row[19] = fmtInt(s.TotalRight)

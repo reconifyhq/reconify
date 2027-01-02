@@ -321,9 +321,11 @@ type Summary struct {
 	// Inputs reports, per source in the run, how many data rows its input
 	// held, how many its parser.filter excluded, and how many were skipped
 	// because they failed to parse. The left source comes first, then
-	// counterparts in pair order. The CLI reports it when any source in the
-	// run configures parser.filter or parser.on_row_error: skip; it is
-	// omitted otherwise.
+	// counterparts in pair order. It also says how many rows had an amount
+	// rounded and how many lack a currency. The CLI reports it when any source
+	// in the run configures parser.filter, parser.on_row_error: skip, or
+	// parser.skip_blank_amount, and when any row was rounded or lacks a
+	// currency other rows name; it is omitted otherwise.
 	Inputs []InputSummary `json:"inputs,omitempty"`
 
 	// Balances reports, per source that configures parser.balance, its
@@ -367,8 +369,10 @@ const (
 // omitted, never reported as zero.
 type BalanceSummary struct {
 	Source string `json:"source"`
-	// Currency is the currency of the source's rows (currency_col or the
-	// amount's currency symbol); empty when the input does not say.
+	// Currency is the currency of the source's rows (currency_col,
+	// parser.currency, or the amount's currency symbol, as written when
+	// several currencies share it, such as "$"); empty when neither the input
+	// nor the config says.
 	Currency string `json:"currency,omitempty"`
 	// Rows counts the rows whose amounts make up MovementMinor: the rows that
 	// entered matching.
@@ -378,6 +382,10 @@ type BalanceSummary struct {
 	// PRCD, MT940 :60F:), or derived from the running balance.
 	OpeningMinor *int64 `json:"opening_minor,omitempty"`
 	OpeningFrom  string `json:"opening_from,omitempty"`
+	// OpeningRoundedFrom is the opening balance as the bank statement file
+	// writes it, set only when it has more decimals than parser.multiplier can
+	// hold, so that OpeningMinor is a rounded value.
+	OpeningRoundedFrom string `json:"opening_rounded_from,omitempty"`
 	// MovementMinor is the sum of the signed amounts of the rows that entered
 	// matching. Rows excluded by parser.filter or skipped because they failed
 	// to parse are not in it.
@@ -387,6 +395,8 @@ type BalanceSummary struct {
 	// MT940 :62F:, OFX LEDGERBAL), or the newest running balance.
 	ClosingMinor *int64 `json:"closing_minor,omitempty"`
 	ClosingFrom  string `json:"closing_from,omitempty"`
+	// ClosingRoundedFrom is the same for the closing balance.
+	ClosingRoundedFrom string `json:"closing_rounded_from,omitempty"`
 	// ComputedClosingMinor is OpeningMinor + MovementMinor, set when the
 	// opening balance is known.
 	ComputedClosingMinor *int64 `json:"computed_closing_minor,omitempty"`
@@ -414,11 +424,43 @@ type InputSummary struct {
 	// MaxSkippedRowsListed of them; RowsSkipped is always the full count.
 	RowsSkipped int          `json:"rows_skipped,omitempty"`
 	SkippedRows []SkippedRow `json:"skipped_rows,omitempty"`
+	// RowsRounded counts kept rows with an amount that had more decimals than
+	// parser.multiplier can hold, so its minor units are a rounded value.
+	// RoundedRows lists the first MaxRoundedRowsListed rounded cells;
+	// RowsRounded is always the full count of rows.
+	RowsRounded int          `json:"rows_rounded,omitempty"`
+	RoundedRows []RoundedRow `json:"rounded_rows,omitempty"`
+	// RowsWithoutCurrency counts kept rows whose currency is blank (no value
+	// in parser.currency_col and no parser.currency) while other rows of the
+	// run have one. They match rows in any currency and are included in the
+	// monetary totals.
+	RowsWithoutCurrency int `json:"rows_without_currency,omitempty"`
 }
 
 // MaxSkippedRowsListed caps InputSummary.SkippedRows so a file of mostly bad
 // rows cannot grow the summary without bound.
 const MaxSkippedRowsListed = 100
+
+// MaxRoundedRowsListed caps InputSummary.RoundedRows.
+const MaxRoundedRowsListed = 100
+
+// RoundedRow is one amount cell rounded to minor units because it had more
+// decimals than parser.multiplier can hold. A row with several such cells has
+// one entry for each.
+type RoundedRow struct {
+	// File is the input file as configured, like Location.File.
+	File string `json:"file"`
+	// Row is the 1-based physical row in the input file (the header is row
+	// 1); for JSON inputs it is the 1-based object number.
+	Row int `json:"row"`
+	// Sheet is the XLSX worksheet; empty for other formats.
+	Sheet string `json:"sheet,omitempty"`
+	// Column is the configured column: the amount, debit, credit, financial,
+	// or running-balance column.
+	Column string `json:"column"`
+	// Value is the raw cell value.
+	Value string `json:"value"`
+}
 
 // SkippedRow is one input row left out of matching because it failed to
 // parse.

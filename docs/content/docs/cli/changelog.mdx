@@ -3,6 +3,36 @@ title: Changelog
 description: Current notable Reconify changes, separated from planned upcoming behavior.
 ---
 
+## 0.11.0 - 2027-01-02
+
+A result now says when its inputs need a second look. An amount with more decimals than `multiplier` can
+hold is still rounded by default, but the run reports it, and `parser.on_extra_precision: fail` refuses it.
+Rows that name no currency while others do are counted per source, and `parser.currency` states the
+currency of a file that does not name one. These warnings are in `json` and `ndjson` results as well as on
+stderr, and `csv` gains four columns at the end of its header. See [Parsers](./reference/parsers#amounts-with-too-many-decimals).
+
+`config validate`, and every command that loads the config, now names the keys it does not know, such as
+misspelled ones. They are warnings; `config validate --strict` rejects them with exit code `2`, which suits
+CI. Strict may become the default in the next major release.
+
+The same rules now cover `three-way` line totals and the opening and closing balances a bank statement
+states. Reconify also no longer reads `$` as US dollars: several currencies use it, so it is reported as
+written until `parser.currency` says which one it is. The same goes for `£` and `₩`.
+
+### Before you upgrade an integration
+
+- **`csv`** has 71 columns instead of 67. `rows_rounded`, `rounded_column`, `rounded_value`, and
+  `rows_without_currency` are appended, and earlier columns keep their place. Update readers that assert the
+  column count or take the last column by position. New `type` values: `rounded_row`, `rounded_balance`, and
+  `empty_currency`.
+- **`ndjson`** can carry `warning` events before the `summary`, which stays last. Readers that fail on an
+  unknown `type` must accept or skip it.
+- **`json`** gains optional fields only.
+- **A column holding both `$10` and `USD 10`** now fails with `INPUT_MIXED_CURRENCY`. Set
+  `parser.currency: USD` if both are US dollars.
+
+See [Reading results across versions](./reference/output-formats#reading-results-across-versions).
+
 ## 0.10.1 - 2026-12-26
 
 The 0.10.1 release fixes one OFX currency label. A transaction that carries `ORIGCURRENCY` was

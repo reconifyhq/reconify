@@ -133,8 +133,8 @@ type AmountFormat struct {
 	// the column, as written ("$", "EUR").
 	CurrencySymbol string `json:"currency_symbol,omitempty"`
 	// Currency is the ISO 4217 code the column is in, set only when every
-	// non-empty value carries the same symbol or code ("$" gives "USD"; a
-	// symbol with no single code, such as "¥", is reported as written).
+	// non-empty value carries the same symbol or code. A symbol several
+	// currencies share, such as "$", is reported as written.
 	Currency string `json:"currency,omitempty"`
 	// MixedCurrency is true when values carry different symbols or codes.
 	// Parsing such a column fails with INPUT_MIXED_CURRENCY.

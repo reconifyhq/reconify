@@ -35,6 +35,9 @@ type RowError struct {
 	// or both debit and credit columns. parser.skip_blank_amount skips only
 	// these rows.
 	BlankAmount bool
+	// ExtraPrecision is true when on_extra_precision: fail refused an amount
+	// with more decimals than the multiplier can hold.
+	ExtraPrecision bool
 	// Err is the underlying parse error, if any.
 	Err error
 }
@@ -156,6 +159,15 @@ func (v *RecordValidator) Balance() *BalanceCount {
 		return nil
 	}
 	return v.balance.result()
+}
+
+// Quality returns what was noticed about the kept rows. ok is false for a nil
+// validator, which looks at no row.
+func (v *RecordValidator) Quality() (quality DataQuality, ok bool) {
+	if v == nil || v.initErr != nil {
+		return DataQuality{}, false
+	}
+	return v.normalizer.quality, true
 }
 
 // Skipped returns the number of skipped rows and the listed ones.

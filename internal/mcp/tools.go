@@ -250,10 +250,12 @@ func toolCatalogue() []*tool {
 		{
 			Name:  "validate_config",
 			Title: "Validate reconify.yaml",
-			Description: "Validate the structure of a reconify.yaml. Returns {valid: true} on success. On failure returns an error " +
-				"whose diagnostic lists every problem in details.errors as {path, message}; fix them all and call again.",
+			Description: "Validate the structure of a reconify.yaml. Returns {valid: true} on success, with warnings listing each unknown " +
+				"key as {code, path, message, did_you_mean}: such a key has no effect, so correct or remove it. With strict, unknown keys fail the call instead. On failure returns an error " +
+				"whose diagnostic lists every problem in details.errors as {path, message} and any unknown keys in details.warnings; fix them all and call again.",
 			InputSchema: objectSchema(nil, map[string]any{
 				"config": strProp("Path to the config file. Defaults to RECONIFY_CONFIG or reconify.yaml in the working directory."),
+				"strict": boolProp("Fail on unknown keys instead of returning them as warnings (default false)."),
 			}),
 			Annotations: annotations("Validate reconify.yaml", true, true),
 			run:         runValidateConfig,

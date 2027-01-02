@@ -86,6 +86,9 @@ func configArgs(args map[string]any) []string {
 
 func runValidateConfig(ctx context.Context, s *Server, args map[string]any) toolResult {
 	argv := append([]string{"config", "validate"}, configArgs(args)...)
+	if argBool(args, "strict", false) {
+		argv = append(argv, "--strict")
+	}
 	run, errRes := s.invoke(ctx, args, argv)
 	if errRes != nil {
 		return *errRes
@@ -96,6 +99,12 @@ func runValidateConfig(ctx context.Context, s *Server, args map[string]any) tool
 	}
 	if message := strings.TrimSpace(string(run.stderr)); message != "" {
 		result["message"] = message
+	}
+	var report struct {
+		Warnings []any `json:"warnings"`
+	}
+	if err := json.Unmarshal(run.stdout, &report); err == nil && len(report.Warnings) > 0 {
+		result["warnings"] = report.Warnings
 	}
 	return jsonResult(result)
 }

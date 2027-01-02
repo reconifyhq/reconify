@@ -76,6 +76,7 @@ func capabilityNDJSONEvents() map[string]string {
 		"ambiguous_group":          "Multiple rows share a reference or compete on amount and date. Manual review required. Payload: {reference, left_rows, rights, reason?}.",
 		"duplicate":                "Transactions within the same source sharing the same reference. Payload: {source, reference, transactions}.",
 		"source_summary":           "Per-counterpart summary for 1-N runs. One per counterpart, before final summary. Payload: {source: string, summary: Summary}.",
+		"warning":                  "Something about the input data that the counts alone do not show. Emitted before the summary. Payload: {code: skipped_rows|rounded_rows|rounded_balance|empty_currency|balance_mismatch, message}.",
 		"summary":                  "Aggregate counts and match rate. Always the last line. Payload: Summary.",
 	}
 }
@@ -99,7 +100,7 @@ func capabilityCommands() map[string]schemas.CommandCapability {
 		"duplicates":             {Description: "Find duplicate payments within one file by exact key or fuzzy amount, date, and counterparty name; emits reconify.engine.duplicates.v1.", Interactive: false},
 		"explain":                {Description: "Summarize a completed reconciliation result deterministically.", Interactive: false},
 		"config schema":          {Description: "Print the machine-readable configuration and output metadata schema.", Interactive: false},
-		"config validate":        {Description: "Validate a reconify.yaml configuration.", Interactive: false},
+		"config validate":        {Description: "Validate a reconify.yaml configuration and name unknown keys, which have no effect.", Interactive: false},
 		"config init":            {Description: "Interactively create a reconify.yaml configuration from sample files.", Interactive: true},
 		"inspect":                {Description: "Deterministically profile an input file's format and column types before writing a config.", Interactive: false},
 		"cells":                  {Description: "Read one worksheet of an xlsx workbook as cells (value, formula, number format, type, merged ranges, hidden rows and columns), for reports such as a P&L that are not transaction lists; emits reconify.engine.cells.v1.", Interactive: false},
@@ -185,11 +186,11 @@ func capabilityErrorCodes() map[string]schemas.ErrorCodeCapability {
 		},
 		diagnosticCodeInputStatementInvalid: {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
-			Description: "A bank statement file (ofx, camt053, mt940) cannot be read as a whole. details.reason is malformed, doctype_forbidden (a DOCTYPE or entity declaration, refused to rule out entity expansion), depth_exceeded, unsupported_document (not a statement of the configured format), or charset_unsupported; details name the format, source, file, line when known, and a detail message. A single entry that does not parse is ROW_PARSE_ERROR instead.",
+			Description: "A bank statement file (ofx, camt053, mt940) cannot be read as a whole. details.reason is malformed, doctype_forbidden (a DOCTYPE or entity declaration, refused to rule out entity expansion), depth_exceeded, unsupported_document (not a statement of the configured format), charset_unsupported, or extra_precision (a stated balance with more decimals than parser.multiplier can hold, under parser.on_extra_precision: fail); details name the format, source, file, line when known, and a detail message. A single entry that does not parse is ROW_PARSE_ERROR instead.",
 		},
 		diagnosticCodeRowParseError: {
 			Category: diagnosticCategoryInput, LegacyCode: "config_error", ExitCode: ErrCodeConfig,
-			Description: "A data row's configured date, amount, or financial column is empty or does not parse. details name the source, file, physical row (1-based; the header is row 1, or parser.header_row), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
+			Description: "A data row's configured date, amount, or financial column is empty or does not parse, or its amount has more decimals than the multiplier can hold under parser.on_extra_precision: fail. details name the source, file, physical row (1-based; the header is row 1, or parser.header_row), sheet for XLSX, column, raw value, and reason. Set parser.on_row_error: skip to leave such rows out of matching and list them in summary.inputs[].skipped_rows instead.",
 		},
 		diagnosticCodeInferenceAmbiguous: {
 			Category: diagnosticCategoryInference, LegacyCode: "config_error", ExitCode: ErrCodeConfig,

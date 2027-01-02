@@ -121,6 +121,10 @@ type streamingDuplicateOptions struct {
 	// partitions were staged from.
 	rightPartitionInput string
 	leftPartitionInput  string
+	// partition marks a run over one partition of the inputs. Warnings that
+	// count rows are then left to the partitioned backend, which has seen
+	// every row.
+	partition bool
 }
 
 func partitionOriginalRow(originalRows []partitionRow, rowNum int) int {
@@ -577,8 +581,10 @@ func reconcileStreamingWithOptions(
 		reconciledRate = math.Round(float64(reconciledCount)/float64(total)*10000) / 100
 	}
 
-	for _, warning := range cc.Warnings() {
-		observeWarning(w, reporter, Warning{Code: WarningEmptyCurrency, Message: warning})
+	if !duplicateOptions.partition {
+		for _, warning := range cc.Warnings() {
+			observeWarning(w, reporter, Warning{Code: WarningEmptyCurrency, Message: warning})
+		}
 	}
 
 	reporter.Start("finalization", leftSource, rightSource, nil)

@@ -59,6 +59,7 @@ func GenerateResultSchema() (*jsonschema.Schema, error) {
 		{typ: "ambiguous_group", dataType: reflect.TypeOf(domain.AmbiguousGroupPair{})},
 		{typ: "duplicate", dataType: reflect.TypeOf(domain.DuplicateGroup{})},
 		{typ: "source_summary", dataType: reflect.TypeOf(domain.SourceSummary{})},
+		{typ: "warning", dataType: reflect.TypeOf(domain.Warning{})},
 		{typ: "summary", dataType: reflect.TypeOf(domain.Summary{})},
 		{typ: "financial_effect_match", dataType: reflect.TypeOf(domain.FinancialEffectFinding{})},
 		{typ: "financial_effect_diff", dataType: reflect.TypeOf(domain.FinancialEffectFinding{})},

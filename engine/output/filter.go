@@ -22,6 +22,7 @@ type filteredWriter struct {
 	warnedNoM2M    bool
 	warnedNoSubset bool
 	warnedSkipped  bool
+	warnedRounded  bool
 	warnedBalance  bool
 }
 
@@ -96,22 +97,27 @@ func (f *filteredWriter) WriteSummary(s Summary) error {
 	if f.inputs != nil {
 		s.Inputs = f.inputs()
 		f.warnSkippedRows(s.Inputs)
+		f.warnRoundedRows(s.Inputs)
 	}
 	if f.balances != nil {
 		s.Balances = f.balances()
-		f.warnBalanceMismatch(s.Balances)
+		f.warnBalances(s.Balances)
 	}
 	return f.inner.WriteSummary(s)
 }
 
-// warnBalanceMismatch reports, once per run, each source whose closing
-// balance differs from its opening balance plus movement.
-func (f *filteredWriter) warnBalanceMismatch(balances []BalanceSummary) {
+// warnBalances reports, once per run, each source whose stated balances were
+// rounded, and each whose closing balance differs from its opening balance
+// plus movement.
+func (f *filteredWriter) warnBalances(balances []BalanceSummary) {
 	if f.warnedBalance {
 		return
 	}
 	f.warnedBalance = true
 	for _, balance := range balances {
+		if msg := RoundedBalanceMessage(balance); msg != "" {
+			f.ObserveWarning(Warning{Code: WarningRoundedBalance, Message: msg})
+		}
 		if msg := BalanceMismatchMessage(balance); msg != "" {
 			f.ObserveWarning(Warning{Code: WarningBalanceMismatch, Message: msg})
 		}
@@ -137,6 +143,23 @@ func (f *filteredWriter) warnSkippedRows(inputs []InputSummary) {
 			f.ObserveWarning(Warning{
 				Code:    WarningSkippedRows,
 				Message: SkippedRowsMessage(input.Source, input.RowsSkipped, input.SkippedRows),
+			})
+		}
+	}
+}
+
+// warnRoundedRows reports, once per run, each source with amounts that were
+// rounded to fit parser.multiplier.
+func (f *filteredWriter) warnRoundedRows(inputs []InputSummary) {
+	if f.warnedRounded {
+		return
+	}
+	f.warnedRounded = true
+	for _, input := range inputs {
+		if input.RowsRounded > 0 {
+			f.ObserveWarning(Warning{
+				Code:    WarningRoundedRows,
+				Message: RoundedRowsMessage(input.Source, input.RowsRounded, input.RoundedRows),
 			})
 		}
 	}

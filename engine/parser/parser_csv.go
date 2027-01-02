@@ -131,7 +131,7 @@ func parseDelimitedEach(
 			return err
 		}
 	}
-	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance)
+	recordRead(ctx, sourceName, filePath, rowNum, kept, skips, balance, normalizer)
 
 	return nil
 }

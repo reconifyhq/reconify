@@ -30,6 +30,39 @@
                 "rows": {
                   "type": "integer"
                 },
+                "rows_rounded": {
+                  "type": "integer"
+                },
+                "rounded_rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "row": {
+                        "type": "integer"
+                      },
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "column": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "file",
+                      "row",
+                      "column",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "columns": {
                   "type": "object",
                   "properties": {
@@ -95,6 +128,39 @@
                 "rows": {
                   "type": "integer"
                 },
+                "rows_rounded": {
+                  "type": "integer"
+                },
+                "rounded_rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "row": {
+                        "type": "integer"
+                      },
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "column": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "file",
+                      "row",
+                      "column",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "columns": {
                   "type": "object",
                   "properties": {
@@ -159,6 +225,39 @@
                 },
                 "rows": {
                   "type": "integer"
+                },
+                "rows_rounded": {
+                  "type": "integer"
+                },
+                "rounded_rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "row": {
+                        "type": "integer"
+                      },
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "column": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "file",
+                      "row",
+                      "column",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "columns": {
                   "type": "object",

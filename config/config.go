@@ -25,6 +25,10 @@ type Config struct {
 	// ThreeWay configures `reconify three-way`. A config holding only
 	// three_way needs no sources.
 	ThreeWay *ThreeWayCfg `yaml:"three_way,omitempty"`
+	// UnknownKeys lists the keys of the file that no setting reads, in file
+	// order. Load fills it; such keys are ignored, and Validate does not
+	// report them as errors.
+	UnknownKeys []UnknownKey `yaml:"-"`
 }
 
 // Source defines a data source configuration
@@ -63,6 +67,12 @@ type ParserCfg struct {
 	Thousands   string `yaml:"thousands,omitempty"`
 	Multiplier  int64  `yaml:"multiplier"`
 	CurrencyCol string `yaml:"currency_col,omitempty"`
+	// Currency states the ISO 4217 currency of a source whose file does not
+	// name one. It applies to each row that names no currency itself: a value
+	// in CurrencyCol wins, then a currency code or symbol in the amount cell.
+	// A symbol several currencies share, such as "$", takes Currency when
+	// that is one of them.
+	Currency string `yaml:"currency,omitempty"`
 	// StrictAmounts turns off currency-symbol handling in amount columns. By
 	// default one leading or trailing currency symbol or ISO 4217 code
 	// ("$1,234.56", "1 234,56 €", "EUR 12,00") is ignored and a column mixing
@@ -117,6 +127,13 @@ type ParserCfg struct {
 	// memo lines, while every other row error still follows OnRowError.
 	// Skipped rows are reported like on_row_error: skip.
 	SkipBlankAmount bool `yaml:"skip_blank_amount,omitempty"`
+	// OnExtraPrecision decides what an amount with more decimals than
+	// Multiplier can hold does: "round" (default) rounds it half away from
+	// zero and lists it in summary.inputs[].rounded_rows; "fail" makes it a
+	// row that fails to parse, which OnRowError then decides. It covers the
+	// amount, debit and credit, financial, and running-balance columns.
+	// Trailing zeros are not extra precision.
+	OnExtraPrecision ExtraPrecisionPolicy `yaml:"on_extra_precision,omitempty"`
 	// Balance optionally declares the statement balances of the source's
 	// input: a running-balance column, explicit opening and closing
 	// balances, or both. When set, the summary reports opening, movement,
@@ -156,6 +173,17 @@ const (
 	// RowErrorSkip leaves rows that fail to parse out of matching and reports
 	// them in the summary.
 	RowErrorSkip RowErrorPolicy = "skip"
+)
+
+// ExtraPrecisionPolicy is the parser.on_extra_precision setting.
+type ExtraPrecisionPolicy string
+
+const (
+	// ExtraPrecisionRound rounds to the nearest minor unit and reports the
+	// row. Default when on_extra_precision is unset.
+	ExtraPrecisionRound ExtraPrecisionPolicy = "round"
+	// ExtraPrecisionFail makes the row fail to parse.
+	ExtraPrecisionFail ExtraPrecisionPolicy = "fail"
 )
 
 // SkipRowErrors reports whether rows that fail to parse are skipped rather
@@ -559,7 +587,8 @@ type XLSXLimitsCfg struct {
 	MaxSheets *int64 `yaml:"max_sheets,omitempty"`
 }
 
-// Load reads and parses a YAML configuration file
+// Load reads and parses a YAML configuration file. Keys it does not know are
+// listed in Config.UnknownKeys.
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path) // #nosec G304 -- config path is explicit user input.
 	if err != nil {
@@ -570,6 +599,11 @@ func Load(path string) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse YAML: %w", err)
 	}
+	unknown, err := findUnknownKeys(data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse YAML: %w", err)
+	}
+	cfg.UnknownKeys = unknown
 	cfg.applyStatementDefaults()
 
 	return &cfg, nil
@@ -800,6 +834,14 @@ func validateSource(name string, source Source) []error {
 	case "", RowErrorFail, RowErrorSkip:
 	default:
 		errs = append(errs, fmt.Errorf("sources.%s.parser.on_row_error: must be one of [fail, skip] (got %q)", name, parser.OnRowError))
+	}
+	switch parser.OnExtraPrecision {
+	case "", ExtraPrecisionRound, ExtraPrecisionFail:
+	default:
+		errs = append(errs, fmt.Errorf("sources.%s.parser.on_extra_precision: must be one of [round, fail] (got %q)", name, parser.OnExtraPrecision))
+	}
+	if parser.Currency != "" && !IsCurrencyCode(parser.Currency) {
+		errs = append(errs, fmt.Errorf("sources.%s.parser.currency: must be an upper-case ISO 4217 code such as USD (got %q)", name, parser.Currency))
 	}
 
 	if len(parser.Decimal) > 1 {

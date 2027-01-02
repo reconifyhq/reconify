@@ -91,7 +91,8 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 	if safe, reason := PartitionDuplicateSafe(pair, leftCfg, rightCfg); !safe {
 		return fmt.Errorf("partitioned backend: %s", reason)
 	}
-	if err := validatePartitionCurrencies(ctx, leftSource, leftPath, leftCfg, rightSource, rightPath, rightCfg); err != nil {
+	currencies, err := validatePartitionCurrencies(ctx, leftSource, leftPath, leftCfg, rightSource, rightPath, rightCfg)
+	if err != nil {
 		return err
 	}
 
@@ -232,7 +233,7 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 								err = reconcileStreamingWithOptions(workCtx, pairName, leftSource, rightSource, leftParts.data[i], rightParts.data[i], spillParserCfg(partitionedPolicyConfig(leftCfg)), spillParserCfg(partitionedPolicyConfig(rightCfg)), pair, idx, partWriter, options.MaxTokenBuffer, reporter, streamingDuplicateOptions{
 									rightRepresentativeRows: rightRepresentatives, leftRepresentativeRows: leftRepresentatives,
 									rightPartitionOriginalRows: rightOriginalRows, leftPartitionOriginalRows: leftOriginalRows,
-									rightPartitionInput: rightParts.input, leftPartitionInput: leftParts.input,
+									rightPartitionInput: rightParts.input, leftPartitionInput: leftParts.input, partition: true,
 								})
 								closeErr := idx.Close()
 								if err == nil {
@@ -281,6 +282,9 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 			agg.summary.DuplicateCount += rightDisposition.duplicateCount
 		}
 	}
+	for _, warning := range currencies.Warnings() {
+		observeWarning(w, reporter, Warning{Code: WarningEmptyCurrency, Message: warning})
+	}
 	reporter.Start("finalization", leftSource, rightSource, nil)
 	reporter.Progress(leftRows + rightRows)
 	if err := agg.FlushSummary(); err != nil {
@@ -290,17 +294,19 @@ func reconcilePartitioned(ctx context.Context, pairName, leftSource, rightSource
 	return nil
 }
 
-func validatePartitionCurrencies(ctx context.Context, leftSource, leftPath string, leftCfg config.ParserCfg, rightSource, rightPath string, rightCfg config.ParserCfg) error {
-	cc := matching.CurrencyTracker{}
+// validatePartitionCurrencies checks that both inputs share one currency and
+// returns the tracker that read them, whose warnings cover the whole run.
+func validatePartitionCurrencies(ctx context.Context, leftSource, leftPath string, leftCfg config.ParserCfg, rightSource, rightPath string, rightCfg config.ParserCfg) (*matching.CurrencyTracker, error) {
+	cc := &matching.CurrencyTracker{}
 	if err := ParseEach(ctx, leftSource, leftPath, leftCfg, func(tx Transaction, _ int) error {
 		return cc.Observe(leftSource, tx)
 	}); err != nil {
-		return fmt.Errorf("validate left currencies: %w", err)
+		return nil, fmt.Errorf("validate left currencies: %w", err)
 	}
 	if err := ParseEach(ctx, rightSource, rightPath, rightCfg, func(tx Transaction, _ int) error {
 		return cc.Observe(rightSource, tx)
 	}); err != nil {
-		return fmt.Errorf("validate right currencies: %w", err)
+		return nil, fmt.Errorf("validate right currencies: %w", err)
 	}
-	return nil
+	return cc, nil
 }

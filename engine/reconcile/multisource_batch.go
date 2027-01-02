@@ -104,7 +104,6 @@ func ReconcileMultiSource(
 		result.ManyToManyAmountDiff = append(result.ManyToManyAmountDiff, passResult.ManyToManyAmountDiff...)
 		result.ManyToManyTimingDiff = append(result.ManyToManyTimingDiff, passResult.ManyToManyTimingDiff...)
 		result.AmbiguousGroups = append(result.AmbiguousGroups, passResult.AmbiguousGroups...)
-		result.Warnings = append(result.Warnings, passResult.Warnings...)
 		result.FinancialEffectMatches = append(result.FinancialEffectMatches, passResult.FinancialEffectMatches...)
 		result.FinancialEffectDiffs = append(result.FinancialEffectDiffs, passResult.FinancialEffectDiffs...)
 		result.FinancialUnchecked = append(result.FinancialUnchecked, passResult.FinancialUnchecked...)
@@ -126,6 +125,7 @@ func ReconcileMultiSource(
 
 	result.RightSource = strings.Join(names, ",")
 	result.UnmatchedLeft = remainingLeft
+	result.Warnings = emptyCurrencyWarnings(leftSource, left, counterparts)
 	// Use the currency from the first pass summary; all passes share the same validated currency.
 	var currency string
 	for _, cp := range counterparts {
@@ -141,6 +141,25 @@ func ReconcileMultiSource(
 	result.Summary = summary
 
 	return result, nil
+}
+
+// emptyCurrencyWarnings counts the rows without a currency over the whole run.
+// A pass only sees the left rows earlier passes left over, so adding up its
+// warnings would report the left source once per counterpart, each time with a
+// different count.
+func emptyCurrencyWarnings(leftSource string, left []Transaction, counterparts []CounterpartInput) []string {
+	cc := matching.CurrencyTracker{}
+	observe := func(source string, txns []Transaction) {
+		for _, tx := range txns {
+			// Every pass has already refused mixed currencies of its own.
+			_ = cc.Observe(source, tx)
+		}
+	}
+	observe(leftSource, left)
+	for _, cp := range counterparts {
+		observe(cp.SourceName, cp.Transactions)
+	}
+	return cc.Warnings()
 }
 
 // ReconcileMultiSourceWithTelemetry emits lifecycle events for every counterpart

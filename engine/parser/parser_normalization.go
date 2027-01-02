@@ -36,7 +36,18 @@ type rowNormalizer struct {
 	// hasBalance is set (parser.balance.running_col).
 	balance    int64
 	hasBalance bool
+
+	// sheet is the XLSX worksheet being read, reported on rounded rows.
+	sheet string
+	// rounded holds the cells of the current row that had more decimals than
+	// the multiplier can hold.
+	rounded []roundedCell
+	// quality tallies the rows handed on, for RecordInputStats.
+	quality DataQuality
 }
+
+// roundedCell is one cell whose value was rounded to minor units.
+type roundedCell struct{ column, value string }
 
 func newRowNormalizer(sourceName, filePath string, cfg config.ParserCfg) (*rowNormalizer, error) {
 	refPattern, err := cfg.CompileRefPattern()
@@ -87,6 +98,7 @@ func (n *rowNormalizer) fromRecord(headers, record []string, idRowNum, fileRowNu
 }
 
 func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum int) (Transaction, error) {
+	n.rounded = n.rounded[:0]
 	// With skip_blank_amount, a blank amount is checked first, so a memo or
 	// draft line whose date is blank too is skipped rather than failing on
 	// its date. Without it, the historical check order is kept.
@@ -126,7 +138,7 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		date = t
 	}
 
-	amount, err := n.amount(values, fileRowNum)
+	amount, amountToken, err := n.amount(values, fileRowNum)
 	if err != nil {
 		return Transaction{}, err
 	}
@@ -146,23 +158,27 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		if n.cfg.Financials.NetCol != "" {
 			fields["net"] = n.cfg.Financials.NetCol
 		}
-		for name, col := range fields {
+		names := make([]string, 0, len(fields))
+		for name := range fields {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			col := fields[name]
 			value := strings.TrimSpace(getMapCol(values, col))
 			if value == "" {
 				return Transaction{}, n.rowError(fileRowNum, col, "", nil,
 					fmt.Sprintf("financial column %q (%s) is empty", col, name))
 			}
-			parsed, currency, parseErr := parseAmountCurrency(value, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
+			parsed, parseErr := parseAmountCell(value, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 			if parseErr != nil {
 				return Transaction{}, n.rowError(fileRowNum, col, value, parseErr,
 					fmt.Sprintf("parse financial %q (%s): %v", value, name, parseErr))
 			}
-			if currency != "" {
-				if err := n.noteCurrency(col, currency, fileRowNum); err != nil {
-					return Transaction{}, err
-				}
+			if err := n.noteCell(col, value, parsed, fileRowNum); err != nil {
+				return Transaction{}, err
 			}
-			financials[name] = parsed
+			financials[name] = parsed.minor
 		}
 	}
 	var financialChecks []FinancialCheck
@@ -256,13 +272,22 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 		settlementKey = strings.TrimSpace(getMapCol(values, n.cfg.SettlementCol))
 	}
 
+	currency := strings.TrimSpace(getMapCol(values, n.cfg.CurrencyCol))
+	if currency == "" && n.cfg.Currency != "" {
+		if currency, err = ResolveCurrency(n.cfg.Currency, amountToken); err != nil {
+			column, value := n.amountCells(values)
+			return Transaction{}, n.rowError(fileRowNum, column, value, nil, fmt.Sprintf("parser.currency is %s, but %v", n.cfg.Currency, err))
+		}
+	}
+	n.tallyQuality(currency, fileRowNum)
+
 	return Transaction{
 		ID:              fmt.Sprintf("%s-%d", n.sourceName, idRowNum),
 		Date:            date,
 		Amount:          amount,
 		Source:          n.sourceName,
 		Raw:             raw,
-		Currency:        strings.TrimSpace(getMapCol(values, n.cfg.CurrencyCol)),
+		Currency:        currency,
 		Reference:       reference,
 		Name:            strings.TrimSpace(getMapCol(values, n.cfg.NameCol)),
 		GroupKey:        groupKey,
@@ -274,51 +299,120 @@ func (n *rowNormalizer) fromMap(values map[string]string, idRowNum, fileRowNum i
 }
 
 // amount reads the row's signed amount from either the single amount column
-// or the configured debit/credit pair. A cell that does not parse is a
-// *RowError; a second currency is a *MixedCurrencyError.
-func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (int64, error) {
+// or the configured debit/credit pair, and the currency token it carried, as
+// written. A cell that does not parse is a *RowError; a second currency is a
+// *MixedCurrencyError.
+func (n *rowNormalizer) amount(values map[string]string, fileRowNum int) (minor int64, token string, err error) {
 	if n.cfg.SplitAmount() {
 		debit, credit := getMapCol(values, n.cfg.DebitCol), getMapCol(values, n.cfg.CreditCol)
-		amount, debitCur, creditCur, err := ParseSplitAmountCurrency(debit, credit,
+		split, err := parseSplitAmount(debit, credit,
 			n.cfg.ResolvedSign(), n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 		if err != nil {
 			rowErr := n.rowError(fileRowNum, n.cfg.DebitCol+","+n.cfg.CreditCol, debit+","+credit, err,
 				fmt.Sprintf("split amount (debit_col %q, credit_col %q): %v", n.cfg.DebitCol, n.cfg.CreditCol, err))
 			rowErr.BlankAmount = strings.TrimSpace(debit) == "" && strings.TrimSpace(credit) == ""
-			return 0, rowErr
+			return 0, "", rowErr
 		}
-		if debitCur != "" {
-			if err := n.noteCurrency(n.cfg.DebitCol, debitCur, fileRowNum); err != nil {
-				return 0, err
-			}
+		if err := n.noteCell(n.cfg.DebitCol, debit, split.debit, fileRowNum); err != nil {
+			return 0, "", err
 		}
-		if creditCur != "" {
-			if err := n.noteCurrency(n.cfg.CreditCol, creditCur, fileRowNum); err != nil {
-				return 0, err
-			}
+		if err := n.noteCell(n.cfg.CreditCol, credit, split.credit, fileRowNum); err != nil {
+			return 0, "", err
 		}
-		return amount, nil
+		token = split.debit.token
+		if token == "" {
+			token = split.credit.token
+		}
+		return split.minor, token, nil
 	}
 	amtStr := getMapCol(values, n.cfg.AmountCol)
 	if amtStr == "" {
 		rowErr := n.rowError(fileRowNum, n.cfg.AmountCol, "", nil,
 			fmt.Sprintf("amount column %q is empty", n.cfg.AmountCol))
 		rowErr.BlankAmount = true
-		return 0, rowErr
+		return 0, "", rowErr
 	}
-	amount, currency, err := parseAmountCurrency(amtStr, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
+	cell, err := parseAmountCell(amtStr, n.decimal, n.cfg.Thousands, n.multiplier, n.cfg.StrictAmounts)
 	if err != nil {
 		rowErr := n.rowError(fileRowNum, n.cfg.AmountCol, amtStr, err,
 			fmt.Sprintf("parse amount %q: %v", amtStr, err))
 		rowErr.BlankAmount = strings.TrimSpace(amtStr) == ""
-		return 0, rowErr
+		return 0, "", rowErr
 	}
-	if currency != "" {
-		if err := n.noteCurrency(n.cfg.AmountCol, currency, fileRowNum); err != nil {
-			return 0, err
+	if err := n.noteCell(n.cfg.AmountCol, amtStr, cell, fileRowNum); err != nil {
+		return 0, "", err
+	}
+	return cell.minor, cell.token, nil
+}
+
+// amountCells names the amount column or columns of a row and their value,
+// for a row error about the amount as a whole.
+func (n *rowNormalizer) amountCells(values map[string]string) (column, value string) {
+	if n.cfg.SplitAmount() {
+		return n.cfg.DebitCol + "," + n.cfg.CreditCol, getMapCol(values, n.cfg.DebitCol) + "," + getMapCol(values, n.cfg.CreditCol)
+	}
+	return n.cfg.AmountCol, getMapCol(values, n.cfg.AmountCol)
+}
+
+// noteCell records what a parsed amount cell says beyond its value: the
+// currency it names, and whether it was rounded. A second currency in the
+// file is a *MixedCurrencyError, and a rounded cell is a *RowError under
+// on_extra_precision: fail.
+func (n *rowNormalizer) noteCell(column, value string, cell amountCell, fileRowNum int) error {
+	if cell.token != "" {
+		currency, err := ResolveCurrency(n.cfg.Currency, cell.token)
+		if err != nil {
+			// The symbol contradicts parser.currency. fromMap refuses the row
+			// unless currency_col settles it; compare it as written here.
+			currency = cell.currency()
+		}
+		if err := n.noteCurrency(column, currency, fileRowNum); err != nil {
+			return err
 		}
 	}
-	return amount, nil
+	if !cell.rounded {
+		return nil
+	}
+	value = strings.TrimSpace(value)
+	if n.cfg.OnExtraPrecision == config.ExtraPrecisionFail {
+		rowErr := n.rowError(fileRowNum, column, value, nil, ExtraPrecisionReason(value, n.multiplier))
+		rowErr.ExtraPrecision = true
+		return rowErr
+	}
+	// One column can be mapped twice, for example as the amount and as
+	// financials.gross_col; it is still one rounded cell.
+	for _, seen := range n.rounded {
+		if seen.column == column {
+			return nil
+		}
+	}
+	n.rounded = append(n.rounded, roundedCell{column, value})
+	return nil
+}
+
+// ExtraPrecisionReason is the row-error reason of an amount that
+// on_extra_precision: fail refuses.
+func ExtraPrecisionReason(value string, multiplier int64) string {
+	return fmt.Sprintf("amount %q has more decimals than multiplier %d can hold", value, multiplier)
+}
+
+// tallyQuality counts a row that is about to be handed on.
+func (n *rowNormalizer) tallyQuality(currency string, fileRowNum int) {
+	if currency == "" {
+		n.quality.RowsWithoutCurrency++
+	}
+	if len(n.rounded) == 0 {
+		return
+	}
+	n.quality.RowsRounded++
+	for _, cell := range n.rounded {
+		if len(n.quality.Rounded) == MaxRoundedRowsListed {
+			return
+		}
+		n.quality.Rounded = append(n.quality.Rounded, RoundedRow{
+			File: n.locationFile, Row: fileRowNum, Sheet: n.sheet, Column: cell.column, Value: cell.value,
+		})
+	}
 }
 
 // blankAmount returns a *RowError with BlankAmount set when the row's amount

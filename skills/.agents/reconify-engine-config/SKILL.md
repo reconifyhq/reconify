@@ -83,10 +83,19 @@ Apply these rules together with the schema:
   categorical columns; the run's `summary.inputs` shows how many rows were kept.
 - Amounts may carry one leading or trailing currency symbol or ISO 4217 code (`$1,234.56`,
   `1 234,56 €`, `EUR 12,00`, `-$45.00`, `45.00-`); set `decimal` and `thousands` for the number and
-  leave the symbol alone. `inspect` reports the shared symbol as `amount_format.currency` and
+  leave the symbol alone. `inspect` reports the symbol or code every row carries as `amount_format.currency` and
   `config infer` as `sources[].currency`; neither writes a config key. A column that mixes symbols
   fails with `INPUT_MIXED_CURRENCY`: ask the user, then split the file or map `currency_col`. Set
   `strict_amounts: true` only when symbols must be rejected.
+- When a file does not name its currency, ask the user which one it is in and set `parser.currency`
+  (an ISO 4217 code such as `USD`). Otherwise its rows match rows in any currency. A code in
+  `currency_col` or in the amount cell wins over it. Never guess the currency from the amounts or
+  from `$`, which many currencies use.
+- Amounts with more decimals than `multiplier` can hold are rounded, so different amounts can
+  match. When `check-source` or a `rounded_rows` warning reports them, raise `multiplier` on every
+  source of the pair (and `amount_tolerance_minor` with it), or set
+  `parser.on_extra_precision: fail` when the user wants them refused. `three_way.<document>.parser`
+  takes `currency` and `on_extra_precision` too.
 - A row whose date or amount is empty or unparseable fails the run with `ROW_PARSE_ERROR` naming
   the row and column. When the user confirms such rows are not transactions (draft invoices, memo
   lines), set `parser.skip_blank_amount: true` when only their amount is blank, or

@@ -86,7 +86,30 @@ func TestValidateConfigTool(t *testing.T) {
 	if ok.IsError || ok.Structured["valid"] != true {
 		t.Fatalf("validate_config ok case: %+v", ok)
 	}
+	if _, present := ok.Structured["warnings"]; present {
+		t.Fatalf("a config without unknown keys has warnings: %+v", ok.Structured)
+	}
 	assertJSONText(t, ok)
+
+	// A misspelled key has no effect; the agent is told which one and where.
+	good, err := os.ReadFile(filepath.Join(dir, "reconify.yaml")) // #nosec G304 -- path is under t.TempDir().
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "typo.yaml"), string(good)+"\nlimit: {}\n")
+	typo := c.callTool("validate_config", map[string]any{"config": "typo.yaml"})
+	warnings, _ := typo.Structured["warnings"].([]any)
+	if typo.IsError || typo.Structured["valid"] != true || len(warnings) != 1 {
+		t.Fatalf("validate_config typo case: %+v", typo)
+	}
+	if warning, _ := warnings[0].(map[string]any); warning["code"] != "unknown_key" || warning["path"] != "limit" || warning["did_you_mean"] != "limits" {
+		t.Fatalf("warning = %+v", warnings[0])
+	}
+
+	strict := c.callTool("validate_config", map[string]any{"config": "typo.yaml", "strict": true})
+	if !strict.IsError || diagnosticCode(t, strict) != "CONFIG_INVALID" {
+		t.Fatalf("validate_config strict case: %+v", strict)
+	}
 
 	// A config with a missing parser column produces a CONFIG_INVALID diagnostic.
 	writeFile(t, filepath.Join(dir, "bad.yaml"), "version: 1\nsources:\n  left:\n    file_pattern: inputs/left.csv\n    parser:\n      type: csv\npairs: {}\n")
@@ -611,6 +634,7 @@ func TestToolArgumentsAreForwardedExplicitly(t *testing.T) {
 			"--agent config check-source --config=c.yaml --source=left --file=l.csv --rows=0"},
 		{"validate", "validate_config", map[string]any{"config": "c.yaml"},
 			"--agent config validate --config=c.yaml"},
+		{"validate strict", "validate_config", map[string]any{"strict": true}, "--agent config validate --strict"},
 		{"three-way", "three_way_match", map[string]any{"purchase_orders": "po.csv", "goods_receipts": "gr.csv", "invoices": "inv.csv",
 			"match_on": "item", "price_tolerance_percent": 2.5, "quantity_tolerance": 1, "amount_tolerance_minor": 3, "fail_if_exceptions": true, "out": "tw.json"},
 			"--agent three-way --purchase-orders=po.csv --goods-receipts=gr.csv --invoices=inv.csv --match-on=item --price-tolerance-percent=2.5 " +

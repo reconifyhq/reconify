@@ -129,7 +129,7 @@ Reconify validates the generated config before writing it and asks for confirmat
 reconify config validate --config reconify.yaml
 ```
 
-Validates configuration structure, parser fields, pair references, index settings, timezones, date windows, and tolerances.
+Validates configuration structure, parser fields, pair references, index settings, timezones, date windows, and tolerances. Keys it does not know are reported as warnings with their path; see [Unknown keys](./config#unknown-keys). `--strict` rejects them instead, with exit code `2`. Under `--agent` or `--error-format json` the outcome is a JSON object on stdout.
 
 ## `reconify config schema`
 

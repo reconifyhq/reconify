@@ -187,7 +187,7 @@ func runVerify(ctx context.Context, opts verifyOptions) (schemas.Verification, e
 		return finish(cfgErr)
 	}
 	v.doc.Pair = pairName
-	v.add(schemas.VerificationCheck{Name: "config_valid", Status: schemas.VerificationPass})
+	v.add(schemas.VerificationCheck{Name: "config_valid", Status: schemas.VerificationPass, Message: unknownKeysMessage(cfg.UnknownKeys)})
 
 	pair := cfg.Pairs[pairName]
 	sourceNames := []string{pair.Left}
@@ -233,15 +233,25 @@ func runVerify(ctx context.Context, opts verifyOptions) (schemas.Verification, e
 	))
 }
 
+// unknownKeysMessage lists the config keys that have no effect, or is empty.
+func unknownKeysMessage(keys []config.UnknownKey) string {
+	lines := make([]string, 0, len(keys))
+	for _, key := range keys {
+		lines = append(lines, key.String())
+	}
+	return strings.Join(lines, "; ")
+}
+
 // loadVerifyConfig loads and validates the config and resolves the pair. Every
 // failure is a CONFIG_INVALID diagnostic (exit 2).
 func loadVerifyConfig(opts verifyOptions) (cfg *config.Config, pairName, configDir string, err *Error) {
-	loaded, loadErr := config.Load(opts.configPath)
+	loaded, loadErr := readValidConfig(opts.configPath)
 	if loadErr != nil {
-		return nil, "", "", configErrf("failed to load config: %v", loadErr)
-	}
-	if errs := loaded.Validate(); len(errs) > 0 {
-		return nil, "", "", validationErr(fmt.Sprintf("config validation failed: %v", errs[0]), errs)
+		var typed *Error
+		if errors.As(loadErr, &typed) {
+			return nil, "", "", typed
+		}
+		return nil, "", "", configErr(loadErr.Error())
 	}
 	resolved, pairErr := resolvePairName(loaded, opts.pair)
 	if pairErr != nil {

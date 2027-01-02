@@ -276,3 +276,28 @@ func TestThreeWayPublishedSurface(t *testing.T) {
 		t.Fatalf("%s = %+v", diagnosticCodeThreeWayExceptions, caps.ErrorCodes[diagnosticCodeThreeWayExceptions])
 	}
 }
+
+func TestThreeWayRoundedTotals(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "po.csv"), "PO Number,Line,Quantity,Line Total\nP1,1,1,10.005\n")
+	writeTestFile(t, filepath.Join(dir, "gr.csv"), "PO Number,Line,Quantity\nP1,1,1\n")
+	writeTestFile(t, filepath.Join(dir, "inv.csv"), "PO Number,Line,Quantity,Line Total\nP1,1,1,10.01\n")
+	cfg := filepath.Join(dir, "reconify.yaml")
+	config := "version: 1\nthree_way:\n  purchase_orders: {file_pattern: po.csv, parser: {on_extra_precision: POLICY}}\n  goods_receipts: {file_pattern: gr.csv}\n  invoices: {file_pattern: inv.csv}\n"
+	writeTestFile(t, cfg, strings.Replace(config, "POLICY", "round", 1))
+	data, stderr, err := runThreeWayCmd(t, "--config", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := decodeThreeWay(t, data)
+	if report.Documents.PurchaseOrders.RowsRounded != 1 || report.Summary.Matched != 0 || !strings.Contains(stderr, `warning: source "purchase_orders": rounded amounts in 1 row`) {
+		t.Fatalf("report = %+v\nstderr = %s", report, stderr)
+	}
+
+	writeTestFile(t, cfg, strings.Replace(config, "POLICY", "fail", 1))
+	_, _, err = runThreeWayCmd(t, "--config", cfg)
+	var cliErr *Error
+	if !errors.As(err, &cliErr) || cliErr.Diagnostic.Code != diagnosticCodeRowParseError || cliErr.Diagnostic.Details["value"] != "10.005" {
+		t.Fatalf("err = %v, want ROW_PARSE_ERROR for 10.005", err)
+	}
+}

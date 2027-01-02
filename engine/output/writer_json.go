@@ -64,6 +64,14 @@ func (j *jsonWriter) WriteSummary(s Summary) error {
 	return nil
 }
 
+// ObserveWarning adds a warning about the input data to Result.Warnings.
+// Implements WarningObserver.
+func (j *jsonWriter) ObserveWarning(warning Warning) {
+	if warning.DescribesInput() {
+		j.result.Warnings = append(j.result.Warnings, warning.Message)
+	}
+}
+
 // WriteSourceSummary records a per-counterpart breakdown for 1-N source runs.
 // Implements SourceBreakdownWriter.
 func (j *jsonWriter) WriteSourceSummary(sourceName string, s Summary) error {

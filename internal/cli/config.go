@@ -33,11 +33,17 @@ func newConfigCmd() *cobra.Command {
 }
 
 func newConfigValidateCmd() *cobra.Command {
-	return &cobra.Command{
+	var strict bool
+	cmd := &cobra.Command{
 		Use:   "validate",
 		Short: "Validate configuration file structure",
 		Long: `Validate the structure and syntax of a reconify configuration file.
-This checks that all required fields are present and have valid values.`,
+This checks that all required fields are present and have valid values, and
+warns about keys Reconify does not know, such as misspelled ones, which have no
+effect. With --strict an unknown key makes the config invalid (exit 2), which
+suits CI. Top-level keys starting with x- are yours to use, for example to hold
+YAML anchors. Under --agent or --error-format json the outcome, with any
+warnings, is written to stdout as JSON.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_ = args // avoid unused variable warning
 			cfgPath := getConfigPath()
@@ -46,7 +52,20 @@ This checks that all required fields are present and have valid values.`,
 				return configErrf("failed to load config: %v", err)
 			}
 
-			if errs := cfg.Validate(); len(errs) > 0 {
+			errs := cfg.Validate()
+			if strict && len(cfg.UnknownKeys) > 0 {
+				if errorFormat != "json" {
+					cmd.PrintErrf("❌ %s is invalid:\n", cfgPath)
+					for _, e := range errs {
+						cmd.PrintErrf("  - %v\n", e)
+					}
+					for _, key := range cfg.UnknownKeys {
+						cmd.PrintErrf("  - %s: %s\n", key.Path, key.Problem())
+					}
+				}
+				return strictValidationErr("validation failed", errs, cfg.UnknownKeys)
+			}
+			if len(errs) > 0 {
 				// Under --agent or --error-format json the diagnostic envelope
 				// (details.errors) is the only stderr output.
 				if errorFormat != "json" {
@@ -54,14 +73,30 @@ This checks that all required fields are present and have valid values.`,
 					for _, e := range errs {
 						cmd.PrintErrf("  - %v\n", e)
 					}
+					writeUnknownKeys(cmd.ErrOrStderr(), cfg.UnknownKeys)
 				}
-				return validationErr("validation failed", errs)
+				return validationErr("validation failed", errs, cfg.UnknownKeys)
 			}
 
-			cmd.PrintErrf("✅ %s is valid\n", cfgPath)
+			if errorFormat == "json" {
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(configValidation{
+					Valid: true, Config: cfgPath, Warnings: configWarnings(cfg.UnknownKeys),
+				})
+			}
+			switch n := len(cfg.UnknownKeys); n {
+			case 0:
+				cmd.PrintErrf("✅ %s is valid\n", cfgPath)
+			case 1:
+				cmd.PrintErrf("⚠️  %s is valid, but 1 key has no effect:\n", cfgPath)
+			default:
+				cmd.PrintErrf("⚠️  %s is valid, but %d keys have no effect:\n", cfgPath, n)
+			}
+			writeUnknownKeys(cmd.ErrOrStderr(), cfg.UnknownKeys)
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&strict, "strict", false, "Reject unknown keys instead of warning about them")
+	return cmd
 }
 
 func newConfigCheckSourceCmd() *cobra.Command {
@@ -91,6 +126,7 @@ This validates that required columns exist and that sample data can be parsed.`,
 			if err != nil {
 				return configErrf("failed to load config: %v", err)
 			}
+			writeUnknownKeys(cmd.ErrOrStderr(), cfg.UnknownKeys)
 
 			cmd.PrintErrf("Checking source %q against file %q...\n", sourceName, filePath)
 
@@ -242,6 +278,10 @@ func runSourceCheck(ctx context.Context, name string, source config.Source, file
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", len(result.Errors), result.RowsScanned)
 			return mixedCurrencyErr(result.MixedCurrency)
 		}
+		if result.RowsRounded > 0 {
+			logf("[!] %d of %d sampled rows have an amount with more decimals than multiplier %d can hold and would be rounded\n",
+				result.RowsRounded, result.RowsScanned, source.Parser.Multiplier)
+		}
 		if fatal > 0 {
 			logf("[x] headers valid; %d of %d sampled rows failed to parse\n", fatal, result.RowsScanned)
 			return inputErr(ErrCodeConfig, "config_error", fmt.Sprintf("source %q has invalid sample rows", name), diagnosticCodeInputMismatch)
@@ -336,30 +376,32 @@ Agents can call this once to self-bootstrap context without reading the source c
 							"parser": map[string]interface{}{
 								"type": "object", "required": true,
 								"fields": map[string]interface{}{
-									"type":              map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "ofx", "camt053", "mt940", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension: .csv, .tsv, and .txt are csv; .json and .ndjson are json; .xlsx and .xlsm are xlsx; .ofx and .qfx are ofx; .sta, .mt940, and .940 are mt940; .xml is camt053 when its root is a camt.053 Document. The bank statement types ofx, camt053, and mt940 need no column mapping: each entry is read into fixed fields (see `reconify capabilities`, parser.statement_fields), date_col, amount_col, currency_col, ref_col, and name_col default to date, amount, currency, reference, and counterparty, multiplier defaults to 100, and their balances are reported in summary.balances[]. Write type: camt053 explicitly for .xml files."},
-									"delimiter":         map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv source: \",\", \";\", \"\\t\" (tab; write it double-quoted in YAML), or \"|\". Explicit values always win. When unset, .tsv is tab, .txt is detected from the header and first lines, and every other file (.csv included) is comma. Ignored for json and xlsx."},
-									"header_row":        map[string]interface{}{"type": "integer", "minimum": 1, "maximum": config.MaxHeaderRow, "required": false, "description": "1-based physical row holding the column names of a csv or xlsx source (default 1). Rows above it (titles, an account number, a period, blank lines) are ignored; for csv it counts lines. Locations and skipped rows keep physical row numbers, so with header_row: 4 the first data row is row 5. inspect detects it. Leave rows after the table (totals, a closing balance) out with filter or on_row_error: skip."},
-									"date_col":          map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date. Optional for ofx, camt053, and mt940 (default date; value_date is the other date field)."},
-									"date_layout":       map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format. Not used by ofx, camt053, and mt940, whose dates are fixed."},
-									"amount_col":        map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},
-									"debit_col":         map[string]interface{}{"type": "string", "required": false, "description": "Debit column of a split-amount export (ledgers, FEC). Set together with credit_col instead of amount_col. Each row fills one side; the other is empty or zero."},
-									"credit_col":        map[string]interface{}{"type": "string", "required": false, "description": "Credit column of a split-amount export. Set together with debit_col instead of amount_col."},
-									"sign":              map[string]interface{}{"type": "string", "enum": []string{"debit_positive", "credit_positive"}, "default": "debit_positive", "description": "Split-amount sign. debit_positive: amount = debit - credit (ledger convention). credit_positive: amount = credit - debit (bank-statement convention, credits are money in). Only valid with debit_col and credit_col."},
-									"multiplier":        map[string]interface{}{"type": "integer", "required": true, "description": "Multiply parsed amount to convert to minor units (e.g. 100 for dollar→cents). Optional for ofx, camt053, and mt940 (default 100; set 1 for JPY, 1000 for KWD)."},
-									"decimal":           map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator character."},
-									"thousands":         map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
-									"currency_col":      map[string]interface{}{"type": "string", "required": false, "description": "Column name for currency code."},
-									"name_col":          map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
-									"ref_col":           map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
-									"ref_pattern":       map[string]interface{}{"type": "string", "required": false, "description": "Go regular expression applied to ref_col. The first capture group becomes the reference; rows without a capture have an empty reference."},
-									"group_col":         map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
-									"settlement_col":    map[string]interface{}{"type": "string", "required": false, "description": "Column identifying the settlement unit a row belongs to (batch ID, payout ID, remittance run). Selected by a pass with group_by: settlement_key. Unlike group_col it never affects duplicate detection."},
-									"tz":                map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
-									"sheet":             map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
-									"skip_raw":          map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
-									"strict_amounts":    map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code ($1,234.56, 1 234,56 €, EUR 12,00) is ignored, a trailing minus (45.00-) is read as negative, and a column mixing currencies fails with INPUT_MIXED_CURRENCY."},
-									"on_row_error":      map[string]interface{}{"type": "string", "enum": []string{"fail", "skip"}, "default": "fail", "description": "What a row whose date, amount, or financial column is empty or unparseable does. fail stops with ROW_PARSE_ERROR (exit 2) naming the row and column. skip leaves the row out of matching, counts it in summary.inputs[].rows_skipped, and lists it (row, column, value, reason) in summary.inputs[].skipped_rows. Mixed currencies and malformed CSV still fail."},
-									"skip_blank_amount": map[string]interface{}{"type": "boolean", "default": false, "description": "Leave out rows whose amount (amount_col, or both debit_col and credit_col) is blank, such as draft invoices and memo lines, even when their date is blank too. Other row errors still follow on_row_error. Skipped rows are reported in summary.inputs[].skipped_rows."},
+									"type":               map[string]interface{}{"type": "string", "enum": []string{"csv", "json", "xlsx", "ofx", "camt053", "mt940", "auto"}, "default": "auto", "description": "Input format. auto detects from file extension: .csv, .tsv, and .txt are csv; .json and .ndjson are json; .xlsx and .xlsm are xlsx; .ofx and .qfx are ofx; .sta, .mt940, and .940 are mt940; .xml is camt053 when its root is a camt.053 Document. The bank statement types ofx, camt053, and mt940 need no column mapping: each entry is read into fixed fields (see `reconify capabilities`, parser.statement_fields), date_col, amount_col, currency_col, ref_col, and name_col default to date, amount, currency, reference, and counterparty, multiplier defaults to 100, and their balances are reported in summary.balances[]. Write type: camt053 explicitly for .xml files."},
+									"delimiter":          map[string]interface{}{"type": "string", "enum": config.Delimiters, "required": false, "description": "Field separator of a csv source: \",\", \";\", \"\\t\" (tab; write it double-quoted in YAML), or \"|\". Explicit values always win. When unset, .tsv is tab, .txt is detected from the header and first lines, and every other file (.csv included) is comma. Ignored for json and xlsx."},
+									"header_row":         map[string]interface{}{"type": "integer", "minimum": 1, "maximum": config.MaxHeaderRow, "required": false, "description": "1-based physical row holding the column names of a csv or xlsx source (default 1). Rows above it (titles, an account number, a period, blank lines) are ignored; for csv it counts lines. Locations and skipped rows keep physical row numbers, so with header_row: 4 the first data row is row 5. inspect detects it. Leave rows after the table (totals, a closing balance) out with filter or on_row_error: skip."},
+									"date_col":           map[string]interface{}{"type": "string", "required": true, "description": "Column name for transaction date. Optional for ofx, camt053, and mt940 (default date; value_date is the other date field)."},
+									"date_layout":        map[string]interface{}{"type": "string", "required": true, "description": "Go time layout (e.g. 2006-01-02). NOT strftime format. Not used by ofx, camt053, and mt940, whose dates are fixed."},
+									"amount_col":         map[string]interface{}{"type": "string", "required": false, "description": "Column name for the signed transaction amount. Required unless debit_col and credit_col are set; mutually exclusive with them."},
+									"debit_col":          map[string]interface{}{"type": "string", "required": false, "description": "Debit column of a split-amount export (ledgers, FEC). Set together with credit_col instead of amount_col. Each row fills one side; the other is empty or zero."},
+									"credit_col":         map[string]interface{}{"type": "string", "required": false, "description": "Credit column of a split-amount export. Set together with debit_col instead of amount_col."},
+									"sign":               map[string]interface{}{"type": "string", "enum": []string{"debit_positive", "credit_positive"}, "default": "debit_positive", "description": "Split-amount sign. debit_positive: amount = debit - credit (ledger convention). credit_positive: amount = credit - debit (bank-statement convention, credits are money in). Only valid with debit_col and credit_col."},
+									"multiplier":         map[string]interface{}{"type": "integer", "required": true, "description": "Multiply parsed amount to convert to minor units (e.g. 100 for dollar→cents). Optional for ofx, camt053, and mt940 (default 100; set 1 for JPY, 1000 for KWD)."},
+									"decimal":            map[string]interface{}{"type": "string", "default": ".", "description": "Decimal separator character."},
+									"thousands":          map[string]interface{}{"type": "string", "default": "", "description": "Thousands separator to strip before parsing."},
+									"currency_col":       map[string]interface{}{"type": "string", "required": false, "description": "Column name for currency code."},
+									"currency":           map[string]interface{}{"type": "string", "required": false, "description": "ISO 4217 code of a source whose file does not name its currency (e.g. USD). Applies to rows with no currency of their own: a code in currency_col or in the amount cell wins. Rows then take part in the single-currency check, so a source stated as EUR against a USD one fails like any mixed currency."},
+									"name_col":           map[string]interface{}{"type": "string", "required": false, "description": "Column name for counterpart name. Required when pair name_mode is tokens."},
+									"ref_col":            map[string]interface{}{"type": "string", "required": false, "description": "Column name for transaction reference/ID used in matching."},
+									"ref_pattern":        map[string]interface{}{"type": "string", "required": false, "description": "Go regular expression applied to ref_col. The first capture group becomes the reference; rows without a capture have an empty reference."},
+									"group_col":          map[string]interface{}{"type": "string", "required": false, "description": "Column for duplicate grouping key. Falls back to ref_col when absent."},
+									"settlement_col":     map[string]interface{}{"type": "string", "required": false, "description": "Column identifying the settlement unit a row belongs to (batch ID, payout ID, remittance run). Selected by a pass with group_by: settlement_key. Unlike group_col it never affects duplicate detection."},
+									"tz":                 map[string]interface{}{"type": "string", "required": false, "description": "IANA timezone for dates without timezone info. Overridden by top-level timezone."},
+									"sheet":              map[string]interface{}{"type": "string", "required": false, "description": "Sheet name for xlsx files. Uses first sheet when empty."},
+									"skip_raw":           map[string]interface{}{"type": "boolean", "default": false, "description": "Skip allocating the Raw field map. Reduces memory for large files."},
+									"strict_amounts":     map[string]interface{}{"type": "boolean", "default": false, "description": "Reject currency symbols and codes in amounts. By default one leading or trailing symbol or ISO 4217 code ($1,234.56, 1 234,56 €, EUR 12,00) is ignored, a trailing minus (45.00-) is read as negative, and a column mixing currencies fails with INPUT_MIXED_CURRENCY."},
+									"on_extra_precision": map[string]interface{}{"type": "string", "enum": []string{"round", "fail"}, "default": "round", "description": "What an amount with more decimals than multiplier can hold does (1.005 with multiplier 100; trailing zeros lose nothing). round rounds half away from zero, counts the row in summary.inputs[].rows_rounded, lists the cell in rounded_rows, and warns rounded_rows. fail makes the row a ROW_PARSE_ERROR, which on_row_error then decides. Covers the amount, debit and credit, financials, balance.running_col, and the opening and closing balances a bank statement states. Those balances are not rows: round warns rounded_balance and sets opening_rounded_from or closing_rounded_from in summary.balances[], and fail refuses the file with INPUT_STATEMENT_INVALID, reason extra_precision, whatever on_row_error says."},
+									"on_row_error":       map[string]interface{}{"type": "string", "enum": []string{"fail", "skip"}, "default": "fail", "description": "What a row whose date, amount, or financial column is empty or unparseable does. fail stops with ROW_PARSE_ERROR (exit 2) naming the row and column. skip leaves the row out of matching, counts it in summary.inputs[].rows_skipped, and lists it (row, column, value, reason) in summary.inputs[].skipped_rows. Mixed currencies and malformed CSV still fail."},
+									"skip_blank_amount":  map[string]interface{}{"type": "boolean", "default": false, "description": "Leave out rows whose amount (amount_col, or both debit_col and credit_col) is blank, such as draft invoices and memo lines, even when their date is blank too. Other row errors still follow on_row_error. Skipped rows are reported in summary.inputs[].skipped_rows."},
 									"balance": map[string]interface{}{"type": "object", "required": false, "description": "Statement balances of this source's input. The summary then reports summary.balances[] with opening, movement (sum of the amounts of rows that entered matching), and closing balance, and cross-checks closing against opening + movement: a difference sets status diff and warns balance_mismatch (often missing rows or a truncated export). Set at least one field; explicit balances win over running_col. Movement excludes rows dropped by filter or on_row_error: skip. A diff does not change the exit code.", "fields": map[string]interface{}{
 										"running_col":   map[string]interface{}{"type": "string", "required": false, "description": "Column holding the balance after each row, parsed like the amount. Rows may be oldest or newest first; blank cells are ignored. Opening is derived from the oldest row with a balance, closing is the newest. Alone it only checks rows between the first and last balance; set opening_minor and closing_minor too to catch an export truncated at either end."},
 										"opening_minor": map[string]interface{}{"type": "integer", "required": false, "description": "Opening balance for the period, in minor units."},

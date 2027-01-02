@@ -52,8 +52,22 @@ func buildExplanation(result domain.Result, topN int) (schemas.Explanation, erro
 	// Rows skipped under parser.on_row_error: skip never reached matching, so
 	// a clean-looking result must still say data was left out. The rows
 	// themselves are listed in summary.inputs[].skipped_rows.
-	if skipped := skippedRowCount(result.Summary); skipped != 0 {
+	skipped, rounded, emptyCurrency := inputRowCounts(result.Summary)
+	if skipped != 0 {
 		findings = append(findings, schemas.Finding{Category: "skipped_rows", Count: skipped})
+	}
+	// Rounded amounts can match amounts they differ from, and a row without
+	// a currency matches any currency, so a clean-looking result must say so.
+	// The cells and counts are in summary.inputs.
+	if rounded != 0 {
+		findings = append(findings, schemas.Finding{Category: "rounded_rows", Count: rounded})
+	}
+	if emptyCurrency != 0 {
+		findings = append(findings, schemas.Finding{Category: "empty_currency", Count: emptyCurrency})
+	}
+	// A stated balance that was rounded can hide or cause a small mismatch.
+	if count := roundedBalanceCount(result.Summary); count != 0 {
+		findings = append(findings, schemas.Finding{Category: "rounded_balance", Count: count})
 	}
 	// A source whose closing balance disagrees with opening + movement often
 	// lost rows before matching ever saw them; the figures are in
@@ -85,12 +99,26 @@ func buildExplanation(result domain.Result, topN int) (schemas.Explanation, erro
 	}, nil
 }
 
-// skippedRowCount totals the rows every input skipped because they failed to
-// parse.
-func skippedRowCount(summary domain.Summary) int {
-	total := 0
+// inputRowCounts totals, over every input, the rows skipped because they
+// failed to parse, the rows with a rounded amount, and the rows without a
+// currency.
+func inputRowCounts(summary domain.Summary) (skipped, rounded, emptyCurrency int) {
 	for _, input := range summary.Inputs {
-		total += input.RowsSkipped
+		skipped += input.RowsSkipped
+		rounded += input.RowsRounded
+		emptyCurrency += input.RowsWithoutCurrency
+	}
+	return skipped, rounded, emptyCurrency
+}
+
+// roundedBalanceCount counts the sources with a stated balance that was
+// rounded to minor units.
+func roundedBalanceCount(summary domain.Summary) int {
+	total := 0
+	for _, balance := range summary.Balances {
+		if balance.OpeningRoundedFrom != "" || balance.ClosingRoundedFrom != "" {
+			total++
+		}
 	}
 	return total
 }
